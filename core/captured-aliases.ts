@@ -3,10 +3,11 @@ import { qualifySolidFillColorBinding } from '../extract/figma/solid-fill-bindin
 import { planSolidFillBindingTokens } from './solid-fill-binding-tokens.js';
 import { cssVarName } from './emit-tokens-css.js';
 import { canonicalJson } from './contract-provenance.js';
+import {scalarAliases,joinedAliases} from './captured-scalar-aliases.js';
 import { flattenTokens, type TokenTreeInput } from './tokens.js';
 import type { CapturedTokenEntry } from './captured-tokens.js';
 
-export const CAPTURED_ALIAS_LIMIT = 'Captured color aliases preserve native identity and the selected consuming context only; token tiers, other modes and interaction behavior are not inferred. Variables without native alias evidence remain resolved values.';
+export const CAPTURED_ALIAS_LIMIT = 'Captured aliases preserve native identity and the selected consuming context only; token tiers, other modes and interaction behavior are not inferred. Variables without native alias evidence remain resolved values.';
 
 /** Native records only; projected template consumers are not evidence. */
 export function capturedVariableConsumers(value: unknown): Array<[string, DumpVariableConsumer]> {
@@ -20,8 +21,9 @@ export function capturedAliasEntries(dump: Record<string, unknown>, pathFor: (na
   ignored: ReadonlySet<DumpVariableConsumer> = new Set()): CapturedTokenEntry[] {
   const ordinary = Object.values(dump).filter(isDumpSet).flatMap(capturedVariableConsumers).filter(([, c]) => !ignored.has(c));
   if (ordinary.some(([, c]) => !c || typeof c !== 'object')) throw Error('captured-alias-consumer-invalid');
-  const aliases = ordinary.filter(([, c]) => (c.selectedValue as {type?: string})?.type === 'VARIABLE_ALIAS' || c.aliasChain?.length);
-  if (!aliases.length) return [];
+  const scalars = scalarAliases(dump,pathFor,ordinary);
+  const aliases = ordinary.filter(([, c]) => c.resolvedType !== 'FLOAT' && ((c.selectedValue as {type?: string})?.type === 'VARIABLE_ALIAS' || c.aliasChain?.length));
+  if (!aliases.length) return scalars;
   const qualify = ([id, c]: [string, DumpVariableConsumer]) => {
     if (c.resolvedType !== 'COLOR' || !c.value || typeof c.value !== 'object') throw Error('captured-alias-type-unsupported:' + c.name);
     if ((c.aliasChain?.length ?? 0) >= 10) throw Error('captured-alias-depth:' + c.name);
@@ -33,9 +35,9 @@ export function capturedAliasEntries(dump: Record<string, unknown>, pathFor: (na
   const ids = new Set(initial.variables.map(v => v.id)), names = new Set(initial.variables.map(v => v.name));
   // Direct consumers can contradict an identity reached through another node's alias.
   const plan = planSolidFillBindingTokens(ordinary.filter(([id, c]) => ids.has(id) || names.has(c.name)).map(qualify));
-  const owners = new Map<string, string>(), rows = new Map(plan.variables.map(v => [v.id, v]));
+  const owners = new Map<string, string>(scalars.map(s=>[s.path,s.source!.variableId])), rows = new Map(plan.variables.map(v => [v.id, v]));
   const table = (dump._variables ?? {}) as Record<string, DumpVariable>;
-  return plan.variables.map(row => {
+  return joinedAliases([...scalars,...plan.variables.map(row => {
     const path = pathFor(row.name), owner = owners.get(path);
     if (path.split('.').some(p => !p || ['__proto__', 'constructor', 'prototype'].includes(p))) throw Error('captured-alias-path-invalid:' + row.name);
     if (owner && owner !== row.id) throw Error('captured-alias-name-conflict:' + row.name);
@@ -50,7 +52,7 @@ export function capturedAliasEntries(dump: Record<string, unknown>, pathFor: (na
     return {name: row.name, path, type: 'color', value: `rgba(${color.r * 255},${color.g * 255},${color.b * 255},${color.a ?? 1})`,
       ...(selected.type === 'VARIABLE_ALIAS' ? {reference: '{' + pathFor(rows.get(selected.id!)!.name) + '}'} : {}),
       source: {variableId: row.id, collectionId: row.collectionId, modeId: row.modeId, modeName: row.modeName, scope: 'selected-mode', tier: 'unspecified'}};
-  });
+  })]);
 }
 
 export function assertCapturedAliasPaths(paths: string[], owned: string[]): void {
