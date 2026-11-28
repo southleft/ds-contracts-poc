@@ -41,7 +41,7 @@ import { reactSelectionPlan } from './react-selection.js';
 import { reactInitialAttributes } from './react-composition-initial.js';
 import { svgIconViewport } from './svg-icon-viewport.js';
 import { reactToggleAria } from './react-toggle-aria.js';
-import { reactEventCallbackCall, reactEventCallbackType } from './react-event-callback.js';
+import { reactEventCallbackCall, reactEventCallbackType, reactNativeChangeHandler } from './react-event-callback.js';
 import { hasCodeValues, codeValueUnion, codeValueLiteral, codeValueExpression, componentLookupValue, componentLookupExpression, mappedPropBinding, mappedPropPrelude, narrowedPropsByPart, validateCodeValueConsumers } from './code-values.js';
 /**
  * Contract → React with INLINE STYLES, token refs RESOLVED to literals — the
@@ -879,7 +879,8 @@ function emitReactInlineImpl(contract: Contract, ctx: EmitReactInlineCtx, draftP
     );
   }
   for (const ev of events) {
-    const body: string[] = [];
+    const native = reactNativeChangeHandler(contract, ev);
+    const body: string[] = native.restore ? [native.restore] : [];
     if (ev.toggles) {
       const prop = contract.props.find((p) => p.name === ev.toggles!.prop)!;
       const code = prop.bindings.code.prop;
@@ -887,7 +888,7 @@ function emitReactInlineImpl(contract: Contract, ctx: EmitReactInlineCtx, draftP
       body.push(`${prop.bindings.code.initial ? `if (${code}Prop === undefined) ` : ''}set${pascal(code)}Uncontrolled(${code} === '${on}' ? '${off}' : '${on}');`);
     }
     body.push(reactEventCallbackCall(contract, ev));
-    prelude.push(`  const handle${pascal(ev.name)} = () => { ${body.join(' ')} };`);
+    prelude.push(`  const handle${pascal(ev.name)} = (${native.input}) => { ${body.join(' ')} };`);
   }
 
   prelude.push(...reactDrawnVariantGuard(contract, codePropOf));
