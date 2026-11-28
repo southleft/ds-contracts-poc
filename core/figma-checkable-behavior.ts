@@ -88,4 +88,4 @@ export const checkableRetirementGuard=()=>`  if (existing) {
     if (prior && ('checkable' in prior || C.semantics?.checkable) && JSON.stringify(stable(prior.checkable)) !== JSON.stringify(stable(C.semantics?.checkable)))
       throw Error('FIGMA_CHECKABLE_RETIREMENT_REFUSED: changed or removed retained inputs require a fresh lineage');
   }
-`;
+`.replace(/\n\s*/g,' ').trimEnd()+'\n';
