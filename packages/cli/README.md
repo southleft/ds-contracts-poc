@@ -19,6 +19,13 @@ the geometry or token references, reusing an existing neutral container on retur
 Other parent styles keep their existing refusal;
 this convention does not establish interaction behavior or complete native-return support.
 
+For a checked import with inferred typography, add
+`native-inferred-text-style-as-variables` to its profile conventions. The prepared
+`react-to-figma --prepared <checked-output>` route carries that selection and its
+profile hash into the native session. Text keeps its variable aliases; authored
+text-style identities retain their existing refusal. A resumed session keeps its
+original profile selection. This does not establish behavior or API equivalence.
+
 ## Reviewed React ↔ Figma edits: `roundtrip`
 
 This opt-in workflow captures an existing React component with its real stylesheet,

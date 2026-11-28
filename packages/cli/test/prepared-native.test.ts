@@ -7,7 +7,7 @@ import {gzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
 import {canonicalJson} from '../../../core/contract-provenance.js';
 import {nativeFixtureHost} from '../../../source-reference/native-operation-test-fixture.js';
-import {preparedLibraryNativeReservation} from '../../../source-reference/prepared-library-native-request.js';
+import {isPreparedLibraryNativeRequest,preparedLibraryNativeReservation} from '../../../source-reference/prepared-library-native-request.js';
 import {prepareNativeSession} from '../src/commands/prepared-native-session.js';
 import {servePreparedNative} from '../src/commands/prepared-native-serve.js';
 import {preparedNativeCommand} from '../src/commands/prepared-native.js';
@@ -124,4 +124,43 @@ test('prepared command requires explicit selection and rewrites derived reports 
  fs.writeFileSync(path.join(f.out,'result.json.tmp'),'interrupted derived report');
  assert.equal(await preparedNativeCommand([...args,'--resume'],()=>{}),0);
  assert.equal(JSON.parse(fs.readFileSync(path.join(f.out,'result.json'),'utf8')).operation.phase,'prepared');
+});
+
+import {createReactLibraryNativePlanPreparer} from '../../../playground/server/react-library-native.js';
+import {nativeProfileFromImport} from '../../../source-reference/prepared-library-native-profile.js';
+
+test('native profile selection is strict, pinned through resume, and isolated in cached plans',t=>{
+ const f=fixture(t),option='native-inferred-text-style-as-variables';
+ const tokens:any=f.request.tokens;
+ tokens.primitives.size={$type:'dimension',$value:'14px'};tokens.primitives.weight={$type:'number',$value:'500'};
+ tokens.semantic={font:{control:{size:{sm:{$type:'dimension',$value:'{size}'}},weight:{$type:'number',$value:'{weight}'}}}};
+ Object.assign(f.request.contracts[0].anatomy.root.parts.label.tokens,{'font-size':'{font.control.size.sm}','font-weight':'{font.control.weight}'});
+ f.result.requestSha256=sha(canonicalJson(f.request));fs.writeFileSync(path.join(f.source,'request.json'),JSON.stringify(f.request));
+ const profile={sha256:'a'.repeat(64),conventions:['fixed-stroke-layout-wrapper',option]};
+ const write=(value:unknown)=>fs.writeFileSync(path.join(f.source,'result.json'),JSON.stringify({...f.result,profile:value}));
+ for(const invalid of [{...profile,sha256:'bad'},{...profile,conventions:[option,option]},{...profile,conventions:['unknown']},{...profile,extra:true}]){
+  write(invalid);assert.throws(f.prepare);assert.equal(fs.existsSync(f.out),false);
+ }
+ write(profile);const ready=f.prepare(),saved=JSON.parse(fs.readFileSync(path.join(f.out,'session.json'),'utf8'));
+ assert.deepEqual(saved.request.nativeProfile,{sha256:profile.sha256,conventions:[option]});assert.equal(isPreparedLibraryNativeRequest(saved.request),true);
+ const legacy={...saved.request};delete legacy.nativeProfile;
+ const digest=sha(JSON.stringify([legacy.kind,legacy.artifactId,legacy.mode,legacy.brand])).slice(0,32);
+ assert.equal(preparedLibraryNativeReservation(legacy),`${digest.slice(0,8)}-${digest.slice(8,12)}-${digest.slice(12,16)}-${digest.slice(16,20)}-${digest.slice(20)}`);
+ assert.notEqual(preparedLibraryNativeReservation(saved.request),preparedLibraryNativeReservation(legacy));
+ write({...profile,sha256:'b'.repeat(64)});assert.throws(f.prepare,/session-input-changed/);write(profile);
+ fs.rmSync(f.source,{recursive:true});assert.equal(prepareNativeSession(undefined,f.out,f.selection).id,ready.id);
+ const prepare=createReactLibraryNativePlanPreparer(f.out),request={...saved.request,operation:{id:ready.id,fileKey:f.selection.fileKey}},plan=prepare(request);
+ assert.deepEqual(plan.plan.nativeProfile,saved.request.nativeProfile);assert.deepEqual(prepare(request),plan);
+ const plain={...request};delete plain.nativeProfile;assert.throws(()=>prepare(plain),/TEXT_OWNERSHIP_UNQUALIFIED/);assert.deepEqual(prepare(request),plan);
+ for(const nativeProfile of [null,{}, {...saved.request.nativeProfile,extra:true},{...saved.request.nativeProfile,conventions:[option,option]}])
+  assert.equal(isPreparedLibraryNativeRequest({...saved.request,nativeProfile}),false);
+});
+test('a profile with only import conventions leaves native selection and reservations unchanged',t=>{
+ const f=fixture(t),profile={sha256:'c'.repeat(64),conventions:['fixed-stroke-layout-wrapper']};
+ assert.equal(nativeProfileFromImport(profile),undefined);assert.equal(nativeProfileFromImport(undefined),undefined);
+ fs.writeFileSync(path.join(f.source,'result.json'),JSON.stringify({...f.result,profile}));
+ f.prepare();const saved=JSON.parse(fs.readFileSync(path.join(f.out,'session.json'),'utf8'));
+ assert.equal('nativeProfile' in saved.request,false);
+ const legacy=fixture(t);legacy.prepare();const prior=JSON.parse(fs.readFileSync(path.join(legacy.out,'session.json'),'utf8'));
+ assert.deepEqual(saved.request,prior.request);assert.equal(preparedLibraryNativeReservation(saved.request),preparedLibraryNativeReservation(prior.request));
 });

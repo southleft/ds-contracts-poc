@@ -330,6 +330,8 @@
 /** fixed-stroke-layout-wrapper (Figma to React): retain a zero-shrink fixed flex item
  * around its stroke viewport. Geometry, aliases and visibility remain unchanged;
  * extra parent ownership or nonzero/unresolved shrink keeps the existing refusal. */
+/** native-inferred-text-style-as-variables (prepared React to Figma): use variable
+ * bindings for inferred typography; authored text-style identities stay protected. */
 export const CONVENTIONS = [
   'absolute-box-from-size-and-margins',
   'absolute-in-containing-block',
@@ -369,6 +371,7 @@ export const CONVENTIONS = [
   'linked-child-keeps-its-stacking',
   'lost-text-realigns-by-class',
   'mixed-scale-rect-keeps-placement',
+  'native-inferred-text-style-as-variables',
   'native-operation-public-names',
   'negative-sibling-margin-as-gap',
   'nested-instance-composition-observed',

@@ -175,3 +175,31 @@ test('equal-size style identities still refuse ambiguous, hidden, or caller-boun
   assert.throws(()=>proposeFromDump(source,{corpus,mintUnbound:true,hiddenCaptured:true,contractIdByName:new Map(),drawnVariantSurface:'react-runtime'}),/text-style-identity-refused/,reason);
  }
 });
+
+import {ContractSchema} from '../scripts/contract-schema.js';
+import {revisionOf} from './contract-provenance.js';
+
+// Inferred styles may lower to variables only in the prepared native route.
+function nativeStyleFixture(explicit:boolean|string=false){
+ const tokens:any={primitives:{size:{$value:'14px',$type:'dimension'},weight:{$value:'500',$type:'number'}},semantic:{font:{control:{size:{sm:{$value:'{size}',$type:'dimension'}},weight:{$value:'{weight}',$type:'number'}}}},light:{},dark:{},brands:{default:{}}};
+ if(explicit)tokens.primitives.imported={text:{body:{'font-size':{$value:'14px',$type:'dimension',$extensions:{dsContracts:{textStyle:{name:typeof explicit==='string'?explicit:'Authored',key:'real-key',weight:500}}}},'font-weight':{$value:'500',$type:'number'}}}};
+ const c=ContractSchema.parse({id:'test.style',name:'Style',version:'1.0.0',description:'Style ownership',props:[],states:[],semantics:{element:'div'},anatomy:{root:{parts:{label:{text:'Label',tokens:{'font-size':explicit?'{imported.text.body.font-size}':'{font.control.size.sm}','font-weight':explicit?'{imported.text.body.font-weight}':'{font.control.weight}'}}}}},bindings:{code:{anchors:{importPath:'./Style',export:'Style'}},figma:{anchors:{fileKey:null,componentSetKey:null}}}});
+ const byId=new Map([[c.id,c]]),source={kind:'prepared-contract-library' as const,revision:'sha256:'+'a'.repeat(64),artifactId:'a'.repeat(64),inputSha256:'b'.repeat(64),tarballSha256:'c'.repeat(64),tokensSha256:revisionOf(tokens).slice(7)};
+ return {tokens,c,byId,source,operation:'d0000000-0000-4000-8000-000000000001'};
+}
+test('prepared lowering is opt-in and preserves implicit aliases while ordinary output stays byte-identical',()=>{
+ const f=nativeStyleFixture(),plain=createFigmaEngine({tokens:f.tokens,icons:new Map()}),e=createFigmaEngine({tokens:f.tokens,icons:new Map(),conventions:new Set(['native-inferred-text-style-as-variables'])}),original=createFigmaEngine({tokens:f.tokens,icons:new Map()});
+ assert.throws(()=>plain.compileNativePreparedLibrary(f.c,f.byId,f.source,f.operation),/TEXT_OWNERSHIP_UNQUALIFIED/);
+ assert.equal(e.buildTokensScript(null),original.buildTokensScript(null));
+ const before=JSON.stringify(e.compileComponentData(f.c,f.byId));assert.equal(before,JSON.stringify(original.compileComponentData(f.c,f.byId)));
+ const graph=e.compileNativePreparedLibrary(f.c,f.byId,f.source,f.operation),text=graph.component.variants[0].spec.children![0]!;
+ assert.equal(text.textStyle,undefined);assert.equal(text.fontSizeVar,'font/control/size/sm');assert.equal(text.fontWeightVar,'font/control/weight');
+ assert.equal(JSON.stringify(e.compileComponentData(f.c,f.byId)),before);
+});
+test('authored text-style ownership remains refused and does not leak compilation state',()=>{
+ for(const name of ['Authored','control/sm']){
+ const f=nativeStyleFixture(name),e=createFigmaEngine({tokens:f.tokens,icons:new Map(),conventions:new Set(['native-inferred-text-style-as-variables'])}),before=JSON.stringify(e.compileComponentData(f.c,f.byId));
+ assert.throws(()=>e.compileNativePreparedLibrary(f.c,f.byId,f.source,f.operation),/TEXT_OWNERSHIP_UNQUALIFIED/);
+ assert.equal(JSON.stringify(e.compileComponentData(f.c,f.byId)),before);
+ }
+});
