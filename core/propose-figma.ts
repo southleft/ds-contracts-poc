@@ -1,4 +1,5 @@
 import { readButtonStamp, restoreButtonStamp } from './figma-button-behavior.js';
+import { containStrokeFlow } from './fixed-stroke-layout.js';
 import type { resolveButtonProfile } from './figma-button-profile.js';
 import {promoteNestedDrawingInk,nestedDrawingInkTarget,type DrawingInkOwner} from './nested-drawing-ink.js';
 import {selectedDrawingInkOverride} from './fixed-swap-drawing-ink.js';
@@ -19703,6 +19704,9 @@ function proposeFromDumpFencedImpl(
     }
   }
 
+  if (conventionSet(opts.conventions).has('fixed-stroke-layout-wrapper'))
+    containStrokeFlow(contract as unknown as Contract, ref =>
+      mintedTokens?.entries.find(entry => entry.ref === ref)?.value ?? ctx.corpus.resolveLiteral(ref.slice(1, -1)));
   settlePartialDrawingInk(contract.anatomy as Record<string,unknown>,ctx);
   settleStrokeLayout(contract.anatomy as Record<string, Record<string, unknown>>, ctx); // dump v1.35
   settleTextAutoResize(contract as unknown as Record<string, unknown>, ctx); settleFigmaBaselineRounding(contract as unknown as Contract, ctx); // dump v1.36

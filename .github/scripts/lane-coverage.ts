@@ -171,8 +171,6 @@ const EXCLUDED: Record<string, string> = {
   "root:console-loop:evidence:check":
     "Subsumed: console-loop:all:evidence:check (fast lane) runs this first-party lane plus all six " +
     "others through the aggregator without short-circuit; the per-lane scripts remain for local triage.",
-  "root:console-loop:altitude:evidence:check":
-    "Subsumed by console-loop:all:evidence:check (fast lane) — see console-loop:evidence:check.",
   "root:console-loop:astryx:evidence:check":
     "Subsumed by console-loop:all:evidence:check (fast lane) — see console-loop:evidence:check.",
   "root:console-loop:carbon:evidence:check":

@@ -11,6 +11,11 @@ observed editor field: geometry and pixel text sizes use pixels; font weight and
 opacity stay unitless. Missing or conflicting evidence, percent line heights, and
 unsupported fields refuse. Token tiers and interaction behavior remain supplied inputs.
 
+A profile can opt into `fixed-stroke-layout-wrapper` for fixed, nonshrinking glyph
+frames. This keeps the flex item outside its native stroke viewport without changing
+the geometry or token references. Other parent styles keep their existing refusal;
+this convention does not establish interaction behavior or complete native-return support.
+
 ## Reviewed React ↔ Figma edits: `roundtrip`
 
 This opt-in workflow captures an existing React component with its real stylesheet,
