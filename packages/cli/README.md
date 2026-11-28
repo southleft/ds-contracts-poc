@@ -26,6 +26,13 @@ profile hash into the native session. Text keeps its variable aliases; authored
 text-style identities retain their existing refusal. A resumed session keeps its
 original profile selection. This does not establish behavior or API equivalence.
 
+The `native-checkable-behavior` profile convention retains an authored label-wrapped
+checkbox's input, enum/text properties and toggle callback through native capture.
+It refuses malformed declarations and missing or interactive dependencies. It does
+not infer behavior from an unannotated design. Required text remains required in
+React. Imports with required labels currently fail the consumer check because it
+omits those sample values; prepared native creation remains blocked for those imports.
+
 ## Reviewed React ↔ Figma edits: `roundtrip`
 
 This opt-in workflow captures an existing React component with its real stylesheet,

@@ -372,6 +372,8 @@ export const CONVENTIONS = [
   'lost-text-realigns-by-class',
   'mixed-scale-rect-keeps-placement',
   'native-inferred-text-style-as-variables',
+  // Retain declared native checkbox inputs and callbacks; never infer behavior from appearance.
+  'native-checkable-behavior',
   'native-operation-public-names',
   'negative-sibling-margin-as-gap',
   'nested-instance-composition-observed',
