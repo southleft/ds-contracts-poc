@@ -164,3 +164,19 @@ test('a profile with only import conventions leaves native selection and reserva
  const legacy=fixture(t);legacy.prepare();const prior=JSON.parse(fs.readFileSync(path.join(legacy.out,'session.json'),'utf8'));
  assert.deepEqual(saved.request,prior.request);assert.equal(preparedLibraryNativeReservation(saved.request),preparedLibraryNativeReservation(prior.request));
 });
+
+test('native behavior selection is canonical and retained with its prepared session',t=>{
+ const f=fixture(t),behavior='native-checkable-behavior',text='native-inferred-text-style-as-variables',c:any=f.request.contracts[0];
+ c.semantics={element:'label'};c.props=[{name:'value',type:{enum:['off','on']},default:'off',bindings:{code:{prop:'value'},figma:{kind:'VARIANT',property:'Value',values:{off:'Off',on:'On'}}}}];
+ c.events=[{name:'toggle',trigger:'input',toggles:{prop:'value',between:['off','on'],aria:'checked'},bindings:{code:{prop:'onToggle'}}}];c.anatomy.root.parts.input={element:'input',attrs:{type:'checkbox'}};
+ const profile={sha256:'a'.repeat(64),conventions:[behavior,'fixed-stroke-layout-wrapper',text]},selected={sha256:profile.sha256,conventions:[text,behavior]};
+ assert.deepEqual(nativeProfileFromImport(profile),selected);assert.deepEqual(nativeProfileFromImport({...profile,conventions:[behavior]}),{sha256:profile.sha256,conventions:[behavior]});
+ fs.writeFileSync(path.join(f.source,'request.json'),JSON.stringify(f.request));fs.writeFileSync(path.join(f.source,'result.json'),JSON.stringify({...f.result,requestSha256:sha(canonicalJson(f.request)),profile}));
+ const ready=f.prepare(),saved=JSON.parse(fs.readFileSync(path.join(f.out,'session.json'),'utf8'));assert.deepEqual(saved.request.nativeProfile,selected);
+ const prepare=createReactLibraryNativePlanPreparer(f.out),request={...saved.request,operation:{id:ready.id,fileKey:f.selection.fileKey}},plan=prepare(request);
+ assert.deepEqual((plan.plan.component.semantics as any).checkable.props,c.props);assert.deepEqual(prepare(request),plan);
+ const disabled=prepare({...request,nativeProfile:{...selected,conventions:[text]}});assert.equal((disabled.plan.component.semantics as any).checkable,undefined);assert.notEqual(disabled.revision,plan.revision);assert.deepEqual(prepare(request),plan);
+ for(const conventions of [[],[behavior,text],[behavior,behavior],['unknown']])assert.equal(isPreparedLibraryNativeRequest({...saved.request,nativeProfile:{...selected,conventions}}),false);
+ const plain={...saved.request,nativeProfile:{...selected,conventions:[text]}};assert.notEqual(preparedLibraryNativeReservation(plain),preparedLibraryNativeReservation(saved.request));
+ fs.rmSync(f.source,{recursive:true});assert.equal(prepareNativeSession(undefined,f.out,f.selection).id,ready.id);
+});
