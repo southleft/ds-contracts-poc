@@ -327,6 +327,9 @@
 /** native-operation-public-names (Figma to React proposal): recover public exports from an exact matching
  *  native operation stamp/suffix pair. Provisional stamps remain unaccepted as contract IDs; ambiguous names
  *  refuse before alias registration. Off, preserve the full drawn name and existing session alias behavior. */
+/** fixed-stroke-layout-wrapper (Figma to React): retain a zero-shrink fixed flex item
+ * around its stroke viewport. Geometry, aliases and visibility remain unchanged;
+ * extra parent ownership or nonzero/unresolved shrink keeps the existing refusal. */
 export const CONVENTIONS = [
   'absolute-box-from-size-and-margins',
   'absolute-in-containing-block',
@@ -347,6 +350,7 @@ export const CONVENTIONS = [
   'field-value-without-axes',
   'filled-child-keeps-margin-box',
   'fixed-swap-drawing-carried',
+  'fixed-stroke-layout-wrapper',
   'flex-text-box-packs-by-justify',
   'float-ratio-strut-sets-min-height',
   'font-weight-initial-normal',
