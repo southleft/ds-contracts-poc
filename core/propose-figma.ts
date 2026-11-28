@@ -20798,6 +20798,7 @@ function proposeBatchFromDumpInternal(
       proposals.push(proposal);
     } catch (e) {
       if(e instanceof Error&&e.message.startsWith('NATIVE_PUBLIC_NAME_COLLISION:'))throw e;
+      if (e instanceof Error && e.message.startsWith('FIGMA_BUTTON_BEHAVIOR_METADATA_INVALID:')) throw e;
       if (opts.buttonDeclaration && opts.buttonDeclaration.nodeId === value.nodeId) throw e;
       const plain = plainWordsProposalError(e);
       skipped.push({

@@ -6,7 +6,7 @@ import { ContractSchema, type Contract } from '../scripts/contract-schema.js';
 import { createFigmaMock } from '../scripts/plugin-engine-mock-figma.mjs';
 import { createFigmaEngine } from './emit-figma-script.js';
 import { assertCapturedClosure } from './captured-closure.js';
-import { proposeFromDump, settleInteractiveContent } from './propose-figma.js';
+import { proposeFromDump, proposeBatchFromDump, settleInteractiveContent } from './propose-figma.js';
 import { readButtonProfile, resolveButtonProfile } from './figma-button-profile.js';
 import { tokenCorpusFromJson } from './token-corpus.js';
 import { readButtonStamp, buttonStamp } from './figma-button-behavior.js';
@@ -200,4 +200,24 @@ test('claimed closure payloads cannot disappear, duplicate or change identity', 
   ]) { const bad = structuredClone(dump); mutate(bad); assert.throws(() => assertCapturedClosure(bad), /FIGMA_CAPTURE_CLOSURE_INCOMPLETE/); }
   const requested = structuredClone(dump); requested._provenance.closure.requested = requested._provenance.closure.pulled; requested._provenance.closure.pulled = []; delete requested.Child;
   assert.throws(() => assertCapturedClosure(requested), /FIGMA_CAPTURE_CLOSURE_INCOMPLETE/);
+});
+
+test('batch import refuses invalid retained behavior before choosing another valid set', async () => {
+  const set = await (await native()).dump();
+  const child: DumpSet = { setName: 'Passive', type: 'COMPONENT', variants: [{ name: 'Passive', type: 'COMPONENT', fixedSize: { width: 8, height: 8 } }] };
+  const batch = (parent: DumpSet) => proposeBatchFromDump({ [parent.setName]: parent, [child.setName]: child }, {
+    corpus: tokenCorpusFromJson({ primitives: {}, semantic: {}, light: {}, brandDefault: {} }),
+    contractIdByName: new Map(), mintUnbound: true, projectionMode: 'exact',
+  });
+  const before = JSON.stringify(set), valid = batch(set);
+  assert.equal(valid.proposals.length, 2); assert.equal(valid.skipped.length, 0);
+  for (const change of [
+    (s: any) => { delete s.semantics.button; }, (s: any) => { delete s.semantics.buttonAxis; },
+    (s: any) => { s.semantics = null; }, (s: any) => { s.semantics = false; },
+    (s: any) => { s.semantics = []; }, (s: any) => { s.propertyDefinitions.State.variantOptions.pop(); },
+  ]) { const bad = structuredClone(set); change(bad); assert.throws(() => batch(bad), /FIGMA_BUTTON_BEHAVIOR_METADATA_INVALID:/); }
+  const ordinary = structuredClone(set); delete ordinary.semantics; ordinary.variants = [];
+  const isolated = batch(ordinary);
+  assert.deepEqual(isolated.proposals.map(p => p.setName), ['Passive']); assert.equal(isolated.skipped.length, 1);
+  assert.equal(JSON.stringify(set), before); assert.deepEqual(batch(set), valid);
 });
