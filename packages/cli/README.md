@@ -5,6 +5,12 @@ between React and Figma. This source candidate is unpublished. Browser-backed
 commands use the installed capture dependencies; the commands below use a locally
 built package, not npm's older `next` release.
 
+Figma imports preserve verified color and numeric variable alias chains in the
+selected native context. Numeric units require a matching variable consumer and
+observed editor field: geometry and pixel text sizes use pixels; font weight and
+opacity stay unitless. Missing or conflicting evidence, percent line heights, and
+unsupported fields refuse. Token tiers and interaction behavior remain supplied inputs.
+
 ## Reviewed React ↔ Figma edits: `roundtrip`
 
 This opt-in workflow captures an existing React component with its real stylesheet,

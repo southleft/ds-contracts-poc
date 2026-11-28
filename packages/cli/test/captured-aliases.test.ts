@@ -19,6 +19,52 @@ function dump(): any {
 const node = (d:any) => d.Checkbox.variants[0];
 const empty:TokenTreeInput = {primitives:{},semantic:{},light:{},dark:{},brands:{}};
 
+function scalarDump(type = 'dimension'): any {
+  const value=type==='number'?500:20;
+  const p={id:'np',name:'numeric/primitive',collectionId:'primitives',modeId:'p-light',modeName:'Light',resolvedType:'FLOAT',value,selectedValue:value};
+  const s={...p,id:'ns',name:'numeric/semantic',collectionId:'semantics',modeId:'s-light',selectedValue:{type:'VARIABLE_ALIAS',id:'np'}};
+  const c:any={...s,name:'numeric/component',collectionId:'components',modeId:'c-light',selectedValue:{type:'VARIABLE_ALIAS',id:'ns'},aliasChain:[s,p]};delete c.id;
+  return {_variables:Object.fromEntries([p,s,c].map(v=>[v.name,{type:'FLOAT',value}])),Scalar:{setName:'Scalar',variants:[{name:'Default',type:'COMPONENT',
+    ...(type==='number'?{text:{fontWeightVar:c.name,fontWeight:value}}:{bound:{width:c.name},fixedSize:{width:value}}),variableConsumers:{nc:c}}]}};
+}
+const scalarNode=(d:any)=>d.Scalar.variants[0];
+
+test('numeric alias graphs retain observed units through linked CSS without mutating their capture', () => {
+  for(const type of ['dimension','number']) {
+    const d=scalarDump(type),before=JSON.stringify(d),layer=capturedTokensFromDump(d)!;
+    assert.deepEqual(layer,capturedTokensFromDump(d));assert.equal(JSON.stringify(d),before);
+    const entries=flattenTokens(layer.tree);
+    assert.equal(entries.get('numeric.component')!.value,'{numeric.semantic}');assert.equal(entries.get('numeric.semantic')!.value,'{numeric.primitive}');
+    assert.equal(entries.get('numeric.primitive')!.value,type==='number'?'500':'20px');assert.equal(entries.get('numeric.primitive')!.type,type);
+    const tree=applyLinkedScope(empty,{trees:[layer.tree],mintedTrees:[],paths:new Set(),receipts:[]});
+    assert.match(emitTokensCss(tokensCssLayers(tree)).css,/--numeric-component: var\(--numeric-semantic\)/);
+  }
+  const d=scalarDump();scalarNode(d).fixedSize.width=Math.fround(20.1);
+  for(const v of [scalarNode(d).variableConsumers.nc,...scalarNode(d).variableConsumers.nc.aliasChain]) {v.value=20.1;if(typeof v.selectedValue==='number')v.selectedValue=20.1;}
+  for(const v of Object.values(d._variables) as any[])v.value=20.1;
+  assert.equal(capturedTokensFromDump(d)!.entries.find(e=>e.name==='numeric/component')!.value,'20.1px');
+});
+
+test('numeric aliases refuse unobserved units, wrong values, percent line heights and incomplete graphs', () => {
+  for(const mutate of [
+    (d:any)=>delete scalarNode(d).bound,(d:any)=>delete scalarNode(d).fixedSize,(d:any)=>scalarNode(d).fixedSize.width=21,
+    (d:any)=>{delete scalarNode(d).bound;scalarNode(d).text={fontSize:16,lineHeightVar:'numeric/component',lineHeight:3.2,lineHeightUnit:'PERCENT'};},
+    (d:any)=>{delete scalarNode(d).bound;scalarNode(d).children=[{type:'FRAME',bound:{width:'numeric/component'},fixedSize:{width:20}}];},
+    (d:any)=>{scalarNode(d).text={fontWeightVar:'numeric/component',fontWeight:20};},
+    (d:any)=>{scalarNode(d).variableConsumers.nc.aliasChain.pop();},(d:any)=>{scalarNode(d).variableConsumers.nc.aliasChain[1].value=21;},
+    (d:any)=>{scalarNode(d).variableConsumers.nc.aliasChain[1].selectedValue={type:'VARIABLE_ALIAS',id:'nc'};},
+    (d:any)=>{d._variables['numeric/primitive'].value=21;},
+    (d:any)=>{scalarNode(d).children=[{type:'FRAME',bound:{width:'numeric/component'},fixedSize:{width:20},variableConsumers:{nc:{...structuredClone(scalarNode(d).variableConsumers.nc),modeId:'other'}}}];},
+  ]) {const d=scalarDump();mutate(d);assert.throws(()=>capturedTokensFromDump(d),/captured-scalar-alias-invalid/);}
+});
+
+test('color and numeric aliases must share consistent native mode identities', () => {
+  const color=dump(),scalar=scalarDump(),combined={...color,...scalar,_variables:{...color._variables,...scalar._variables}};
+  assert.equal(capturedTokensFromDump(combined)!.entries.length,6);
+  for(const v of [scalarNode(combined).variableConsumers.nc,...scalarNode(combined).variableConsumers.nc.aliasChain])v.modeName='Other';
+  assert.throws(()=>capturedTokensFromDump(combined),/mixed graph mode conflict/);
+});
+
 test('selected alias graph preserves identity, native precision and edges through linked tokens and CSS', () => {
   const input=dump(), before=JSON.stringify(input), layer=capturedTokensFromDump(input)!;
   assert.equal(JSON.stringify(input),before);

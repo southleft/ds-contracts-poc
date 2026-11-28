@@ -60,7 +60,6 @@
     "console-loop:altitude:evidence:check": "node scripts/console-loop-lib-evidence-check.mjs altitude",
     "console-loop:astryx:evidence:check": "node scripts/console-loop-lib-evidence-check.mjs astryx",
     "console-loop:carbon:evidence:check": "node scripts/console-loop-lib-evidence-check.mjs carbon",
-    "console-loop:polaris:evidence:check": "node scripts/console-loop-lib-evidence-check.mjs polaris",
     "console-loop:all:evidence:check": "node scripts/console-loop-all-evidence-check.mjs",
     "trap-corpus:check": "node scripts/trap-corpus-check.mjs",
     "functional:flowbite": "tsx scripts/flowbite-authored-functional-check.ts",
