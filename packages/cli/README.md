@@ -10,6 +10,8 @@ selected native context. Numeric units require a matching variable consumer and
 observed editor field: geometry and pixel text sizes use pixels; font weight and
 opacity stay unitless. Missing or conflicting evidence, percent line heights, and
 unsupported fields refuse. Token tiers and interaction behavior remain supplied inputs.
+Malformed retained Button behavior metadata refuses the import before selecting or
+packaging another component from the capture.
 
 A profile can opt into `fixed-stroke-layout-wrapper` for fixed, nonshrinking glyph
 frames. This keeps the flex item outside its native stroke viewport without changing
