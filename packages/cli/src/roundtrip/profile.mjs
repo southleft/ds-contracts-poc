@@ -61,6 +61,34 @@ export function inspectProfile(P, root) {
       const type = bindingType(p.kind, field);
       assert(type && tokens[id]?.type === type, "unsupported token binding: " + part + "." + field);
     }
+
+  const matches = (v, condition) => Object.entries(condition).every(([k, value]) => v.axes[k] === value);
+  const condition = (c) => {
+    assert(c && typeof c === 'object' && !Array.isArray(c) && Object.keys(c).length, 'invalid profile condition');
+    assert(P.appearance.variants.some(v => matches(v, c)), 'profile condition matches no variant');
+  };
+  for (const [id, p] of Object.entries(P.appearance.parts ?? {})) {
+    if (p.presentWhen !== undefined) {
+      assert(id !== 'root' && Array.isArray(p.presentWhen) && p.presentWhen.length, 'invalid part presence: ' + id);
+      p.presentWhen.forEach(condition);
+      assert(p.bindingVariants === undefined, 'conditional bindings on optional part are unsupported: ' + id);
+    }
+    if (p.bindingVariants !== undefined) {
+      assert(Array.isArray(p.bindingVariants) && p.bindingVariants.length, 'invalid binding variants: ' + id);
+      for (const b of p.bindingVariants) {
+        condition(b.axes);
+        assert(b.bindings && typeof b.bindings === 'object' && !Array.isArray(b.bindings) && Object.keys(b.bindings).length, 'empty conditional bindings');
+        for (const [field, token] of Object.entries(b.bindings))
+          assert(bindingType(p.kind, field) && tokens[token]?.type === bindingType(p.kind, field), 'unsupported conditional token binding: ' + id + '.' + field);
+      }
+      for (const v of P.appearance.variants)
+        assert(p.bindingVariants.filter(b => matches(v, b.axes)).length <= 1, 'ambiguous conditional bindings: ' + id);
+    }
+    for (const v of P.appearance.variants) {
+      const active = q => !q?.presentWhen || q.presentWhen.some(c => matches(v, c));
+      assert(!active(p) || active(P.appearance.parts[p.parent]), 'present part has absent parent: ' + id);
+    }
+  }
   const components = {};
   for (const [id, d] of Object.entries(P.dependencies)) {
     assert(d.selector, "missing dependency selector: " + id);

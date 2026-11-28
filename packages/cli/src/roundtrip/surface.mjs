@@ -73,6 +73,14 @@ export function validate(contract) {
   }
   return contract;
 }
+export function sourceComparisons(appearance, comparisons) {
+  return comparisons.map(c => {
+    const variant = appearance.variants.find(v => v.key === c.variant);
+    const cell = resolve(appearance.parts[c.part].styles[c.field], variant.axes);
+    return cell.from?.projection ? { ...c, result: "can't compare", code: null, projectionValue: c.code,
+      reason: 'Source element absent; hidden geometry is a projection template.', projection: cell.from.projection } : c;
+  });
+}
 export function contractFromCapture(profile, capture, source) {
   validateVariants(profile.variants);
   const parts = {};
@@ -86,7 +94,8 @@ export function contractFromCapture(profile, capture, source) {
           value: v.parts[name].styles[key],
           token: v.parts[name].tokens?.[key] ?? null,
           variable: null,
-          from: { node: null, layer: p.selector, field: cssName(key) },
+          from: { node: null, layer: p.selector, field: cssName(key),
+            ...(key !== 'visible' && v.parts[name].projection ? { projection: v.parts[name].projection } : {}) },
           confidence: "advisory",
         },
       }));
@@ -112,7 +121,7 @@ export function contractFromCapture(profile, capture, source) {
       };
       const when = cells
         .slice(1)
-        .filter((x) => canonical([x.cell.value, x.cell.token]) !== canonical([base.value, base.token]))
+        .filter((x) => canonical([x.cell.value, x.cell.token, x.cell.from.projection]) !== canonical([base.value, base.token, base.from.projection]))
         .map((x) => ({ ...x.cell, axes: x.axes }));
       if (when.length) out[key].when = when;
     }

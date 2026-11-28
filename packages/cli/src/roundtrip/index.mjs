@@ -4,7 +4,7 @@ import { same, snapshot, verifyProjection, identity } from "./projection.mjs";
 import assert from "node:assert/strict";
 import { writeFileSync, mkdirSync, existsSync, unlinkSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { canonical, hash, values } from "./surface.mjs";
+import { canonical, hash, values, sourceComparisons } from "./surface.mjs";
 import { capture } from "./capture.mjs";
 import { emitSystem } from "./figma.mjs";
 import { planWriteback, applyWriteback } from "./writeback.mjs";
@@ -116,19 +116,21 @@ export async function runRoundtrip(
         B = bundle();
       for (const g of state.inputs) assert.equal(fileHash(g.file), g.sha256, "source changed since capture: " + g.file);
       const comparisons = verifyProjection(B, native),
-        differences = comparisons.filter((c) => c.result === "differs");
+        report = sourceComparisons(B.components[B.root].appearance, comparisons),
+        differences = report.filter((c) => c.result === "differs");
       if (state.native) same(identity(native), identity(state.native), "native identity changed");
       state.native = native;
       state.policy = policy(P, B, native, state.root);
       state.stage = "ready";
       save(path.join(dir, "native.json"), native);
-      save(path.join(dir, "comparison.json"), comparisons);
+      save(path.join(dir, "comparison.json"), report);
       saveState(stateFile, state);
       log({
         status: differences.length ? "synchronized-with-measurement-differences" : "synchronized",
         session: dir,
         component: B.root,
         native: native.parent.id,
+        ...(report.some(c => c.result === "can't compare") ? { unobservedSourceFields: report.filter(c => c.result === "can't compare").length, sourceNote: "Hidden template geometry was not observed in React; see comparison.json." } : {}),
         ...(differences.length
           ? {
               differences,

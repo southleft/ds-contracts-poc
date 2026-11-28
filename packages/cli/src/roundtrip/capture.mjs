@@ -30,6 +30,12 @@ export function observe({ P, variant }) {
     assets = {};
   for (const [id, p] of Object.entries(P.appearance.parts)) {
     const matches = document.querySelectorAll(p.selector);
+    const active = !p.presentWhen || p.presentWhen.some(c => Object.entries(c).every(([k, value]) => variant.axes[k] === value));
+    if (!active) {
+      if (matches.length) throw Error('unexpected rendered part: ' + id);
+      parts[id] = { absent: true };
+      continue;
+    }
     if (matches.length !== 1) throw Error("ambiguous part: " + id);
     const n = matches[0],
       s = getComputedStyle(n);
@@ -131,16 +137,30 @@ export function observe({ P, variant }) {
         "stroke-in-layout": !!num(s.borderTopWidth),
       });
     }
-    parts[id] = { styles, tokens: p.bindings ?? {} };
+    const conditional = p.bindingVariants?.find(b => Object.entries(b.axes).every(([k, value]) => variant.axes[k] === value));
+    parts[id] = { styles, tokens: { ...p.bindings, ...conditional?.bindings } };
   }
   for (const [id, d] of Object.entries(P.dependencies)) {
-    const svg = document.querySelector(d.selector);
+    const slots = Object.entries(P.instances).filter(([, instance]) => instance.component === id);
+    const active = !slots.length || slots.some(([slot]) => !parts[slot]?.absent);
+    const matches = document.querySelectorAll(d.selector);
+    if (!active) {
+      if (matches.length) throw Error('unexpected rendered dependency: ' + id);
+      continue;
+    }
+    if (!matches.length) throw Error('missing rendered dependency: ' + id);
+    const svg = matches[0];
     if (!svg || svg.tagName.toLowerCase() !== "svg") throw Error("missing rendered dependency: " + id);
     const clone = svg.cloneNode(true);
     clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    for (const other of matches) {
+      const candidate = other.cloneNode(true); candidate.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      if (other.tagName.toLowerCase() !== 'svg' || candidate.outerHTML !== clone.outerHTML) throw Error('ambiguous rendered dependency: ' + id);
+    }
     assets[id] = { svg: clone.outerHTML, viewport: svg.getAttribute("viewBox") };
   }
   for (const [slot, dependency] of Object.entries(P.instances)) {
+    if (parts[slot]?.absent) continue;
     const svg = document.querySelector(P.appearance.parts[slot].selector)?.querySelector("svg")?.cloneNode(true);
     svg?.setAttribute("xmlns", "http://www.w3.org/2000/svg");
     if (svg?.outerHTML !== assets[dependency.component]?.svg)
@@ -217,16 +237,24 @@ export async function capture(P, root, out, reader, { onGenerated = () => {} } =
       await page.evaluate((p) => window.render(p), variant.props ?? {});
       await page.waitForTimeout(100);
       const v = await page.evaluate(observe, { P, variant });
-      if (capture.variants.length)
-        assert.equal(
-          canonical(v.assets),
-          canonical(capture.assets),
-          "variant-dependent SVG requires separate dependencies",
-        );
-      capture.assets = v.assets;
+      for (const [id, asset] of Object.entries(v.assets)) {
+        if (capture.assets[id]) assert.equal(canonical(asset), canonical(capture.assets[id]), 'variant-dependent SVG requires separate dependencies: ' + id);
+        else capture.assets[id] = asset;
+      }
       delete v.assets;
       capture.variants.push(v);
       await page.locator(P.appearance.parts.root.selector).screenshot({ path: path.join(out, variant.key + ".png") });
+    }
+
+    for (const id of Object.keys(P.dependencies)) assert(capture.assets[id], 'unobserved dependency: ' + id);
+    for (const id of Object.keys(P.appearance.parts)) {
+      const template = capture.variants.find(v => !v.parts[id].absent);
+      assert(template, 'unobserved part: ' + id);
+      for (const v of capture.variants) if (v.parts[id].absent) {
+        v.parts[id] = { styles: { ...template.parts[id].styles, visible: false }, tokens: { ...template.parts[id].tokens },
+          projection: { kind: 'absent-dom', templateVariant: template.key } };
+        capture.gaps.push({ variant: v.key, part: id, reason: 'Source element absent; hidden geometry is a projection template.' });
+      }
     }
     const appearance = contractFromCapture(P.appearance, capture, {
       kind: "code-capture",

@@ -179,8 +179,6 @@ const EXCLUDED: Record<string, string> = {
     "Subsumed by console-loop:all:evidence:check (fast lane) — see console-loop:evidence:check.",
   "root:console-loop:polaris:evidence:check":
     "Subsumed by console-loop:all:evidence:check (fast lane) — see console-loop:evidence:check.",
-  "root:console-loop:tailwind:evidence:check":
-    "Subsumed by console-loop:all:evidence:check (fast lane) — see console-loop:evidence:check.",
   "root:fidelity:uui:fresh":
     "Byte-compares renders/fidelity.json against a re-derivation whose kernel runs canvas drawImage " +
     "resampling inside Chromium, so its byte-identity across OSes is UNVERIFIED (catalog-visual keeps " +

@@ -96,6 +96,17 @@ The session retains the contract, source fingerprints, native snapshot and revie
 differences are shown explicitly; synchronization does not claim pixel fidelity.
 Fixed dimensions, styles, variable bindings and unsupported edits remain guarded.
 
+A profile can declare state-specific parts with `presentWhen: [{ Value: "checked" }]`
+and override a part's base token bindings with
+`bindingVariants: [{ axes: { Value: "checked" }, bindings: { fill: "color.control.checked" } }]`.
+Conditions match declared variant axes exactly; overlapping binding overrides refuse.
+Optional parts cannot also have conditional bindings. A dependency absent in some
+states must still be observed in another state, with one consistent SVG payload.
+Absent elements become hidden native parts using an observed variant as a template.
+Their unobserved geometry is marked **can't compare** in `comparison.json`; the CLI
+reports its count separately. Native structure, bindings and template dimensions
+still undergo the same projection checks. React continues to own interaction behavior.
+
 ## Figma → React: `figma-to-react`
 
 A Figma component set becomes an installable React package, checked against the design. No clone of the reference repo is needed:
