@@ -53,7 +53,8 @@ export const Checkbox = forwardRef<HTMLLabelElement, CheckboxProps>(function Che
     'unchecked' | 'checked' | 'indeterminate'
   >('unchecked');
   const value = valueProp ?? valueUncontrolled;
-  const handleToggle = () => {
+  const handleToggle = (nativeEvent: { currentTarget: HTMLInputElement }) => {
+    if (valueProp != null) nativeEvent.currentTarget.indeterminate = value === 'indeterminate';
     setValueUncontrolled(value === 'checked' ? 'unchecked' : 'checked');
     onToggle?.();
   };

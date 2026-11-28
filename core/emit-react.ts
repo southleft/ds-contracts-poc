@@ -33,7 +33,7 @@ import { reactSlotInputs, reactSlotExpression, reactDefaultSlotDependencies, REA
 import { reactInitialAttributes } from './react-composition-initial.js';
 import { reactStatePreviewAttribute, reactStatePreviewInput } from './react-state-preview.js';
 import { reactToggleAria } from './react-toggle-aria.js';
-import { reactEventCallbackCall, reactEventCallbackType } from './react-event-callback.js';
+import { reactEventCallbackCall, reactEventCallbackType, reactNativeChangeHandler } from './react-event-callback.js';
 import { hasCodeValues, codeValueUnion, codeValueLiteral, codeValueExpression, componentLookupValue, componentLookupExpression, mappedPropBinding, mappedPropPrelude, narrowedPropsByPart, validateCodeValueConsumers } from './code-values.js';
 /**
  * Contract → React code emission — the PURE core of scripts/generate-components.ts.
@@ -495,7 +495,8 @@ export function generateTsx(
     );
   }
   for (const ev of events) {
-    const body: string[] = [];
+    const native = reactNativeChangeHandler(contract, ev);
+    const body: string[] = native.restore ? [native.restore] : [];
     if (ev.toggles) {
       const prop = contract.props.find((p) => p.name === ev.toggles!.prop)!;
       const code = prop.bindings.code.prop;
@@ -503,7 +504,7 @@ export function generateTsx(
       body.push(`${prop.bindings.code.initial ? `if (${code}Prop === undefined) ` : ''}set${pascal(code)}Uncontrolled(${code} === '${on}' ? '${off}' : '${on}');`);
     }
     body.push(reactEventCallbackCall(contract, ev));
-    prelude.push(`  const handle${pascal(ev.name)} = () => { ${body.join(' ')} };`);
+    prelude.push(`  const handle${pascal(ev.name)} = (${native.input}) => { ${body.join(' ')} };`);
   }
 
   prelude.push(...reactDrawnVariantGuard(contract, codePropOf));

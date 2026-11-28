@@ -57,7 +57,7 @@
   "src/components/ChatSystemMessage/index.ts": "57526800815e0f988996e37e5e8cc05b7dbacf545d7209ec8a57e2a3bc39bdfc",
   "src/components/Checkbox/Checkbox.module.css": "677f5c0b9aecefcc6a4a84012087200a34815bf94af527250088120975f80611",
   "src/components/Checkbox/Checkbox.stories.tsx": "3898318afb73cdd6e8fb6966b1f0acf2d4de7c4a125b07d21196a06ce1e044af",
-  "src/components/Checkbox/Checkbox.tsx": "06110a683bd0cb259f23ce97310147a3b60859fd4e826a17a2b21ae2abb39971",
+  "src/components/Checkbox/Checkbox.tsx": "8f8c28c85959c126decb684721024c8c86f91eefb0a8adac4f2d72aaeeff9a96",
   "src/components/Checkbox/index.ts": "0855fd4f7dd71acbfc406968d94252865790922b2c9700c6abb241479daf0ac2",
   "src/components/Citation/Citation.module.css": "4613af03109927c36d80097c11af6cf4931cc9bab7c5ca66e39fb2b56d007e07",
   "src/components/Citation/Citation.stories.tsx": "91dd11ac7e3a9ef940f830281f8fd01e7aa70b02e2440832f981ccd6f34bb924",
