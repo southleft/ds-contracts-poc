@@ -13,7 +13,8 @@ unsupported fields refuse. Token tiers and interaction behavior remain supplied 
 
 A profile can opt into `fixed-stroke-layout-wrapper` for fixed, nonshrinking glyph
 frames. This keeps the flex item outside its native stroke viewport without changing
-the geometry or token references. Other parent styles keep their existing refusal;
+the geometry or token references, reusing an existing neutral container on return.
+Other parent styles keep their existing refusal;
 this convention does not establish interaction behavior or complete native-return support.
 
 ## Reviewed React ↔ Figma edits: `roundtrip`

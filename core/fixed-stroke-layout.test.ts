@@ -22,6 +22,30 @@ test('names are collision safe and malformed geometry keeps its existing refusal
  const c=fixture();c.anatomy.root.parts!.glyphDrawing={text:'Existing'};assert.equal(containStrokeFlow(c,()=>0),1);assert(glyph(c).parts!.glyphDrawingDrawing);assert.equal(new Set(walkAnatomy(c).map(x=>x.name)).size,walkAnatomy(c).length);
  const broken=fixture();(glyph(broken).parts!.stroke.shape as any).strokePath.data='M0 0L50 8';containStrokeFlow(broken,()=>0);assert(errors(broken).some(e=>e.includes('bounds-mismatch')));
 });
+function returnedFixture():Contract {
+ const c=fixture(),g=glyph(c);
+ c.anatomy.root.parts!.glyph={layout:{direction:'row',align:'start'},tokens:{width:g.tokens!.width,height:g.tokens!.height},visibleWhen:g.visibleWhen,parts:{viewport:g}};
+ return c;
+}
+test('native return reuses a neutral same-size parent and preserves the shrink alias without growing layers',()=>{
+ for(const direction of ['row','column'] as const){
+  const c=returnedFixture(),parent=glyph(c),inner=parent.parts!.viewport,child=inner.parts!.stroke;
+  parent.layout!.direction=direction;const before=walkAnatomy(c).map(p=>p.path);
+  assert.equal(containStrokeFlow(c,()=>0),1);assert.deepEqual(walkAnatomy(c).map(p=>p.path),before);
+  assert.equal(parent.tokens!['flex-shrink'],'{shrink}');assert.equal(inner.tokens!['flex-shrink'],undefined);assert.equal(inner.parts!.stroke,child);assert.deepEqual(errors(c),[]);
+  // The native reader observes nonshrinking fixed viewports again on each capture.
+  for(let n=0;n<3;n++){delete parent.tokens!['flex-shrink'];inner.tokens!['flex-shrink']='{shrink}';assert.equal(containStrokeFlow(c,()=>0),1);assert.deepEqual(walkAnatomy(c).map(p=>p.path),before);}
+  const stable=JSON.stringify(c);assert.equal(containStrokeFlow(c,()=>0),0);assert.equal(JSON.stringify(c),stable);
+ }
+});
+test('reuse never moves ownership through a differing size, visibility, layout, paint or sibling',()=>{
+ const edits:Array<(p:Contract['anatomy'][string])=>void>=[
+  p=>{p.tokens!.width='{other-same-value}';},p=>{p.visibleWhen={prop:'shown',equals:'off'};},
+  p=>{p.layout!.gap={row:'{width}',column:'{width}'};},p=>{p.layout!.align='center';},p=>{p.literals={opacity:'0.5'};},
+  p=>{p.parts!.sibling={text:'Sibling'};},p=>{p.tokens!['flex-shrink']='{shrink}';},
+ ];
+ for(const edit of edits){const c=returnedFixture(),p=glyph(c),inner=p.parts!.viewport;edit(p);const original=structuredClone(p);assert.equal(containStrokeFlow(c,()=>0),1);assert.equal(inner.tokens!['flex-shrink'],'{shrink}');assert(inner.parts!.viewportDrawing);assert.deepEqual({...p,parts:original.parts},original);}
+});
 
 import { proposeFromDump } from './propose-figma.js';
 import { tokenCorpusFromJson } from './token-corpus.js';
