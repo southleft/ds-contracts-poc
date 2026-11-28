@@ -2,6 +2,7 @@
  * ID is a lookup key, never a claim of independently observed React provenance.
  * The application journal must authorize and persist delivery separately. */
 import {readPreparedReactLibrary} from './react-library-artifact.js';
+import {validNativeProfile,type NativeProfile} from '../../source-reference/prepared-library-native-profile.js';
 import {createFigmaEngine} from '../../core/emit-figma-script.js';
 import {canonicalJson,revisionOf} from '../../core/contract-provenance.js';
 import {layeredNativeTokenModes} from '../../core/layered-native-token-modes.js';
@@ -11,6 +12,7 @@ import type {NativePreparedLibrarySource} from '../../core/native-prepared-libra
 
 export interface PreparedLibraryNativeRequest {
   artifactId:string;
+  nativeProfile?:NativeProfile;
   mode:'light'|'dark';
   brand:string;
   operation:{id:string;fileKey:string};
@@ -19,6 +21,7 @@ function readRetained(repoRoot:string,request:PreparedLibraryNativeRequest) {
   if (!request || !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(request.operation?.id) ||
       !/^[A-Za-z0-9]{10,80}$/.test(request.operation?.fileKey) || !['light','dark'].includes(request.mode))
     throw Error('react-library-native-request-invalid');
+  if (request.nativeProfile!==undefined&&!validNativeProfile(request.nativeProfile)) throw Error('react-library-native-profile-invalid');
   return readPreparedReactLibrary(repoRoot,request.artifactId);
 }
 function compileRetained(artifact:ReturnType<typeof readRetained>,request:PreparedLibraryNativeRequest) {
@@ -26,7 +29,7 @@ function compileRetained(artifact:ReturnType<typeof readRetained>,request:Prepar
   const routed=layeredNativeTokenModes(input.tokens,[{sourceMode:request.mode,brand:request.brand,nativeModeName:'Selected'}]);
   const source:NativePreparedLibrarySource={kind:'prepared-contract-library',revision:'sha256:'+artifact.id,
     artifactId:artifact.id,inputSha256:receipt.inputSha256,tarballSha256:receipt.tarballSha256,tokensSha256:routed.tokensSha256};
-  const engine=createFigmaEngine({tokens:input.tokens,icons:new Map(input.icons),mode:request.mode,brand:request.brand});
+  const engine=createFigmaEngine({tokens:input.tokens,icons:new Map(input.icons),mode:request.mode,brand:request.brand,conventions:new Set(request.nativeProfile?.conventions??[])});
   const contracts=new Map(input.contracts.map(c=>[c.id,c]));
   const compiled=engine.compileNativePreparedLibrary(input.root,contracts,source,request.operation.id);
   // Allocate the graph's actual bindings and their exact alias closure. The
@@ -38,7 +41,7 @@ function compileRetained(artifact:ReturnType<typeof readRetained>,request:Prepar
     source,tokenPaths,modes:routed.modes,writeProtocol:'explicit-modes-v1'};
   const plan={version:1 as const,kind:'prepared-library-native-inspection' as const,purpose:'source-candidate-inspection' as const,
     acceptedContract:null,nativeQualification:'unqualified' as const,operation:{...request.operation},
-    artifactId:artifact.id,projection:compiled.projection,component:compiled.component,componentRevision:revisionOf(compiled.component),
+    artifactId:artifact.id,...(request.nativeProfile?{nativeProfile:request.nativeProfile}:{}),projection:compiled.projection,component:compiled.component,componentRevision:revisionOf(compiled.component),
     graphComponents:compiled.components,graphVerification:2 as const,componentRevisions:compiled.componentRevisions,
     fonts:[{family:'Inter',styles:['Medium']},...compiled.fonts].filter((font,index,all)=>all.findIndex(other=>canonicalJson(other)===canonicalJson(font))===index),
     tokenInput,tokenPreparation:prepareNativeTokenContext(tokenInput),
@@ -60,7 +63,7 @@ export function createReactLibraryNativePlanPreparer(repoRoot:string) {
       const artifact=readRetained(repoRoot,request);
       const key=canonicalJson({artifactId:artifact.id,inputSha256:artifact.receipt.inputSha256,
         tarballSha256:artifact.receipt.tarballSha256,operation:request.operation,
-        mode:request.mode,brand:request.brand});
+        mode:request.mode,brand:request.brand,...(request.nativeProfile?{nativeProfile:request.nativeProfile}:{})});
       if(cached?.key===key)return structuredClone(cached.value);
       // A different context or failed read/compile must not keep the previous
       // entry alive. No errors, engine handles or caller-owned objects escape.

@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {nativeProfileFromImport} from '../../../../source-reference/prepared-library-native-profile.js';
 import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 import {canonicalJson} from '../../../../core/contract-provenance.js';
@@ -57,12 +58,13 @@ export function prepareNativeSession(source:string|undefined,root:string,selecti
     if(result.check?.status!=='pass')fail('checked-output-required');
     if(result.requestSha256!==sha(canonicalJson(raw)))fail('request-digest-mismatch');
     if(result.tarballSha256!==pins[2])fail('archive-digest-mismatch');
+    const nativeProfile=nativeProfileFromImport(result.profile);
     const input=parseLibraryRequest(raw);
     if(result.rootId!==input.root.id||result.component!==input.root.name)fail('root-mismatch');
     fs.mkdirSync(root,{recursive:true});
     if(!saved)writeNativeJson(manifest,{version:1,id:null,request:null,selection,filename,pins} satisfies Session,true);
     const artifact=retainPreparedReactLibrary(root,input,{bytes:bytes!,tarballSha256:pins[2],filename,name:result.packageName});
-    request={version:1,kind:'prepared-library-native',artifactId:artifact.id,mode:selection.mode,brand:selection.brand};
+    request={version:1,kind:'prepared-library-native',artifactId:artifact.id,mode:selection.mode,brand:selection.brand,...(nativeProfile?{nativeProfile}: {})};
   }
   process.env.DS_CONTRACTS_FIGMA_FILE=selection.fileKey;
   const jobs=createNativeOperationJobs(root,{prepare:()=>fail('source-kind-refused'),preparedLibrary:preparedLibraryNativeAdapter(root)});

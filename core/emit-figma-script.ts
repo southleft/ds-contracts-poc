@@ -1435,6 +1435,8 @@ function scopesFor(dotPath: string, entry: TokenEntry): string[] {
 // style-less — text styles are semantic roles, not a size ramp.
 // ---------------------------------------------------------------------------
 
+let preferNativeTextVariables = false;
+const implicitTextStyles = new Set<DerivedTextStyle>();
 interface DerivedTextStyle {
   lineHeight?: StyleLineHeight;
   name: string;
@@ -1471,6 +1473,7 @@ function deriveTextStyles(): {
       fontSize: px(resolveLiteral(p)),
       fontStyle,
     };
+    implicitTextStyles.add(style);
     styles.push(style);
     byName.set(name, style);
     byTokenPath.set(p, style);
@@ -1555,6 +1558,7 @@ function deriveTextStyles(): {
     } else if (!style.sourceStyleKey && identity.key) {
       style.sourceStyleKey = identity.key;
     }
+    implicitTextStyles.delete(style);
     byTokenPath.set(p, style);
   }
   styles.sort((a, b) => a.name.localeCompare(b.name));
@@ -3983,7 +3987,7 @@ function withPartStateOverrides(
 function matchTextStyle(ctx: TextCtx): string | undefined {
   if (!ctx.fontSizePath) return undefined;
   const t = textStyleByTokenPath.get(ctx.fontSizePath);
-  if (!t) return undefined;
+  if (!t || preferNativeTextVariables && implicitTextStyles.has(t)) return undefined;
   if (t.fontSize !== ctx.fontSize || t.fontStyle !== figmaFaceStyle(ctx)) return undefined;
   // Attaching a style resets line height. Match the complete captured value,
   // including its unit; an incomplete or overridden style keeps raw typography.
@@ -9670,7 +9674,9 @@ function compileNativePreparedLibrary(parent: Contract, byId: Map<string, Contra
   errors.push(...instanceAffineTokenErrors(contract,byId,input.tokens));
   errors.push(...instanceInsideStrokeTokenErrors(contract,byId,input.tokens));
     if (errors.length) throw Error('NATIVE_PREPARED_LIBRARY_INVALID: ' + errors.join('; '));
-    const data = compileComponentData(contract, byId,permit);
+    const previous = preferNativeTextVariables; let data: ComponentData;
+    preferNativeTextVariables = input.conventions?.has('native-inferred-text-style-as-variables') === true;
+    try { data = compileComponentData(contract, byId,permit); } finally { preferNativeTextVariables = previous; }
     if (compiledData.get(data) !== canonicalJson(data)) throw Error('FIGMA_COMPONENT_DATA_UNVERIFIED');
     return prepareNativePreparedLibraryComponent(contract,data,source,routed.modes[0].tokenTreeRevision,context);
   });

@@ -57,7 +57,6 @@
     "console-loop:emit": "tsx scripts/emit-console-loop-figma.ts",
     "console-loop:evidence:check": "node scripts/console-loop-evidence-check.mjs",
     "test:console-loop-evidence": "node --test scripts/console-loop-evidence-check.test.mjs scripts/live-figma-evidence-check.test.mjs scripts/console-loop-mui-evidence-check.test.mjs scripts/console-loop-capture-framing-check.test.mjs",
-    "console-loop:carbon:evidence:check": "node scripts/console-loop-lib-evidence-check.mjs carbon",
     "console-loop:all:evidence:check": "node scripts/console-loop-all-evidence-check.mjs",
     "trap-corpus:check": "node scripts/trap-corpus-check.mjs",
     "functional:flowbite": "tsx scripts/flowbite-authored-functional-check.ts",
