@@ -14,7 +14,11 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFile
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PNG } from 'pngjs';
 import { CliUsageError } from '../src/lib.js';
+import { reviewCommand } from '../src/commands/review.js';
+import { canonicalJson } from '../../../core/contract-provenance.js';
+import { parseComponentReview } from '../../../playground/src/pages/component-review-input.js';
 import { figmaToReactCommand, nodeSupported, parseFigmaToReactArgs } from '../src/commands/figma-to-react.js';
 import { viteEngine } from '../../../scripts/figma-to-react.js';
 import { writeInto } from '../../../scripts/figma-to-react-lib.js';
@@ -24,6 +28,66 @@ import type { DumpSet } from '../../../extract/figma/types.js';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const dump = path.join(repoRoot, 'benchmark', 'inputs', 'altitude-badge', 'dump.json');
 const supported = { platform: 'linux', node: 'v20.19.4' };
+
+test('portable review exports deterministic inputs and notices; refuses tampering without changing prior files', t => {
+  const work = mkdtempSync(path.join(tmpdir(), 'cli-review-'));
+  t.after(() => rmSync(work, { recursive: true, force: true }));
+  const fontFile = fontManifest(t, 'Public Sans', 'public-sans/PublicSans-VariableFont_wght.ttf');
+  const manifest = JSON.parse(readFileSync(fontFile, 'utf8'));
+  const notice = Buffer.from('Supplied font notice\n'), hash = (v: Buffer | string) => createHash('sha256').update(v).digest('hex');
+  writeFileSync(path.join(path.dirname(fontFile), 'notice.txt'), notice);
+  manifest.fonts[0].license = { file: 'notice.txt', sha256: hash(notice) };
+  writeFileSync(fontFile, JSON.stringify(manifest));
+  const root = { id: 'test.control', name: 'Control', version: '1.0.0', status: 'draft', description: 'Review fixture',
+    semantics: { element: 'span' }, props: [], states: [], anatomy: { root: { text: 'Review' } }, a11y: {},
+    bindings: { figma: { anchors: { fileKey: 'fixture', nodeId: '1:2', componentSetKey: null } }, code: { anchors: { importPath: './Control', export: 'Control' } } } };
+  const request = { rootId: root.id, contracts: [root], tokens: { primitives: {}, semantic: {}, light: {}, dark: {}, brands: {} }, icons: [] };
+  const capture = { kind: 'ds-contracts-plugin-capture', version: 2, fileKey: 'fixture', nodeId: '1:2',
+    variants: [{ nodeId: '1:3', name: 'Default', box: { png: PNG.sync.write(new PNG({ width: 1, height: 1 })).toString('base64'), bounds: { width: 1, height: 1 } } }],
+    fonts: [{ family: 'Public Sans', weight: 400, style: 'Regular', available: true }] };
+  const archive = Buffer.from('opaque archive bytes; the exporter authenticates but never executes them');
+  const face = manifest.fonts[0];
+  const result = { rootId: root.id, component: root.name, tarball: 'control.tgz', requestSha256: hash(canonicalJson(request)),
+    tarballSha256: hash(archive), check: { status: 'fail', fonts: [{ family: face.family, weight: face.weight, style: face.style, sha256: face.sha256 }] } };
+  const write = (name: string, value: unknown) => writeFileSync(path.join(work, name), JSON.stringify(value));
+  write('request.json', request); write('result.json', result); write('capture.json', capture); writeFileSync(path.join(work, 'control.tgz'), archive);
+  const args = (name: string) => ['--prepared', work, '--capture', path.join(work, 'capture.json'), '--fonts', fontFile, '--out', path.join(work, name)];
+  assert.equal(reviewCommand(args('first.json')), 0); reviewCommand(args('second.json'));
+  const bytes = readFileSync(path.join(work, 'first.json'));
+  assert.deepEqual(bytes, readFileSync(path.join(work, 'second.json')));
+  const review = JSON.parse(bytes.toString()); parseComponentReview(review);
+  assert.equal(review.source.checkStatus, 'fail'); assert.equal(review.source.captureSha256, hash(JSON.stringify(capture)));
+  assert.equal(review.source.fontLinkage, 'matches-prepared-result');
+  assert.deepEqual(Buffer.from(review.fonts[0].license.dataBase64, 'base64'), notice);
+  assert.ok(!bytes.includes(Buffer.from(work)) && !bytes.includes(Buffer.from(fontFile)));
+  assert.throws(() => reviewCommand(args('first.json')), /EEXIST/); assert.deepEqual(readFileSync(path.join(work, 'first.json')), bytes);
+  for (const status of ['pass', 'unverified', 'not-checked', 'font-blocked']) {
+    write('result.json', { ...result, check: { ...result.check, status } }); reviewCommand(args(status + '.json'));
+    assert.equal(JSON.parse(readFileSync(path.join(work, status + '.json'), 'utf8')).source.checkStatus, status);
+  }
+  write('result.json', result);
+  write('request.json', { ...request, rootId: 'changed' }); assert.throws(() => reviewCommand(args('bad.json')), /request-digest/); write('request.json', request);
+  writeFileSync(path.join(work, 'control.tgz'), 'changed'); assert.throws(() => reviewCommand(args('bad.json')), /archive-digest/); writeFileSync(path.join(work, 'control.tgz'), archive);
+  write('capture.json', { ...capture, nodeId: 'wrong' }); assert.throws(() => reviewCommand(args('bad.json')), /Figma root/);
+  write('capture.json', { ...capture, unused: 'x'.repeat(5 * 1024 * 1024) }); assert.throws(() => reviewCommand(args('bad.json')), /input-size/);
+  write('capture.json', { ...capture, unused: 'x'.repeat(5 * 1024 * 1024 - 8192) }); assert.throws(() => reviewCommand(args('bad.json')), /exceeds-5mb/);
+  write('capture.json', { ...capture, variants: [{ ...capture.variants[0], box: { ...capture.variants[0].box, png: 'AA==' } }] });
+  assert.throws(() => reviewCommand(args('bad.json')), /not a PNG/);
+  write('capture.json', { ...capture, variants: [{ ...capture.variants[0], box: { ...capture.variants[0].box, bounds: { width: 2, height: 1 } } }] });
+  assert.throws(() => reviewCommand(args('bad.json')), /image-dimensions/);
+  write('capture.json', { ...capture, variants: [{ ...capture.variants[0], box: { ...capture.variants[0].box, png: Buffer.from('\x89PNG\r\n\x1a\n', 'latin1').toString('base64') } }] });
+  assert.throws(() => reviewCommand(args('bad.json')), /image-invalid/);
+  write('capture.json', capture); write('result.json', { ...result, tarball: '../control.tgz' }); assert.throws(() => reviewCommand(args('bad.json')), /archive-name/);
+  write('result.json', { ...result, check: { ...result.check, fonts: [] } }); assert.throws(() => reviewCommand(args('bad.json')), /prepared-fonts/);
+  write('result.json', result); manifest.fonts[0].sha256 = '0'.repeat(64); writeFileSync(fontFile, JSON.stringify(manifest));
+  assert.throws(() => reviewCommand(args('bad.json')), /sha256-mismatch/);
+  assert.equal(existsSync(path.join(work, 'bad.json')), false);
+  assert.throws(() => reviewCommand(['--prepared', work]), /review --prepared/);
+  write('capture.json', { ...capture, fonts: [] }); write('result.json', { ...result, check: undefined });
+  reviewCommand(['--prepared', work, '--capture', path.join(work, 'capture.json'), '--out', path.join(work, 'fontless.json')]);
+  const fontless = JSON.parse(readFileSync(path.join(work, 'fontless.json'), 'utf8'));
+  assert.deepEqual(fontless.fonts, []); assert.equal(fontless.source.checkStatus, 'not-recorded'); parseComponentReview(fontless);
+});
 
 function nativeScopeSet(name: string, nodeId: string): DumpSet {
   const marker = `source-native:12345678-1234-4234-8234-123456789abc:scope.${name.toLowerCase()}`;

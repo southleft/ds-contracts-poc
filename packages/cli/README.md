@@ -1,5 +1,23 @@
 # @ds-contracts/cli
 
+To inspect an existing `figma-to-react` output in the component comparison page:
+
+```sh
+ds-contracts review --prepared ./output --capture ./capture.json \
+  --fonts ./fonts.json --out ./component.review.json
+```
+
+Open the playground's **Compare components** page and load that file. The offline
+export retains the contract and token/dependency graph, captured images, supplied
+font bytes and license notices. Omit `--fonts` only for a capture with no fonts.
+It checks request/archive digests and recorded font hashes, refuses mismatched
+roots, files over the viewer's 5 MB limit, and existing outputs. No Figma token,
+Docker or browser is needed to export. The supplied result status is preserved,
+including failures; it is not a new verification. Matching root IDs do not establish
+capture freshness. The playground rebuilds from the contract using its current
+engine rather than executing the original checked archive. Running that page still
+requires the playground checkout; portable access is a remaining product gap.
+
 A CLI for inspecting contracts, generating code, and reviewing supported changes
 between React and Figma. This source candidate is unpublished. Browser-backed
 commands use the installed capture dependencies; the commands below use a locally

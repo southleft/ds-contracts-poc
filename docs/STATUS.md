@@ -1,4 +1,4 @@
-1. 2026-11-29 — Broken: outside-user testing and a fresh Figma Desktop installation remain unverified. Isolated Linux CLI installation and both prepared round trips pass with the pinned renderer; JSX capture is independent of ambient configuration. No release reached users. PR #625 adds component comparison and the installed pinned-check option; no checker or reference changed.
+1. 2026-11-29 — Broken: portable comparison access, outside-user testing and a fresh Figma Desktop installation remain unverified. Isolated Linux CLI installation and both prepared round trips pass with the pinned renderer; JSX capture is independent of ambient configuration. No release reached users. The installed CLI now exports portable review inputs with supplied status, fonts and notices; both prepared systems render in the comparison page. No checker or reference changed.
 2. Outside users: zero participants in this evaluation; the project-wide historical total was not reverified. Designer, engineer and manager journeys passed using the isolated CLI and the owner's existing Figma Desktop, supplied fonts, trusted profiles and production companion. Both final reads are unchanged; all 148 source inputs and both session/native/bundle records match baseline bytes.
 3. Coverage / in-grammar first pass / raw first pass / font-blocked: not measured as a held-out reading in either direction. Checkbox and Eventz are prepared, tuned acceptance examples, not a new accuracy reading.
 4. Spend against cap: provider spend is unavailable here; totals against the $2,400 project cap and $400 weekly limit remain owner-supplied.
@@ -14,4 +14,8 @@ Current step: November 25's signed private property comparison and the owner's s
 - [x] Verify the publication handoff uses all four gated packages and refuses mismatched or tampered inputs before any registry write.
 - [x] Finish the fresh isolated installation’s two-system designer, engineer and manager round trips before owner sharing.
 - [x] Verify the component comparison page with real captures, generated React, contract drafts and named refusals.
+- [x] Export deterministic portable reviews through the installed CLI; authenticate supplied request/archive/font bytes and retain non-pass statuses and font notices.
+- [x] Load both real exports in the comparison page, exercise package callbacks and visible prop drift, and verify fontless input handling.
+- [ ] Make the comparison application accessible from the installed product without repository setup.
+- [ ] Preserve reviewed drafts and explicitly recheck changed artifacts before downstream writes.
 - [ ] Complete outside-user evaluation after owner sharing. No general behavior-equivalence claim.

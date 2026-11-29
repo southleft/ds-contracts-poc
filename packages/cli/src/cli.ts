@@ -19,6 +19,7 @@ import { diffCommand } from './commands/diff.js';
 import { proposePrCommand } from './commands/propose-pr.js';
 import { migrateCommand } from './commands/migrate.js';
 import { roundtripCommand } from './commands/roundtrip.js';
+import { reviewCommand, REVIEW_USAGE } from './commands/review.js';
 
 declare const __DS_CONTRACTS_CLI_VERSION__: string;
 const VERSION = typeof __DS_CONTRACTS_CLI_VERSION__ === 'string' ? __DS_CONTRACTS_CLI_VERSION__ : 'dev';
@@ -28,6 +29,8 @@ const USAGE = `ds-contracts ${VERSION} — contracts as the deterministic bridge
 Usage: ds-contracts <command> [options]
 
 Commands:
+  review --prepared <dir> --capture <json>    export a portable component comparison from supplied
+          [--fonts <manifest>] --out <json>  inputs; no conversion, network access or new verdict.
   roundtrip start --profile <file> --out <dir>  capture a declared React component and begin a
   roundtrip <action> --session <dir>           system-aware, reviewed token round trip.
                                               Actions: sync, accept, read, review, apply, refresh, status, discard.
@@ -203,6 +206,15 @@ here and counts nowhere). --write then serves the programs on localhost:9232 unt
 ds-contracts plugin's "React to Figma runner" → "Connect and run" writes them into the open
 file: create-only, nothing archived or renamed, and a file with another key is refused.
 One line per set: written, or the program's error by name.`,
+  review: `${REVIEW_USAGE}
+
+Writes one portable file for the playground's Compare components page, including
+the supplied capture, contract/token graph, font bytes and license notices.
+Verifies request, archive and available font digests; refuses an existing output.
+The supplied check status is preserved, not reverified. Capture freshness is not
+established. The playground rebuilds React using its current engine, so this does
+not attest to that preview or execute the original checked archive. No token,
+browser, Docker, Figma write or repository access is needed for this export.`,
   'figma-to-react': `ds-contracts figma-to-react — a Figma component set → a checked React package
 
   figma-to-react --url <figma component-set link> --out <dir>
@@ -374,6 +386,7 @@ async function main(): Promise<number> {
     case 'figma-to-react':
     case 'react-to-figma':
     case 'roundtrip':
+    case 'review':
       if (wantsHelp(rest)) {
         console.log(COMMAND_HELP[command] ?? USAGE);
         return 0;
@@ -383,6 +396,8 @@ async function main(): Promise<number> {
       break;
   }
   switch (command) {
+    case 'review':
+      return reviewCommand(rest);
     case 'roundtrip':
       return roundtripCommand(rest);
     case 'onboard':
