@@ -213,7 +213,6 @@
     "gauntlet:intake": "tsx extract/figma/gauntlet/intake.ts",
     "closure:check": "tsx extract/figma/channel-closure-check.ts",
     "channel-table:check": "tsx scripts/channel-table-check.ts",
-    "channel-table:self-test": "tsx scripts/channel-table-check.ts --self-test",
     "channel-table:rederive": "tsx scripts/channel-table-check.ts --rederive",
     "dagger:census": "tsx extract/figma/dagger-census.ts",
     "seed:gen": "tsx extract/computed/seed-gen.ts",

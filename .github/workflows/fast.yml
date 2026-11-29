@@ -598,7 +598,7 @@ jobs:
         run: npm run channel-table:check
       - name: channel-table self-test (a dropped row, a ghost anchor, a stray byte, a missing evidence state, a "measured" over-claim and a ghost case cite each go red)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: npm run channel-table:self-test
+        run: npm run channel-table:check -- --self-test
       - name: string-boolean-coercion:check (maintain — a string "true" never becomes a boolean property)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: npm run string-boolean-coercion:check
