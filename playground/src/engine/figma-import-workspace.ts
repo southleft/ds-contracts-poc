@@ -7,8 +7,7 @@ import { contractDependencyEdges, type Contract } from '../../../scripts/contrac
 
 /** Save the dependency-complete proposal batch before displaying its parent.
  * The workspace's atomic cap check must not evict a just-imported child. */
-export function recordFigmaClosure(batch: DumpProposalBatch, closure: DumpClosure,
-  receiptsFor: (proposal: FigmaProposal) => Receipts, captured: CapturedTokenLayer | null, source: WorkspaceSource = 'figma', family: 'captured' | 'referenced' = 'captured') {
+export function selectFigmaClosure(batch: DumpProposalBatch, closure: DumpClosure, family: 'captured' | 'referenced' = 'captured') {
   const { refused, closureChildren } = partitionClosureRefusals(batch.skipped, closure);
   if (refused.length) throw Error('figma-requested-set-refused: ' + refused.map(row => `${row.setName}: ${row.reason}`).join('; '));
   const requested = closure.requested[0];
@@ -35,6 +34,12 @@ export function recordFigmaClosure(batch: DumpProposalBatch, closure: DumpClosur
     visit(String(proposal.contract.id));
     ordered = ordered.filter(row => reached.has(String(row.contract.id)));
   }
+  return { proposal, ordered, closureChildren };
+}
+
+export function recordFigmaClosure(batch: DumpProposalBatch, closure: DumpClosure,
+  receiptsFor: (proposal: FigmaProposal) => Receipts, captured: CapturedTokenLayer | null, source: WorkspaceSource = 'figma', family: 'captured' | 'referenced' = 'captured') {
+  const { proposal, ordered, closureChildren } = selectFigmaClosure(batch, closure, family);
   const records = recordImports(ordered.map(row => {
     const receipts = receiptsFor(row);
     return {

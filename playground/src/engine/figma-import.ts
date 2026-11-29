@@ -21,7 +21,7 @@ import { dumpCapturesHidden, proposeBatchFromDump, proposeFromFigmaDump } from '
 export { capturedTokensFromDump } from '../../../core/index.js';
 import { contractIdByKey, contractIdByName, contractsById } from './data.js';
 import { sessionRegistry } from './session-registry.js';
-import { activeTokens } from './token-source.js';
+import { activeTokens, repoTokenSource } from './token-source.js';
 
 export type FigmaImportResult = Awaited<ReturnType<typeof importFigmaUrl>>;
 export type FigmaProposal = ReturnType<typeof proposeFromFigmaDump> & { setName: string };
@@ -82,23 +82,24 @@ export function proposalsFromDump(dump: FigmaImportResult['dump'], surface?: 're
   // contract already imported this session (workspace) — a composite
   // imported after its children LINKS to them (componentSetKey first, name
   // fallback; a name match whose keys contradict is refused by name).
-  const session = sessionRegistry();
+  const isolated = conventions?.includes('captured-family-contract-scope');
+  const session = isolated ? undefined : sessionRegistry();
   return proposeBatchFromDump(dump, {
     buttonDeclaration,
     drawnVariantSurface: surface,
-    corpus: activeTokens().corpus,
-    contractIdByName: new Map([...contractIdByName, ...session.idByName]),
-    contractIdByKey: new Map([...contractIdByKey, ...session.idByKey]),
+    corpus: isolated ? repoTokenSource.corpus : activeTokens().corpus,
+    contractIdByName: new Map(session ? [...contractIdByName, ...session.idByName] : []),
+    contractIdByKey: new Map(session ? [...contractIdByKey, ...session.idByKey] : []),
     // Session stubs at LOWEST precedence (repo, then real session contracts
     // win the id) — visible so the class-③ cross-population id-collision
     // guard can read a stub claim's key evidence.
-    contractsById: new Map([...session.stubs, ...contractsById, ...session.contracts]),
+    contractsById: new Map(session ? [...session.stubs, ...contractsById, ...session.contracts] : []),
     // Ids claimed by THIS workspace's imports (contracts AND stubs; never
     // the repo): a proposal whose name-derived id lands on one of these
     // with a CONTRADICTING componentSetKey takes a deterministic suffix —
     // the RadioButton / "Radio button" false-cycle fix (live-gauntlet ③).
     // Same-key landings keep the base id: the re-import/heal path.
-    sessionClaimedIds: new Set([...session.stubs.keys(), ...session.contracts.keys()]),
+    sessionClaimedIds: new Set(session ? [...session.stubs.keys(), ...session.contracts.keys()] : []),
     fileKey: dump._provenance?.fileKey ?? null,
     mintUnbound: true,
     // Visible-in-default-variant boolean defaults are evidence only when the

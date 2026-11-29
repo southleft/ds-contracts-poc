@@ -13,6 +13,13 @@ unsupported fields refuse. Token tiers and interaction behavior remain supplied 
 Malformed retained Button behavior metadata refuses the import before selecting or
 packaging another component from the capture.
 
+For a self-contained captured family, add `captured-family-contract-scope` to the
+profile's `conventions`. Contract names and dependencies then resolve within that
+capture, without bundled examples or earlier workspace imports. Existing token
+fallback and icon assets remain available. Native-return profiles can combine it
+with `native-operation-public-names` to retain public exports; conflicting names
+inside the captured family still refuse. Missing claimed dependencies also refuse.
+
 A profile can opt into `fixed-stroke-layout-wrapper` for fixed, nonshrinking glyph
 frames. This keeps the flex item outside its native stroke viewport without changing
 the geometry or token references, reusing an existing neutral container on return.

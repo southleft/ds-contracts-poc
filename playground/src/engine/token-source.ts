@@ -243,6 +243,11 @@ function composeSource(base: TokenSource, minted: MintedTokenLayer | null): Toke
   };
 }
 
+/** A capture's token layers without retaining another import's active layers. */
+export function capturedImportTokens(captured: CapturedTokenLayer | null, minted: MintedTokenLayer | null): TokenSource {
+  return composeSource(composeCaptured(repoTokenSource, captured).source, minted);
+}
+
 // ---------------------------------------------------------------------------
 // The store — module-level, subscribable (useSyncExternalStore-friendly).
 // ---------------------------------------------------------------------------
