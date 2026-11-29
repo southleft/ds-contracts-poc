@@ -63,7 +63,7 @@
 #
 #   · conformance / conformance:capture, extract:figma:gauntlet:live*,
 #     extract:figma:visual, extract:figma:rest, extract:figma:mcp,
-#     roundtrip:code, adherence:aggregate — not gate-shaped scripts; they
+#     adherence:aggregate — not gate-shaped scripts; they
 #     are capture/replay instruments that need either a live Figma file, a
 #     Figma token, or a banked artifact directory that is gitignored. Named
 #     here so their absence is a decision on the record rather than an

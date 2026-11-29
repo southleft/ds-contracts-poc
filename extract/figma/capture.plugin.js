@@ -31,11 +31,12 @@
 //    paint past an unclipped drawing's box (the SVG's viewBox would cut it).
 // Deterministic: the same draft on the same machine gives the same bytes (two exports compared equal).
 const CAPTURE_SET = '';
+const CAPTURE_NODE_ID = '';
 
 if (!CAPTURE_SET) throw Error('CAPTURE_SET_MISSING: the plugin sets the component set name before running');
 await figma.loadAllPagesAsync();
 const matches = figma.root.findAllWithCriteria({ types: ['COMPONENT_SET', 'COMPONENT'] })
-  .filter((n) => n.name === CAPTURE_SET && !(n.type === 'COMPONENT' && n.parent && n.parent.type === 'COMPONENT_SET'));
+  .filter((n) => n.name === CAPTURE_SET && (!CAPTURE_NODE_ID || n.id === CAPTURE_NODE_ID) && !(n.type === 'COMPONENT' && n.parent && n.parent.type === 'COMPONENT_SET'));
 if (matches.length !== 1) throw Error('CAPTURE_SET_' + (matches.length ? 'AMBIGUOUS' : 'NOT_FOUND') + ': ' + JSON.stringify(CAPTURE_SET) + ' matches ' + matches.length + ' set(s)');
 const set = matches[0];
 const variants = set.type === 'COMPONENT_SET' ? set.children.filter((n) => n.type === 'COMPONENT') : [set];

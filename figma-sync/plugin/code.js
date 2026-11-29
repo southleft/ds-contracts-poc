@@ -476,6 +476,15 @@ async function selectionSetNames() {
   }
   return names;
 }
+function selectedCaptureTarget() {
+  const selected = figma.currentPage.selection;
+  let node = selected.length === 1 ? selected[0] : null;
+  if (node && node.type === 'COMPONENT' && node.parent && node.parent.type === 'COMPONENT_SET') node = node.parent;
+  if (!node || !['COMPONENT', 'COMPONENT_SET'].includes(node.type)) {
+    return { error: 'Select exactly one component set or component in Layers, then export again.' };
+  }
+  return { nodeId: node.id, name: node.name, fileKey: figma.fileKey };
+}
 // --- SELECTION SET NAMES (end)
 
 figma.ui.onmessage = async (msg) => {
@@ -645,6 +654,10 @@ figma.ui.onmessage = async (msg) => {
     } catch (e) {
       return answer(false, 'Could not reach the bridge (' + String(e && e.message ? e.message : e) + ') — check your connection and try again.');
     }
+  }
+  if (msg.type === 'query-capture-target') {
+    post({ type: 'capture-target', ...selectedCaptureTarget() });
+    return;
   }
   if (msg.type === 'query-selection-sets') {
     // Allowed anytime (read-only), like select-node.

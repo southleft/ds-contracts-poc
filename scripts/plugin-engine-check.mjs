@@ -612,6 +612,16 @@ const badge = JSON.parse(read('contracts/badge.contract.json'));
     page.appendChild(empty);
     page.selection = [empty];
     const fromEmpty = await fnCtx.selectionSetNames();
+    for (const selection of [[], [section], [hosted, empty]]) {
+      page.selection = selection;
+      assert(vm.runInContext('selectedCaptureTarget()', fnCtx).error, 'raw export refuses empty, unsupported and multiple selections');
+    }
+    for (const node of [hosted, markerOf(badge.id), markerOf(badge.id).children[0]]) {
+      page.selection = [node];
+      const selected = vm.runInContext('selectedCaptureTarget()', fnCtx);
+      assert(selected.nodeId === (node.parent?.type === 'COMPONENT_SET' ? node.parent.id : node.id), 'raw export normalizes a variant to its exact parent');
+      assert(selected.fileKey === figma.fileKey, 'raw export includes its file identity');
+    }
     page.selection = priorSel;
     section.remove();
     empty.remove();
@@ -2460,6 +2470,28 @@ return { ok: true };
     catch (error) { missingRefusal = error; }
     assert(missingRefusal && String(missingRefusal.message).includes('set(s) not found'), 'missing named capture scope refuses rather than becoming an empty success');
     assert(figma.skipInvisibleInstanceChildren === priorVisibilityFlag, 'failed canonical capture also restores its traversal setting');
+  }
+
+  // Explicit capture IDs cannot fall back to the current selection during awaits.
+  {
+    const mock = createFigmaMock(), a = mock.figma.createComponent(), b = mock.figma.createComponent();
+    a.name = 'Same'; b.name = 'Same';
+    mock.figma.currentPage.appendChild(a); mock.figma.currentPage.appendChild(b);
+    mock.figma.loadAllPagesAsync = async () => { mock.figma.currentPage.selection = []; };
+    const source = read('extract/figma/dump.plugin.js').replace('const INCLUDE_DEPENDENCIES = false;', 'const INCLUDE_DEPENDENCIES = true;');
+    const run = (ids, names = []) => vm.runInNewContext('(async () => {' + source
+      .replace('const TARGET_SET_IDS = [];', 'const TARGET_SET_IDS = ' + JSON.stringify(ids) + ';')
+      .replace('const TARGET_SETS = [];', 'const TARGET_SETS = ' + JSON.stringify(names) + ';') + '})()',
+    {figma: mock.figma, console: {log() {}, warn() {}, error() {}}});
+    const selected = await run([b.id]);
+    assert(selected.Same.nodeId === b.id && selected._provenance.closure.requested.length === 1, 'explicit ID selects one same-named root after selection clears');
+    for (const [ids, names, reason] of [[[b.id], ['Same'], 'CAPTURE_SCOPE_AMBIGUOUS'], [['missing'], [], 'CAPTURE_SET_ID_INVALID'], [[mock.figma.currentPage.id], [], 'CAPTURE_SET_ID_INVALID'], [[], ['Same'], 'DEPENDENCY_CAPTURE_AMBIGUOUS_NAME']]) {
+      let error; try { await run(ids, names); } catch (e) { error = e; }
+      assert(error && error.message.includes(reason), 'capture scope refuses ' + reason);
+    }
+    b.name = 'Unique';
+    assert(JSON.stringify(await run([b.id])) === JSON.stringify(await run([], ['Unique'])), 'ID scope preserves all existing unique-name capture facts');
+    console.log('✔ explicit capture identities survive selection changes; ambiguous, missing and wrong-type targets refuse');
   }
 
   // 2. every write REFUSES BY NAME.

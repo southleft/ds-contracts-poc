@@ -97,6 +97,7 @@ await page.addInitScript(() => {
     if (!msg || !msg.type) return;
     window.__sim.sent.push(msg.type);
     if (msg.type === 'ui-ready') post({ type: 'init', fileKey: 'TESTFILE' });
+    else if (msg.type === 'query-capture-target') post({ type: 'capture-target', ...window.__sim.captureTarget });
     else if (msg.type === 'channel-key-load') post({ type: 'channel-key', key: window.__sim.channelKey || '' });
     else if (msg.type === 'channel-key-save') post({ type: 'channel-key-saved', ok: true, key: msg.key });
     else if (msg.type === 'ui-state-load') post({ type: 'ui-state', key: msg.key, value: window.__sim.uiState || null });
@@ -110,9 +111,13 @@ await page.addInitScript(() => {
       // reader does: the scan keeps unmarked rows instead of `continue`ing.
       const isScan = code.indexOf('const contractBacked = !!(contractId || specHash)') >= 0;
       if (code.indexOf('Design-side ANATOMY dump') >= 0) post({ type: 'engine-result', id: msg.id, ok: true, result: window.__sim.dump || {} });
+      else if (code.includes('const CAPTURE_NODE_ID =')) post({ type: 'engine-result', id: msg.id, ok: true, result: window.__sim.referenceCapture });
       else if (code.indexOf('apply log') >= 0) post({ type: 'engine-result', id: msg.id, ok: true, result: { applyLog: window.__sim.applyLog } });
       else if (isScan) post({ type: 'engine-result', id: msg.id, ok: true, result: { inventory: window.__sim.allSets || window.__sim.markedSets } });
-      else if (code.indexOf('marker inventory') >= 0) post({ type: 'engine-result', id: msg.id, ok: true, result: { inventory: window.__sim.markedSets } });
+      else if (code.indexOf('marker inventory') >= 0) {
+        if (window.__sim.switchFile) post({type: 'init', fileKey: window.__sim.switchFile});
+        post({ type: 'engine-result', id: msg.id, ok: true, result: { inventory: window.__sim.markedSets } });
+      }
       else post({ type: 'engine-result', id: msg.id, ok: true, result: {} });
     }
   });
@@ -477,6 +482,66 @@ await page.waitForTimeout(700);
 ok((await page.locator('#prop-result').textContent()).includes('No proposal'), 'a later refused capture replaces the result');
 ok(await page.locator('#prop-result .download').count() === 0 && !(await shown('#prop-pr-section')) && !(await shown('#prop-bridge-section')),
   'refusal clears the stale artifact and delivery actions');
+
+// Raw delivery must survive a proposal refusal and remain bound to one root.
+const SINGLE_DUMP = structuredClone(REFUSED_FAMILY);
+delete SINGLE_DUMP.ForeignChip;
+SINGLE_DUMP._provenance.closure.pulled = [];
+await page.evaluate(dump => {
+  window.__sim.dump = dump;
+  window.__sim.captureTarget = {name: 'HandBuilt', nodeId: '5:6', fileKey: 'TESTFILE'};
+  window.__sim.referenceCapture = {set: 'HandBuilt', nodeId: '5:6', fileKey: 'TESTFILE', variants: [], fonts: []};
+}, SINGLE_DUMP);
+await page.fill('#prop-base', '{');
+await page.click('#prop-export');
+await page.waitForSelector('#prop-result .download');
+ok(await page.locator('#prop-result .download').evaluate(async a => JSON.stringify(await (await fetch(a.href)).json())) === JSON.stringify(SINGLE_DUMP),
+  'single-component export retains raw metadata despite a refused proposal and invalid base');
+ok(await page.evaluate(() => window.__sim.readOnlyRuns.at(-1).includes('const TARGET_SET_IDS = ["5:6"];')),
+  'raw export pins the exact selected identity in the canonical reader');
+ok(!(await shown('#prop-pr-section')) && !(await shown('#prop-code-section')), 'raw capture does not arm proposal delivery');
+await page.click('#prop-capture');
+await page.waitForSelector('#prop-result .download');
+ok(await page.evaluate(() => window.__sim.readOnlyRuns.at(-1).includes('const CAPTURE_NODE_ID = "5:6";')),
+  'reference export pins the same root as raw export');
+await page.fill('#prop-set', 'Renamed');
+await page.click('#prop-capture');
+await page.waitForSelector('#prop-result .download');
+ok(await page.evaluate(() => window.__sim.readOnlyRuns.at(-1).includes("const CAPTURE_NODE_ID = \"\";")), 'manual name editing clears pinned identity');
+await page.evaluate(() => { window.__sim.captureTarget = {error: 'Select exactly one component.'}; });
+await page.click('#prop-export');
+await page.waitForFunction(() => document.querySelector('#prop-result').textContent.includes('No capture.'));
+ok(await page.locator('#prop-result .download').count() === 0, 'invalid selection clears the old download');
+await page.evaluate(() => { window.__sim.captureTarget = {name: 'HandBuilt', nodeId: 'wrong', fileKey: 'TESTFILE'}; });
+await page.click('#prop-export');
+await page.waitForFunction(() => document.querySelector('#prop-result').textContent.includes('Capture target changed.'));
+ok(await page.locator('#prop-result .download').count() === 0, 'mismatched root refuses without offering an artifact');
+await page.evaluate(() => {
+  const propose = window.DSC.proposeDiff;
+  window.__sim.proposals = 0;
+  window.DSC.proposeDiff = (...args) => { window.__sim.proposals++; return propose(...args); };
+  window.__sim.captureTarget = {name: 'HandBuilt', nodeId: '5:6', fileKey: 'TESTFILE'};
+});
+for (const failure of ['provenance', 'pulled', 'requested', 'file-switch']) {
+  await page.evaluate(({dump, failure}) => {
+    window.__sim.dump = dump;
+    if (failure === 'provenance') delete dump._provenance;
+    if (failure === 'pulled') delete dump._provenance.closure.pulled;
+    if (failure === 'requested') dump._provenance.closure.requested = [null];
+    if (failure === 'file-switch') { dump._provenance.fileKey = 'OTHER'; window.__sim.switchFile = 'OTHER'; }
+  }, {dump: SINGLE_DUMP, failure});
+  await page.click('#prop-export');
+  await page.waitForFunction(() => document.querySelector('#prop-result').textContent.includes('Capture target changed.'));
+  ok(await page.locator('#prop-result .download').count() === 0 && await page.evaluate(() => window.__sim.proposals === 0), failure + ' refuses with no artifact or proposer fallback');
+}
+await page.evaluate(() => { window.__sim.switchFile = null; window.postMessage({pluginMessage: {type: 'init', fileKey: 'TESTFILE'}}, '*'); });
+for (const malformed of [null, {variants: {}, fonts: []}, {variants: [null], fonts: []}]) {
+  await page.evaluate(result => { window.__sim.referenceCapture = result; }, malformed);
+  await page.click('#prop-capture');
+  await page.waitForFunction(() => document.querySelector('#prop-result').textContent.includes('Invalid reference capture.'));
+  ok(await page.locator('#prop-result .download').count() === 0, 'malformed reference refuses without stale artifact');
+}
+await page.fill('#prop-base', '');
 
 // The SAME fixture is now reported as marked, with no trusted baseline or
 // comparison added. The panel must not promote that Boolean into proof.

@@ -165,6 +165,12 @@ accessibility. A profile containing `behavior`, `codeOnly`, or a complete
 source/component/capture declaration is refused before generation. Use `roundtrip`
 with the existing React source when that source owns behavior.
 
+To export through the Figma companion, select one component set or variant in
+Layers, then choose **Send → Export selected component JSON**. Save the unchanged
+capture for `--dump`, then **Capture reference images** for `--capture`. Both use
+the selected component's identity. Supply its system profile and fonts to the CLI;
+the plugin's separate **Read the set & diff** path does not apply that profile.
+
 For a new native button, an optional `figmaButton` profile entry explicitly
 declares its state input. Use the exact file key and sole requested node ID from
 the plugin dump; include its captured dependencies. For example:
