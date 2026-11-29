@@ -7,7 +7,6 @@ import { readConsumerFonts } from '../../../../scripts/design-consumer-fonts.js'
 import { parseLibraryFonts } from '../../../../playground/server/react-library-fonts.js';
 import { MAX_BYTES } from '../../../../playground/server/react-library-input.js';
 import { parseComponentReview, type Review } from '../../../../playground/src/pages/component-review-input.js';
-import { readSourceImportTarget } from '../roundtrip/source-session.mjs';
 import { CliUsageError, flagString, parseFlags } from '../lib.js';
 
 export const REVIEW_USAGE = 'review --prepared <dir> --capture <capture.json> [--fonts <manifest.json>] [--source-session <dir>] --out <review.json>';
@@ -24,7 +23,7 @@ function read(file: string, limit = MAX_BYTES): Buffer {
 
 /** Offline packaging of supplied review inputs. Hashes establish byte linkage,
  * not an independent fidelity verdict or capture freshness. No engine is run. */
-export function reviewCommand(argv: string[]): number {
+export function reviewCommand(argv: string[]): number | Promise<number> {
   const parsed = parseFlags(argv, { value: ['prepared', 'capture', 'fonts', 'source-session', 'out'] });
   const prepared = flagString(parsed, 'prepared'), captureFile = flagString(parsed, 'capture'), out = flagString(parsed, 'out');
   if (parsed.positionals.length || !prepared || !captureFile || !out) throw new CliUsageError(REVIEW_USAGE);
@@ -53,27 +52,33 @@ export function reviewCommand(argv: string[]): number {
       requestSha256: result.requestSha256, archiveSha256: result.tarballSha256, captureSha256: sha(captureBytes),
       resultSha256: sha(resultBytes), fonts: descriptors, profile: result.profile ?? null,
       fontLinkage: Array.isArray(result.check?.fonts) ? 'matches-prepared-result' : 'not-recorded' } };
+  const finish = () => {
+    const input = parseComponentReview(review);
+    for (const variant of review.capture.variants) {
+      const bytes = Buffer.from(variant.box.png, 'base64');
+      validPngDigest(bytes);
+      if (bytes.readUInt32BE(16) !== Math.ceil(variant.box.bounds.width) || bytes.readUInt32BE(20) !== Math.ceil(variant.box.bounds.height)) fail('image-dimensions-mismatch');
+    }
+    if (result.rootId !== input.root.id || result.component !== input.root.name) fail('root-mismatch');
+    if (faces.length) parseLibraryFonts(review.fonts);
+    const bytes = JSON.stringify(review) + '\n';
+    if (Buffer.byteLength(bytes) > MAX_BYTES) fail('exceeds-5mb-viewer-limit');
+    fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
+    fs.writeFileSync(out, bytes, { flag: 'wx', mode: 0o600 });
+    if (review.authored) console.log('Pinned authored source attached; interactive authored display is not available yet.');
+    console.log(`Review: ${out}\nRun ds-contracts review serve and load this file. Supplied check: ${review.source!.checkStatus}; not reverified. Capture freshness is not established.`);
+    return 0;
+  };
   const session = flagString(parsed, 'source-session');
-  if (session) {
-    const target = readSourceImportTarget(path.resolve(session), true);
+  if (!session) return finish();
+  // Keep source validation in the existing lazy bundle, which resolves its ESM dependencies.
+  const moduleUrl = new URL(import.meta.url.endsWith('.ts') ? '../roundtrip/source-session.mjs' : './roundtrip.js', import.meta.url).href;
+  return import(moduleUrl).then((reader: typeof import('../roundtrip/source-session.mjs')) => {
+    const target = reader.readSourceImportTarget(path.resolve(session), true);
     if (capture.fileKey !== target.fileKey || capture.nodeId !== target.nodeId) fail('source-target-mismatch');
     const authored = { kind: 'source-session-preview' as const, ...target.preview,
       fileKey: target.fileKey, nodeId: target.nodeId, contractSha256: target.contractSha256, nativeSha256: target.nativeSha256 };
     review.authored = { ...authored, bindingSha256: sha(canonicalJson(authored)) };
-  }
-  const input = parseComponentReview(review);
-  for (const variant of review.capture.variants) {
-    const bytes = Buffer.from(variant.box.png, 'base64');
-    validPngDigest(bytes);
-    if (bytes.readUInt32BE(16) !== Math.ceil(variant.box.bounds.width) || bytes.readUInt32BE(20) !== Math.ceil(variant.box.bounds.height)) fail('image-dimensions-mismatch');
-  }
-  if (result.rootId !== input.root.id || result.component !== input.root.name) fail('root-mismatch');
-  if (faces.length) parseLibraryFonts(review.fonts);
-  const bytes = JSON.stringify(review) + '\n';
-  if (Buffer.byteLength(bytes) > MAX_BYTES) fail('exceeds-5mb-viewer-limit');
-  fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
-  fs.writeFileSync(out, bytes, { flag: 'wx', mode: 0o600 });
-  if (review.authored) console.log('Pinned authored source attached; interactive authored display is not available yet.');
-  console.log(`Review: ${out}\nRun ds-contracts review serve and load this file. Supplied check: ${review.source!.checkStatus}; not reverified. Capture freshness is not established.`);
-  return 0;
+    return finish();
+  });
 }
