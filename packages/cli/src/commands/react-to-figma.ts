@@ -106,3 +106,12 @@ export async function reactToFigmaCommand(argv: string[], steps: ReactToFigmaSte
     return written === outcomes.length ? 0 : 1;
   } finally { stop(); }
 }
+
+/** Read through the retained journal, not its replaceable result.json report. */
+export async function readPreparedImportTarget(root: string, selection: {fileKey:string; mode:'light'|'dark'; brand:string}) {
+  if (!selection) throw Error('figma-session-import-prepared-selection-required');
+  const {prepareNativeSession} = await import('./prepared-native-session.js');
+  const previous = process.env.DS_CONTRACTS_FIGMA_FILE;
+  try { const run = prepareNativeSession(undefined, root, selection); return run.jobs.preparedLibraryTarget(run.id); }
+  finally { if (previous === undefined) delete process.env.DS_CONTRACTS_FIGMA_FILE; else process.env.DS_CONTRACTS_FIGMA_FILE = previous; }
+}

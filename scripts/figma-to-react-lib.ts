@@ -45,9 +45,9 @@ import type { ButtonProfile } from '../core/figma-button-profile.js';
  *  a named code. Source-owning roundtrip profiles are refused here. The conventions list is loaded here, not at the top of this file: a check
  *  loads this file (checkGenerated), and a PR that adds a convention then does not change the files a check loads. */
 export type ProfileConventions = { conventions: string[]; sha256: string; fontMetrics?: FontVerticalMetrics; figmaButton?: ButtonProfile };
-export async function profileConventions(file: string): Promise<ProfileConventions> {
-  if (!existsSync(file)) throw Error(`profile-missing: ${file}`);
-  const bytes = readFileSync(file); let profile: Record<string, unknown>;
+export async function profileConventions(file: string, supplied?: Buffer): Promise<ProfileConventions> {
+  if (!supplied && !existsSync(file)) throw Error(`profile-missing: ${file}`);
+  const bytes = supplied ?? readFileSync(file); let profile: Record<string, unknown>;
   try { profile = JSON.parse(bytes.toString('utf8')); } catch { throw Error(`profile-not-json: ${file}`); }
   if (!profile || typeof profile !== 'object' || Array.isArray(profile)) throw Error(`profile-not-object: ${file}`);
   if ('behavior' in profile || 'codeOnly' in profile || ['source', 'component', 'capture'].every(k => k in profile))
@@ -242,6 +242,8 @@ export interface FigmaToReactRun {
   profile?: string;
   /** A directory of the user's own library that receives the generated sources once the run exits 0 (writeInto). */
   into?: string;
+  /** Require a measured pass before success or copying into a library. */
+  requirePass?: boolean;
 }
 
 /** --into: the generated sources (each <Name>/ folder, the root index.ts and tokens.css) copied into a directory of the
@@ -345,10 +347,12 @@ export async function runFigmaToReact(run: FigmaToReactRun, deps: { loadEngine: 
     ...(run.capture ? { capture: run.capture } : {}), ...(run.pinned ? { pinned: true } : {}) });
   const report = reportCheck(r, run.out, outcome, run.allowFailures === true, deps.label);
   for (const line of report.lines) log(line);
-  if (report.exitCode === 0) log(`  install: npm install ${path.resolve(run.out, r.tarball)}`);
-  if (report.exitCode === 0 && run.into) {
+  const exitCode = run.requirePass && outcome.status !== 'pass' ? outcome.status === 'font-blocked' ? 3 : 1 : report.exitCode;
+  if (run.requirePass && exitCode !== 0) error('Verification required: no library files were copied.');
+  if (exitCode === 0) log(`  install: npm install ${path.resolve(run.out, r.tarball)}`);
+  if (exitCode === 0 && run.into) {
     const into = writeInto(r.generatedDir, run.into);
     log(`  into ${into.dir}: ${into.written.length} file(s) written, ${into.unchanged.length} unchanged`);
   }
-  return report.exitCode;
+  return exitCode;
 }

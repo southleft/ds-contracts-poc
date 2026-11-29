@@ -34,9 +34,18 @@ export function reviewCommand(argv: string[]): number {
   if (result.tarballSha256 !== sha(read(path.join(prepared, result.tarball), 128 * 1024 * 1024))) fail('archive-digest-mismatch');
   const captureBytes = read(captureFile), capture = JSON.parse(captureBytes.toString());
   const manifest = flagString(parsed, 'fonts'), faces = manifest ? readConsumerFonts(path.resolve(manifest)) : [];
-  const descriptors = faces.map(({ family, weight, style, sha256 }) => ({ family, weight, style, sha256 }));
+  const descriptor = ({ family, weight, style, sha256 }: {family:string;weight:string;style:string;sha256:string}) => ({ family, weight, style, sha256 });
+  const descriptors = faces.map(descriptor);
   const sorted = (values: unknown[]) => values.map(value => canonicalJson(value)).sort();
-  if (Array.isArray(result.check?.fonts) && canonicalJson(sorted(descriptors)) !== canonicalJson(sorted(result.check.fonts))) fail('prepared-fonts-mismatch');
+  if (Array.isArray(result.check?.fonts)) {
+    if (result.check.fonts.some((font: unknown) => !font || typeof font !== 'object')) fail('prepared-fonts-mismatch');
+    if (canonicalJson(sorted(descriptors)) !== canonicalJson(sorted(result.check.fonts.map(descriptor)))) fail('prepared-fonts-mismatch');
+    // Packaging renames notices; their authenticated bytes remain authoritative.
+    for (const recorded of result.check.fonts) if (recorded.license !== undefined) {
+      const face = faces.find(f => canonicalJson(descriptor(f)) === canonicalJson(descriptor(recorded)));
+      if (!recorded.license || !face?.license || recorded.license.sha256 !== face.license.sha256) fail('prepared-font-license-mismatch');
+    }
+  }
   const review: Review = { request, capture, fonts: faces.map(face => ({ family: face.family, weight: face.weight, style: face.style,
     dataBase64: face.bytes.toString('base64'), ...(face.license ? { license: { dataBase64: face.license.bytes.toString('base64') } } : {}) })),
     source: { kind: 'cli-prepared-review', checkStatus: result.check?.status ?? 'not-recorded',
