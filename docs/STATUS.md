@@ -1,16 +1,16 @@
-1. 2026-11-28 — Broken: outside-user and clean-machine readiness remain unverified; a far-coordinate Eventz capture still requires moving the board near the origin. The bounded designer, engineer and design systems manager rehearsal passed for DS Contracts Checkbox and Eventz Button. #621 merged as 42b229bda with the tested tree unchanged. No release reached users. Receipt: private/three-role-production/lineage-result.json.
-2. Outside users: zero participants in this evaluation; the project-wide historical total was not reverified. This rehearsal used the owner's Mac, supplied fonts, trusted profiles, development-plugin installation and manual Figma export/connection steps.
-3. Coverage / in-grammar first pass / raw first pass / font-blocked: not measured as a held-out reading in either direction. These prepared components and repaired captures are tuned product acceptance evidence only.
+1. 2026-11-28 — Broken: the fresh two-system trial found a Checkbox session-byte mismatch after restoration, caused only by captured-input ordering; outside-user and clean-machine readiness remain unverified. No release reached users. The proposed fix sorts the complete input inventory. Receipt: private/two-system-trial/rehearsal-first-outcome.json.
+2. Outside users: zero participants in this evaluation; the project-wide historical total was not reverified. The extracted kit ran on the owner's Mac with supplied fonts, trusted profiles, the production companion and manual Figma export/connection steps.
+3. Coverage / in-grammar first pass / raw first pass / font-blocked: not measured as a held-out reading in either direction. Checkbox and Eventz are prepared, tuned acceptance examples, not a new accuracy reading.
 4. Spend against cap: provider spend is unavailable here; totals against the $2,400 project cap and $400 weekly limit remain owner-supplied.
-5. Top three named misses: outside-user and clean-machine onboarding; far-coordinate native-affine-basis-inconsistent refusal; arbitrary application behavior without declarations. The current diagnostic change exposes the existing skipped-set reason while retaining the original refusal.
+5. Top three named misses: exact session restoration from an unsorted initial profile; outside-user and clean-machine onboarding; arbitrary application behavior without declarations. Far-coordinate Eventz geometry remains a documented refusal.
 
-Current step: November 25's signed private property comparison and the owner's subsequent two-system workflow evaluation. GOAL.md is unchanged. Historical detailed receipts remain under private/; no held-out material was accessed.
+Current step: November 25's signed private property comparison and the owner's subsequent two-system workflow and trial-kit evaluation. GOAL.md is unchanged; no held-out material was accessed.
 
-- [x] Complete actual companion exports, fresh source/native writes, installed CLI imports and returned-package browser behavior on both systems.
-- [x] Preserve declared aliases, selected modes and source lineage through fresh native IDs: Checkbox has primitive, semantic and component tiers; Eventz has primitive and component tiers. Unknown tiers stay unknown; lineage grants no source writeback authority.
-- [x] Verify design-led and code-led edits, source and native conflicts, explicit recovery, named refusals and exact restoration. Final installed manager syncs return unchanged with identical bundle/native/session bytes.
-- [x] Validate clean 3b7f883616d6452719ea72475add32fdffe67bc7 through all 29 release gates, 125 installed-file comparisons, four identical request/package repeats, returned-package behavior, 146 source hashes and 12 remote checks. Independent review approved; merged tree is identical.
-- [x] Record manual intervention: stale duplicate development-plugin registration, supplied profiles/fonts/required label, and Eventz near-origin recapture. The Figma cloud-reconnection warning was not resolved by this proof.
-- [x] Privately reproduce the real Eventz refusal with its original code and existing InfoIcon geometry reason visible; preserve refusal and no-output behavior. Eighteen dependency/behavior regression tests pass.
-- [ ] Verify the diagnostic change through a fresh installed CLI, unchanged successful output bytes, the CI-invoked gate and reviewed integration. Receipt directory: private/dependency-refusal-context/.
-- [ ] Complete an outside-user trial and clean-machine onboarding. npm publication, tags and releases remain owner-only actions; the broader first-pass target is unproven.
+- [x] Merge #621 token lineage and #622 dependency diagnostics with unchanged tested trees and green remote checks.
+- [x] Build and freshly extract a portable two-system kit with pinned packages, source inputs, licensed fonts, fresh native IDs and explicit pass checks.
+- [x] Run both designer imports and native returns, real source and generated-package behavior, dependency closure and token lineage checks.
+- [x] Run design-led edits, stale-source refusal, late-native refusal, same-session recovery and code-led restoration on both extracted source sessions.
+- [x] Confirm all 148 source inputs, both native files and both bundles restore exactly; Eventz session bytes also restore exactly. Checkbox changes only input-list ordering. Retain this failed acceptance result.
+- [x] Reproduce the ordering defect in a synthetic capture and full session-cycle regression; keep hash checks and the frozen checker unchanged.
+- [ ] Verify the inventory-order fix through the CI-invoked release gate, read-only review and an updated installed trial kit with fresh baselines.
+- [ ] Seal the corrected internal rehearsal and owner-only sharing/publication steps. No outside-user, clean-machine, held-out or general behavior-equivalence claim.

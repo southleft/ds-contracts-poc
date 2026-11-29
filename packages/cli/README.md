@@ -83,6 +83,11 @@ Capture does not establish a behavior-test result or equivalence; run the compon
 interaction and accessibility checks after an edit. A changed source invalidates
 an outstanding review and must be captured again.
 
+Captured input inventories are saved in file-path order. Existing sessions created
+with an older CLI may change inventory order once on refresh; file hashes and
+ownership checks are preserved. New sessions retain identical baseline bytes
+when the same source and native state are restored.
+
 Run the CLI and Figma Desktop on the same machine; the runner connects over localhost.
 You need Node 20.19.4, Docker running, Figma Desktop, and a local font file for a
 font also installed in Figma. Font versions affect text metrics; a family name alone
