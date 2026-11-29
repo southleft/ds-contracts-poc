@@ -23,7 +23,7 @@ function TopBar() {
     `topbar__link${pathname === path ? " is-active" : ""}`;
   return (
     <header className="topbar">
-      <Link to="/" className="topbar__brand">
+      <Link to="/" className="topbar__brand" aria-label="Contract Playground home">
         <svg
           viewBox="0 0 437.1666 264.4827"
           className="topbar__glyph"
