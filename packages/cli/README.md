@@ -30,8 +30,8 @@ The `native-checkable-behavior` profile convention retains an authored label-wra
 checkbox's input, enum/text properties and toggle callback through native capture.
 It refuses malformed declarations and missing or interactive dependencies. It does
 not infer behavior from an unannotated design. Required text remains required in
-React. Imports with required labels currently fail the consumer check because it
-omits those sample values; prepared native creation remains blocked for those imports.
+React. Consumer checks supply authored string defaults for required text inputs;
+prepared native creation still requires a passing consumer check.
 
 ## Reviewed React ↔ Figma edits: `roundtrip`
 
