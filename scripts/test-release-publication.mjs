@@ -8,8 +8,8 @@ import path from "node:path";
 const source = path.resolve(process.argv[2] ?? "dist/release-candidate");
 const work = mkdtempSync(path.join(path.dirname(source), "publication-control-"));
 const digest = file => createHash("sha256").update(readFileSync(file)).digest("hex");
-const snapshot = () => readdirSync(source).sort().map(file => [file, digest(path.join(source, file))]);
-const before = snapshot();
+const snapshot = directory => readdirSync(directory).sort().map(file => [file, digest(path.join(directory, file))]);
+const before = snapshot(source);
 const read = file => JSON.parse(readFileSync(path.join(work, file), "utf8"));
 const write = (file, value) => writeFileSync(path.join(work, file), JSON.stringify(value));
 const provenance = JSON.parse(readFileSync(path.join(source, "provenance.json"), "utf8"));
@@ -39,6 +39,7 @@ const controls = [
   ["changed archive and rewritten manifest", () => { flip(); rewriteHash(); }],
   ["wrong commit", () => edit("provenance.json", v => { v.commit = "0".repeat(40); }), true],
   ["wrong toolchain", () => edit("provenance.json", v => { v.node = "v24.15.0"; }), true],
+  ["wrong npm", () => edit("provenance.json", v => { v.npm = "12.0.2"; }), true],
   ["dirty build", () => edit("provenance.json", v => { v.dirty = " M package.json"; }), true],
   ["missing gate", () => edit("provenance.json", v => { v.gates.pop(); }), true],
   ["duplicate gate", () => edit("provenance.json", v => { v.gates[1] = v.gates[0]; }), true],
@@ -55,18 +56,22 @@ const controls = [
 try {
   reset();
   const expectedPins = pins();
+  const workBefore = snapshot(work);
   const first = run(expectedPins);
   assert.equal(first.status, 0, first.stderr);
   assert.equal(first.stdout.trim().split("\n").length, 4);
   assert.deepEqual(first.stdout.trim().split("\n").map(row => row.split("\t")[0]), provenance.packages.map(pkg => pkg.name));
-  assert.equal(run(expectedPins).stdout, first.stdout, "plan must be deterministic");
+  const second = run(expectedPins);
+  assert.equal(second.status, 0, second.stderr);
+  assert.equal(second.stdout, first.stdout, "plan must be deterministic");
+  assert.deepEqual(snapshot(work), workBefore, "verification changed its input artifacts");
   for (const [name, mutate, repin] of controls) {
     reset(); mutate();
     const result = run(repin ? pins() : expectedPins);
     assert.equal(result.status, 1, `${name} was accepted: ${result.stderr}`);
     assert.equal(result.stdout, "", `${name} emitted a partial publish plan`);
   }
-  assert.deepEqual(snapshot(), before, "verification changed source artifacts");
+  assert.deepEqual(snapshot(source), before, "verification changed source artifacts");
   console.log(JSON.stringify({ status: "pass", commit: provenance.commit, dirty: provenance.dirty, controls: controls.map(([name]) => name), plan: first.stdout.trim().split("\n"), artifactBytesUnchanged: true, publicationCalls: 0 }, null, 2));
 } finally {
   rmSync(work, { recursive: true, force: true });

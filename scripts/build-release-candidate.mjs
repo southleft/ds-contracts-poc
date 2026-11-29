@@ -674,7 +674,7 @@ function verifyReleaseArtifacts(output) {
     { name: "package-release-artifacts", command: ["npm", "pack", "<four publishable workspaces>"] },
   ];
   if (provenance.schemaVersion !== 1 || provenance.commit !== RC_COMMIT || provenance.dirty !== "" ||
-      provenance.node !== `v${readFileSync(path.join(ROOT, ".nvmrc"), "utf8").trim()}` ||
+      provenance.node !== `v${readFileSync(path.join(ROOT, ".nvmrc"), "utf8").trim()}` || provenance.npm !== "10.8.2" ||
       provenance.result !== "passed" || JSON.stringify(provenance.packages) !== JSON.stringify(packages) ||
       !Array.isArray(provenance.gates) || provenance.gates.length !== gates.length ||
       gates.some((gate, index) => {
