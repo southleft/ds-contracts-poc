@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { buildPluginZip } from "../scripts/build-plugin-zip.mjs";
 import { createReferenceService } from "../source-reference/service.js";
 import { createReactLibraryService } from "./server/react-library.js";
+import { createRetainedOccurrenceStore } from "./server/caller-occurrence.js";
 
 const playgroundRoot = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(playgroundRoot, "..");
@@ -19,7 +20,7 @@ const sourceReferences: PluginOption = {
       resolve(repoRoot, "product"),
     ]);
     const service = createReferenceService(repoRoot);
-    const library = createReactLibraryService(repoRoot);
+    const library = createReactLibraryService(repoRoot, undefined, createRetainedOccurrenceStore(repoRoot).resolve);
     server.middlewares.use((req, res, next) => {
       if (req.url?.split('?')[0] === '/api/react-library' || req.url?.startsWith('/api/react-library/download/')) {
         void library(req, res).catch(() => { res.statusCode = 500; res.end('React library preparation failed.'); });

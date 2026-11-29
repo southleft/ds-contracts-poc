@@ -65,7 +65,7 @@ export function ComponentReview() {
   return <section className="component-review">
     <h1>Component comparison</h1>
     <p>Inspect captured Figma beside real React. Edit a contract draft to explore drift; the captured design stays fixed until you export it again.</p>
-    <p id="component-review-help" className="component-review__note">Export a file with <code>ds-contracts review --prepared ./output --capture ./capture.json --fonts ./fonts.json --out ./component.review.json</code>. It contains the contract, matching Figma capture and supplied fonts. This view rebuilds React using the current playground engine in the light theme and default brand. It does not execute the original checked archive or issue a fidelity pass.</p>
+    <p id="component-review-help" className="component-review__note">Export a file with <code>ds-contracts review --prepared ./output --capture ./capture.json --fonts ./fonts.json --out ./component.review.json</code>. It contains the contract, matching Figma capture and supplied fonts. This view rebuilds React using the current engine in the light theme and default brand. It does not execute the original checked archive or issue a fidelity pass.</p>
     <label htmlFor="component-review-files">Load review files</label> <input id="component-review-files" aria-describedby="component-review-help" type="file" accept=".json" multiple onChange={event => void load(event.target.files)} />
     {error && <p role="alert">{error}</p>}
     {review && <>

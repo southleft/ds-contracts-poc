@@ -7,6 +7,7 @@
  * with the benchmark pin) and by vite-glob-plugin.test.ts.
  */
 import { test } from 'node:test';
+import { request as httpRequest } from 'node:http';
 import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -16,6 +17,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 import { CliUsageError } from '../src/lib.js';
+import { createReviewServer, serveReview } from '../src/review-server.js';
 import { reviewCommand } from '../src/commands/review.js';
 import { canonicalJson } from '../../../core/contract-provenance.js';
 import { parseComponentReview } from '../../../playground/src/pages/component-review-input.js';
@@ -28,6 +30,55 @@ import type { DumpSet } from '../../../extract/figma/types.js';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const dump = path.join(repoRoot, 'benchmark', 'inputs', 'altitude-badge', 'dump.json');
 const supported = { platform: 'linux', node: 'v20.19.4' };
+
+test('portable review server restricts access and rejects host occurrence lookups', async t => {
+  const root = mkdtempSync(path.join(tmpdir(), 'review-server-'));
+  const { server } = createReviewServer(root, { js: Buffer.from('review script'), css: Buffer.from('review style') });
+  t.after(async () => { await new Promise<void>(resolve => server.close(() => resolve())); rmSync(root, { recursive: true, force: true }); });
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address(); assert.ok(address && typeof address === 'object');
+  const url = `http://127.0.0.1:${address.port}`;
+  assert.match(await (await fetch(url)).text(), /Component comparison/);
+  assert.equal(await (await fetch(url + '/review.js')).text(), 'review script');
+  assert.match((await fetch(url + '/review.css')).headers.get('content-type')!, /text\/css/);
+  for (const route of ['/package.json', '/api/run', '/review.js?file=secret', '/api/react-library/download/not-a-digest'])
+    assert.equal((await fetch(url + route)).status, 404);
+  for (const headers of [{ host: 'evil.example' }, { origin: 'https://evil.example' }, { 'sec-fetch-site': 'cross-site' }])
+    assert.equal(await new Promise<number | undefined>((resolve, reject) => {
+      const request = httpRequest(url, { headers }, response => { response.resume(); resolve(response.statusCode); });
+      request.on('error', reject); request.end();
+    }), 403, JSON.stringify(headers));
+  const post = (body: string, type = 'application/json') => fetch(url + '/api/react-library', { method: 'POST', headers: { 'content-type': type }, body });
+  assert.equal((await post('{}', 'text/plain')).status, 415);
+  assert.equal((await post('x'.repeat(5 * 1024 * 1024 + 1))).status, 413);
+  assert.equal((await post('{')).status, 400);
+  const occurrence = await post(JSON.stringify({ kind: 'resolve-caller-occurrence', occurrence: { fileKey: 'fixture', nodeId: '1:2', canonicalJsonSha256: 'a'.repeat(64) } }));
+  assert.equal(occurrence.status, 400); assert.match(await occurrence.text(), /review-retained-occurrence-unsupported/);
+  assert.deepEqual(readdirSync(root), []);
+  for (const port of ['-1', '65536', 'not-a-port']) await assert.rejects(serveReview(['--port', port]), /review serve/);
+});
+
+test('portable review shutdown drains a build whose browser disconnected', { timeout: 10_000 }, async t => {
+  const work = mkdtempSync(path.join(tmpdir(), 'review-drain-'));
+  let release!: () => void, started!: () => void;
+  const hold = new Promise<void>(resolve => { release = resolve; }), began = new Promise<void>(resolve => { started = resolve; });
+  const { server, settled } = createReviewServer(work, { js: Buffer.alloc(0), css: Buffer.alloc(0) }, async () => {
+    started(); await hold; throw Error('controlled build completion');
+  });
+  t.after(() => { release(); server.closeAllConnections(); server.close(); rmSync(work, { recursive: true, force: true }); });
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address(); assert.ok(address && typeof address === 'object');
+  const root = { id: 'test.control', name: 'Control', version: '1.0.0', status: 'draft', description: 'Drain fixture',
+    semantics: { element: 'span' }, props: [], states: [], anatomy: { root: { text: 'Review' } }, a11y: {}, bindings: { figma: { anchors: { fileKey: 'fixture', nodeId: '1:2', componentSetKey: null } }, code: { anchors: { importPath: './Control', export: 'Control' } } } };
+  const request = httpRequest(`http://127.0.0.1:${address.port}/api/react-library`, { method: 'POST', headers: { 'content-type': 'application/json' } });
+  request.on('error', () => {});
+  request.end(JSON.stringify({ rootId: root.id, contracts: [root], tokens: { primitives: {}, semantic: {}, light: {}, dark: {}, brands: {} }, icons: [] }));
+  await began; request.destroy();
+  await new Promise<void>(resolve => server.close(() => resolve()));
+  let drained = false; const draining = settled().then(() => { drained = true; });
+  await new Promise<void>(resolve => setImmediate(resolve)); assert.equal(drained, false);
+  release(); await draining; assert.equal(drained, true);
+});
 
 test('portable review exports deterministic inputs and notices; refuses tampering without changing prior files', t => {
   const work = mkdtempSync(path.join(tmpdir(), 'cli-review-'));

@@ -86,7 +86,7 @@ await build({
   plugins: [...shared.plugins, onlyEntryIsMain(path.join(here, 'src', 'cli.ts'))],
   entryPoints: [path.join(here, 'src', 'cli.ts')],
   outfile: path.join(here, 'dist', 'cli.js'),
-  external: ['playwright-core', './computed.js', '@tailwindcss/node', '@tailwindcss/oxide'],
+  external: ['playwright-core', './computed.js', '@tailwindcss/node', '@tailwindcss/oxide', 'esbuild'],
   banner: {
     js: `#!/usr/bin/env node\n${shared.banner.js}`,
   },
@@ -105,6 +105,12 @@ await build({
   entryPoints: [path.join(here, 'src', 'roundtrip', 'index.mjs')],
   outfile: path.join(here, 'dist', 'roundtrip.js'),
   external: ['esbuild', 'playwright-core'],
+});
+
+const nativeCommand = path.join(here, 'src', 'commands', 'react-to-figma.ts');
+await build({ ...shared, plugins: [...shared.plugins, onlyEntryIsMain(nativeCommand)],
+  entryPoints: [nativeCommand], outfile: path.join(here, 'dist', 'react-to-figma.js'),
+  external: ['playwright-core', 'esbuild', '@tailwindcss/node', '@tailwindcss/oxide'],
 });
 
 // react-to-figma's three steps, each its own bundle beside cli.js, run as their own processes exactly as in the
@@ -128,6 +134,13 @@ rmSync(path.join(here, 'dist', 'storybook-reader-image'), { recursive: true, for
 cpSync(path.join(here, '..', '..', 'scripts', 'storybook-reader-image'), path.join(here, 'dist', 'storybook-reader-image'), { recursive: true });
 // The plugin runs only the driver whose sha256 it pins (figma-sync/plugin/code.js): --write serves these exact bytes.
 cpSync(path.join(here, '..', '..', 'scripts', 'react-to-figma-driver.js'), path.join(here, 'dist', 'react-to-figma-driver.js'));
+
+await build({
+  entryPoints: [path.join(here, '..', '..', 'playground', 'src', 'component-review-entry.tsx')],
+  outfile: path.join(here, 'dist', 'review.js'), bundle: true, platform: 'browser',
+  format: 'iife', jsx: 'automatic', target: 'es2022', tsconfigRaw: {}, minify: true,
+  define: { 'process.env.NODE_ENV': '"production"' },
+});
 
 chmodSync(path.join(here, 'dist', 'cli.js'), 0o755);
 console.log('✔ @ds-contracts/cli built → dist/cli.js (+ lazy dist/computed.js, react-to-figma steps)');

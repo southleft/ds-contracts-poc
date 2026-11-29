@@ -1,10 +1,13 @@
-import { build } from 'esbuild';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import type { ReactLibraryInput } from './react-library-input.js';
 
 /** Bundle the actual generated package, including its CSS and embedded fonts.
  * The caller keeps this document in an opaque, script-only sandbox. */
 export async function reactLibraryPreview(dist: string, input: ReactLibraryInput) {
+  const { build } = await import('esbuild');
+  const require = createRequire(import.meta.url);
+  const alias = Object.fromEntries(['react', 'react/jsx-runtime', 'react-dom/client'].map(name => [name, require.resolve(name)]));
   const data = JSON.stringify({ props: input.root.props, events: input.root.events ?? [], button: !!input.root.semantics?.button });
   const entry = `import React from 'react';import {createRoot} from 'react-dom/client';
 import {${input.root.name} as Component} from ${JSON.stringify(path.join(dist, 'index.js'))};
@@ -25,7 +28,7 @@ if(event.data.reset){revision++;calls=0;status.textContent='Callbacks: 0';}rende
 addEventListener('error',event=>{status.textContent='Preview error: '+event.message;});
 render(defaults);status.textContent='Callbacks: 0';`;
   const compiled = await build({ stdin: { contents: entry, resolveDir: path.dirname(dist), loader: 'js' },
-    bundle: true, write: false, outfile: 'preview.js', format: 'iife', platform: 'browser',
+    alias, bundle: true, write: false, outfile: 'preview.js', format: 'iife', platform: 'browser',
     tsconfigRaw: {}, define: { 'process.env.NODE_ENV': '"production"' },
     loader: { '.woff2': 'dataurl', '.woff': 'dataurl', '.ttf': 'dataurl', '.otf': 'dataurl' } });
   const js = compiled.outputFiles.find(file => file.path.endsWith('.js'))!.text.replace(/<\/script/gi, '<\\/script');

@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CliUsageError, flagString, parseFlags } from '../lib.js';
+export { CliUsageError } from '../lib.js';
 import { servePrograms, type ServedSet, type SetOutcome } from './react-to-figma-serve.js';
 
 export const REACT_TO_FIGMA_USAGE =

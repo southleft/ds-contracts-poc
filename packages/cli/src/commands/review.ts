@@ -54,6 +54,6 @@ export function reviewCommand(argv: string[]): number {
   if (Buffer.byteLength(bytes) > MAX_BYTES) fail('exceeds-5mb-viewer-limit');
   fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
   fs.writeFileSync(out, bytes, { flag: 'wx', mode: 0o600 });
-  console.log(`Review: ${out}\nOpen it in the playground's Compare components page. Supplied check: ${review.source!.checkStatus}; not reverified. Capture freshness is not established.`);
+  console.log(`Review: ${out}\nRun ds-contracts review serve and load this file. Supplied check: ${review.source!.checkStatus}; not reverified. Capture freshness is not established.`);
   return 0;
 }

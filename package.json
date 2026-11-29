@@ -231,7 +231,6 @@
     "door-register:self-test": "tsx scripts/door-register-check.ts --self-test",
     "door-register:rederive": "tsx scripts/door-register-check.ts --rederive",
     "census:d2c:record": "tsx extract/figma/census/design-to-code.ts --write",
-    "census:d2c:render": "tsx extract/figma/census/d2c-render.ts",
     "required-facts:check": "tsx scripts/required-facts-check.ts",
     "required-facts:record": "tsx scripts/required-facts-check.ts --write",
     "corpus:reproducible:check": "tsx scripts/corpus-reproducible-check.ts",
