@@ -100,7 +100,6 @@
     "verify:catalog": "node scripts/verify-catalog-shards.mjs",
     "adherence:aggregate": "tsx evals/adherence/aggregate.ts",
     "extract:code": "tsx extract/run.ts code",
-    "roundtrip:code": "tsx extract/roundtrip-code.ts",
     "extract:figma": "tsx extract/figma/propose.ts",
     "extract:figma:roundtrip": "tsx extract/figma/roundtrip.ts",
     "extract:figma:base:check": "tsx extract/figma/base-instance-check.ts",

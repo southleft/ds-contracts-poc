@@ -4,8 +4,9 @@ import test from 'node:test';
 
 // The script exactly as the plugin runs it: an async body with `figma` in scope.
 const source = readFileSync(new URL('./capture.plugin.js', import.meta.url), 'utf8');
-const run = (setName: string, figma: unknown) =>
-  new Function('figma', 'return (async () => {\n' + source.replace("const CAPTURE_SET = '';", `const CAPTURE_SET = ${JSON.stringify(setName)};`) + '\n})()')(figma);
+const run = (setName: string, figma: unknown, nodeId = '') =>
+  new Function('figma', 'return (async () => {\n' + source.replace("const CAPTURE_SET = '';", `const CAPTURE_SET = ${JSON.stringify(setName)};`)
+    .replace("const CAPTURE_NODE_ID = '';", `const CAPTURE_NODE_ID = ${JSON.stringify(nodeId)};`) + '\n})()')(figma);
 
 const text = (family: string, style: string, weight: number, visible = true) =>
   ({type: 'TEXT', name: 't', visible, getStyledTextSegments: () => [{fontName: {family, style}, fontWeight: weight}]});
@@ -46,6 +47,15 @@ test('each variant gets its layout-box PNG, a painted-extent PNG only when paint
   ]);
   // Every face this Figma can load, once each and sorted, for the React to Figma font preflight.
   assert.deepEqual(cap.figmaFonts, [{family: 'Arimo', style: 'Bold'}, {family: 'Inter', style: 'Medium'}]);
+});
+
+test('an explicit identity selects the same bytes despite duplicate names and refuses missing or mismatched targets', async () => {
+  const figma = fakeFigma(), original = await run('Badge', figma);
+  const nodes = figma.root.findAllWithCriteria();
+  figma.loadAllPagesAsync = async () => { figma.root.findAllWithCriteria = () => [...nodes, {type: 'COMPONENT_SET', id: '9:9', name: 'Badge', children: []}]; };
+  assert.deepEqual(await run('Badge', figma, '1:1'), original);
+  for (const id of ['missing', '1:2']) await assert.rejects(run('Badge', figma, id), /CAPTURE_SET_NOT_FOUND/);
+  await assert.rejects(run('Other', figma, '1:1'), /CAPTURE_SET_NOT_FOUND/);
 });
 
 test('a missing, unknown or ambiguous set name is refused by name', async () => {

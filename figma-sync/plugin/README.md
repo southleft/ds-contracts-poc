@@ -48,7 +48,14 @@ repo's tokens, contracts and icons baked in (`window.DSC`, built by
   drift** compares that record with the canvas now, and the report names
   each edited variant (was → now) with a deep link into Send.
 
-- **Send** — "get what is on this canvas to the code side." **Scan this
+- **Send** — "get what is on this canvas to the code side." For the CLI,
+  select one component set (or one of its variants) in Layers and choose
+  **Export selected component JSON**. This exports the observed data and
+  dependencies even when proposal generation needs a system profile. Use the
+  download with `figma-to-react --dump` and that profile. Then choose
+  **Capture reference images** for the same component identity, even when
+  unrelated components share its name. Editing the name field clears that
+  identity and returns reference capture to name lookup. **Scan this
   file** is a read-only pass over every local component set — including the
   ones this tool did not make. Pick a set (or your selection). Send follows
   its actual local main-component references, including applied instance

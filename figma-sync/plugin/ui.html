@@ -394,6 +394,7 @@
     </div>
     <div class="row">
       <button class="primary" id="prop-run" data-busy="Reading…">Read the set &amp; diff</button>
+      <button class="secondary" id="prop-export" data-busy="Exporting…">Export selected component JSON</button>
       <button class="secondary" id="prop-capture" data-busy="Capturing…">Capture reference images</button>
       <span class="status" id="prop-status"></span>
     </div>
@@ -600,7 +601,7 @@
 
   // --- busy handling --------------------------------------------------------
   // Busy = disabled + label swap. No spinners anywhere.
-  var BUSY_BUTTONS = ['paste-run', 'runner-run', 'gen-run', 'gen-sample', 'prop-run', 'prop-capture', 'drift-check', 'channel-check', 'scan-run', 'build-scan']
+  var BUSY_BUTTONS = ['paste-run', 'runner-run', 'gen-run', 'gen-sample', 'prop-run', 'prop-export', 'prop-capture', 'drift-check', 'channel-check', 'scan-run', 'build-scan']
     .map(function (id) { return $(id); });
   var APPLY_BUTTONS = [$('build-apply'), $('changes-apply')];
   function swapLabel(btn, on) {
@@ -1646,6 +1647,9 @@
 
   // --- Send: propose a change ----------------------------------------------
   var pendingProposeNames = null;
+  var pendingCaptureTarget = false;
+  var lastCaptureTarget = null;
+  $('prop-set').oninput = function () { lastCaptureTarget = null; };
   var propRun = $('prop-run');
 
   function clearProposal() {
@@ -1665,6 +1669,16 @@
     parent.postMessage({ pluginMessage: { type: 'query-selection-sets' } }, '*');
   };
 
+  $('prop-export').onclick = function () {
+    clearProposal();
+    lastCaptureTarget = null;
+    if (!engine()) { addLine(resultBox('prop-result', false, 'No engine.'), NO_ENGINE); return; }
+    pendingCaptureTarget = true;
+    setBusy(true);
+    $('prop-status').textContent = 'Checking your selection…';
+    parent.postMessage({ pluginMessage: { type: 'query-capture-target' } }, '*');
+  };
+
   // Reference capture (extract/figma/capture.plugin.js, embedded below): one PNG
   // per variant at its layout box, the painted extent when paint reaches past
   // it, and the fonts the text draws. Read-only, for the check beside the dump.
@@ -1674,6 +1688,9 @@
     if (!setName) { addLine(resultBox('prop-result', false, 'Name the set to capture.'), 'Type the component set name above, then capture.'); return; }
     var source = $('capture-source').textContent.replace(/^\n/, '');
     var scoped = source.replace(/^const CAPTURE_SET = '';$/m, function () { return 'const CAPTURE_SET = ' + JSON.stringify(setName) + ';'; });
+    var captureTarget = lastCaptureTarget && lastCaptureTarget.name === setName ? lastCaptureTarget : null;
+    var targetId = captureTarget ? captureTarget.nodeId : '';
+    scoped = scoped.replace(/^const CAPTURE_NODE_ID = '';$/m, function () { return 'const CAPTURE_NODE_ID = ' + JSON.stringify(targetId) + ';'; });
     if (scoped === source) { addIssues(resultBox('prop-result', false, 'Broken build.'), [{ headline: 'Could not scope the capture script — re-download the plugin from the playground.' }]); return; }
     setBusy(true);
     $('prop-status').textContent = 'Exporting ' + setName + ' (read-only)…';
@@ -1681,7 +1698,10 @@
       setBusy(false);
       $('prop-status').textContent = '';
       if (!msg.ok) { addIssues(resultBox('prop-result', false, 'Could not capture the set.'), [{ headline: msg.error }]); return; }
-      var cap = msg.result, vs = cap.variants || [], fonts = cap.fonts || [];
+      var cap = msg.result;
+      if (!cap || !Array.isArray(cap.variants) || !Array.isArray(cap.fonts) || (cap.svgs && !Array.isArray(cap.svgs)) || cap.variants.some(function (v) { return !v || !v.box; }) || cap.fonts.some(function (f) { return !f; }) || (cap.svgs || []).some(function (s) { return !s; })) { addIssues(resultBox('prop-result', false, 'Invalid reference capture.'), [{ headline: 'No reference was exported. Capture the component again.' }]); return; }
+      var vs = cap.variants, fonts = cap.fonts;
+      if (targetId && (cap.nodeId !== targetId || cap.fileKey !== captureTarget.fileKey || currentFileKey !== captureTarget.fileKey)) { addIssues(resultBox('prop-result', false, 'Capture target changed.'), [{ headline: 'Export the selected component again before capturing reference images.' }]); return; }
       var missing = fonts.filter(function (f) { return !f.available; });
       var box = resultBox('prop-result', missing.length === 0, 'Reference capture — ' + cap.set + ':');
       addLine(box, vs.length + ' variant(s); ' + vs.filter(function (v) { return v.box.wholePixel; }).length + ' on whole pixels; ' +
@@ -1694,12 +1714,13 @@
     });
   };
 
-  function proposeFor(setName) {
+  function proposeFor(setName, nodeId, fileKey) {
     var DSC = engine();
     clearProposal();
     var source = $('dump-source').textContent.replace(/^\n/, '');
     var scoped = source.replace(/^const TARGET_SETS = \[[^\n]*\];$/m,
-      function () { return 'const TARGET_SETS = ' + JSON.stringify([setName]) + ';'; });
+      function () { return 'const TARGET_SETS = ' + JSON.stringify(nodeId ? [] : [setName]) + ';'; });
+    if (nodeId) scoped = scoped.replace(/^const TARGET_SET_IDS = \[\];$/m, function () { return 'const TARGET_SET_IDS = ' + JSON.stringify([nodeId]) + ';'; });
     if (scoped === source || scoped.indexOf('const INCLUDE_DEPENDENCIES = false;') < 0) {
       addIssues(resultBox('prop-result', false, 'Broken build.'), [{ headline: 'Could not scope the dump script — re-download the plugin from the playground.' }]);
       return;
@@ -1727,10 +1748,16 @@
         // a single-parent proposal or the optional base contract: the app
         // derives and checks every captured component together on import.
         var closure = dump._provenance && dump._provenance.closure;
-        if (capturedSet && closure && closure.pulled && closure.pulled.length > 0) {
-          var familyBox = resultBox('prop-result', null, 'Family capture — ' + setName + ':');
+        if (nodeId && (!capturedSet || capturedSet.nodeId !== nodeId || !closure || !Array.isArray(closure.requested) || !Array.isArray(closure.pulled) || closure.requested.length !== 1 || !closure.requested[0] || closure.requested[0].nodeId !== nodeId || closure.pulled.some(function (s) { return !s || typeof s.name !== 'string'; }) || dump._provenance.fileKey !== fileKey || currentFileKey !== fileKey)) {
+          addIssues(resultBox('prop-result', false, 'Capture target changed.'), [{ headline: 'Select the component again and retry. No capture was exported.' }]);
+          return;
+        }
+        if (nodeId || (capturedSet && closure && closure.pulled && closure.pulled.length > 0)) {
+          if (nodeId) lastCaptureTarget = { name: setName, nodeId: nodeId, fileKey: fileKey };
+          var familyBox = resultBox('prop-result', null, (closure.pulled.length ? 'Family capture — ' : 'Component capture — ') + setName + ':');
           addLine(familyBox, 'Captured ' + (closure.requested.length + closure.pulled.length) + ' local components: ' + closure.requested.concat(closure.pulled).map(function (set) { return set.name; }).join(', ') + '.');
-          addLine(familyBox, 'Download or copy this family JSON, then import it in the app’s JSON input. The app derives proposals for the captured components together and opens ' + setName + '. Review any refusals or provisional dependencies before preparing a React library.');
+          addLine(familyBox, 'Download or copy this captured JSON. Use it with figma-to-react --dump and your system profile, or import it in the app’s JSON input. Review any refusals or provisional dependencies before preparing a React library.');
+          if (nodeId) addLine(familyBox, 'Capture reference images next to export PNGs and fonts for this exact component.');
           addMeta(familyBox, 'Captured canvas data still needs conversion review in the app. The optional base contract is not used for a family capture. Single-proposal GitHub and pairing delivery do not carry a complete family.');
           addArtifactActions(familyBox, setName.replace(/[^a-zA-Z0-9._-]/g, '-') + '.family.json', JSON.stringify(dump, null, 2));
           return;
@@ -2150,6 +2177,17 @@
       setBusy(false);
       $('paste-status').textContent = '';
       showPasteResult(msg);
+    } else if (msg.type === 'capture-target') {
+      if (!pendingCaptureTarget) return;
+      pendingCaptureTarget = false;
+      setBusy(false);
+      $('prop-status').textContent = '';
+      if (msg.error || !msg.nodeId || !msg.name || msg.fileKey !== currentFileKey) {
+        addIssues(resultBox('prop-result', false, 'No capture.'), [{ headline: msg.error || 'Select one component and retry.' }]);
+      } else {
+        $('prop-set').value = msg.name;
+        proposeFor(msg.name, msg.nodeId, msg.fileKey);
+      }
     } else if (msg.type === 'selection-sets') {
       if (!pendingProposeNames) return;
       pendingProposeNames = null;
@@ -2593,6 +2631,7 @@ figma.skipInvisibleInstanceChildren = false;
 // runtime to the set you picked (figma-sync/plugin/ui.html proposeFor) and
 // was never affected.
 const TARGET_SETS = [];
+const TARGET_SET_IDS = [];
 // Explicit native usage IDs; absence uses supported current selection.
 const TARGET_OCCURRENCES = [];
 // Send opts in to a complete, bounded local family. Other capture callers keep
@@ -5024,13 +5063,19 @@ dumps._variables = capturedVariables;
 // selects the current selection's sets when there is one, else every set.
 const selectedSetIds = new Set();
 const selectedOccurrences = new Map();
+if (TARGET_SET_IDS.length && (TARGET_SETS.length || TARGET_OCCURRENCES.length)) throw Error('CAPTURE_SCOPE_AMBIGUOUS: use component IDs or names, not both');
+for (const id of TARGET_SET_IDS) {
+  const node = await figma.getNodeByIdAsync(id);
+  if (!node || node.remote || selectedSetIds.has(id) || !['COMPONENT_SET', 'COMPONENT'].includes(node.type) || (node.type === 'COMPONENT' && node.parent?.type === 'COMPONENT_SET')) throw Error('CAPTURE_SET_ID_INVALID: ' + id);
+  selectedSetIds.add(id);
+}
 if (TARGET_OCCURRENCES.length && TARGET_SETS.length) throw Error('CALLER_OCCURRENCE_SCOPE_AMBIGUOUS: component names and occurrence IDs cannot both be requested');
 for (const id of TARGET_OCCURRENCES) {
   const node=await figma.getNodeByIdAsync(id);
   if (!node || !['FRAME','GROUP','INSTANCE'].includes(node.type) || selectedOccurrences.has(id)) throw Error('CALLER_OCCURRENCE_REQUEST_UNREADABLE: '+id);
   selectedOccurrences.set(id,node);
 }
-if (TARGET_SETS.length === 0 && TARGET_OCCURRENCES.length === 0) {
+if (TARGET_SET_IDS.length === 0 && TARGET_SETS.length === 0 && TARGET_OCCURRENCES.length === 0) {
   try {
     for (const sel of (figma.currentPage && figma.currentPage.selection) || []) {
       if (['FRAME','GROUP','INSTANCE'].includes(sel.type)) selectedOccurrences.set(sel.id,sel);
@@ -5057,6 +5102,7 @@ let captureSets = localSets.filter((node) =>
   TARGET_SETS.length > 0 ? TARGET_SETS.includes(node.name) :
     scope === 'selection' || scope === 'occurrences' ? selectedSetIds.has(node.id) : node.name !== 'Slot');
 const observedOccurrences = selectedOccurrences.size ? await dumpCallerOccurrences([...selectedOccurrences.values()]) : null;
+if (TARGET_SET_IDS.some(id => !captureSets.some(node => node.id === id))) throw Error('CAPTURE_SET_ID_INVALID: target is not in this file');
 if (INCLUDE_DEPENDENCIES || observedOccurrences) {
   const refuse = (reason, detail) => { throw new Error('DEPENDENCY_CAPTURE_' + reason + ': ' + detail); };
   const byId = new Map(localSets.map((node) => [node.id, node]));
@@ -5377,11 +5423,12 @@ figma.skipInvisibleInstanceChildren = previousInvisibleChildFlag;
 //    paint past an unclipped drawing's box (the SVG's viewBox would cut it).
 // Deterministic: the same draft on the same machine gives the same bytes (two exports compared equal).
 const CAPTURE_SET = '';
+const CAPTURE_NODE_ID = '';
 
 if (!CAPTURE_SET) throw Error('CAPTURE_SET_MISSING: the plugin sets the component set name before running');
 await figma.loadAllPagesAsync();
 const matches = figma.root.findAllWithCriteria({ types: ['COMPONENT_SET', 'COMPONENT'] })
-  .filter((n) => n.name === CAPTURE_SET && !(n.type === 'COMPONENT' && n.parent && n.parent.type === 'COMPONENT_SET'));
+  .filter((n) => n.name === CAPTURE_SET && (!CAPTURE_NODE_ID || n.id === CAPTURE_NODE_ID) && !(n.type === 'COMPONENT' && n.parent && n.parent.type === 'COMPONENT_SET'));
 if (matches.length !== 1) throw Error('CAPTURE_SET_' + (matches.length ? 'AMBIGUOUS' : 'NOT_FOUND') + ': ' + JSON.stringify(CAPTURE_SET) + ' matches ' + matches.length + ' set(s)');
 const set = matches[0];
 const variants = set.type === 'COMPONENT_SET' ? set.children.filter((n) => n.type === 'COMPONENT') : [set];

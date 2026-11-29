@@ -385,6 +385,7 @@ figma.skipInvisibleInstanceChildren = false;
 // runtime to the set you picked (figma-sync/plugin/ui.html proposeFor) and
 // was never affected.
 const TARGET_SETS = [];
+const TARGET_SET_IDS = [];
 // Explicit native usage IDs; absence uses supported current selection.
 const TARGET_OCCURRENCES = [];
 // Send opts in to a complete, bounded local family. Other capture callers keep
@@ -2816,13 +2817,19 @@ dumps._variables = capturedVariables;
 // selects the current selection's sets when there is one, else every set.
 const selectedSetIds = new Set();
 const selectedOccurrences = new Map();
+if (TARGET_SET_IDS.length && (TARGET_SETS.length || TARGET_OCCURRENCES.length)) throw Error('CAPTURE_SCOPE_AMBIGUOUS: use component IDs or names, not both');
+for (const id of TARGET_SET_IDS) {
+  const node = await figma.getNodeByIdAsync(id);
+  if (!node || node.remote || selectedSetIds.has(id) || !['COMPONENT_SET', 'COMPONENT'].includes(node.type) || (node.type === 'COMPONENT' && node.parent?.type === 'COMPONENT_SET')) throw Error('CAPTURE_SET_ID_INVALID: ' + id);
+  selectedSetIds.add(id);
+}
 if (TARGET_OCCURRENCES.length && TARGET_SETS.length) throw Error('CALLER_OCCURRENCE_SCOPE_AMBIGUOUS: component names and occurrence IDs cannot both be requested');
 for (const id of TARGET_OCCURRENCES) {
   const node=await figma.getNodeByIdAsync(id);
   if (!node || !['FRAME','GROUP','INSTANCE'].includes(node.type) || selectedOccurrences.has(id)) throw Error('CALLER_OCCURRENCE_REQUEST_UNREADABLE: '+id);
   selectedOccurrences.set(id,node);
 }
-if (TARGET_SETS.length === 0 && TARGET_OCCURRENCES.length === 0) {
+if (TARGET_SET_IDS.length === 0 && TARGET_SETS.length === 0 && TARGET_OCCURRENCES.length === 0) {
   try {
     for (const sel of (figma.currentPage && figma.currentPage.selection) || []) {
       if (['FRAME','GROUP','INSTANCE'].includes(sel.type)) selectedOccurrences.set(sel.id,sel);
@@ -2849,6 +2856,7 @@ let captureSets = localSets.filter((node) =>
   TARGET_SETS.length > 0 ? TARGET_SETS.includes(node.name) :
     scope === 'selection' || scope === 'occurrences' ? selectedSetIds.has(node.id) : node.name !== 'Slot');
 const observedOccurrences = selectedOccurrences.size ? await dumpCallerOccurrences([...selectedOccurrences.values()]) : null;
+if (TARGET_SET_IDS.some(id => !captureSets.some(node => node.id === id))) throw Error('CAPTURE_SET_ID_INVALID: target is not in this file');
 if (INCLUDE_DEPENDENCIES || observedOccurrences) {
   const refuse = (reason, detail) => { throw new Error('DEPENDENCY_CAPTURE_' + reason + ': ' + detail); };
   const byId = new Map(localSets.map((node) => [node.id, node]));
