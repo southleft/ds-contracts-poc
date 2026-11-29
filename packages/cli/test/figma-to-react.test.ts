@@ -19,10 +19,87 @@ import { figmaToReactCommand, nodeSupported, parseFigmaToReactArgs } from '../sr
 import { viteEngine } from '../../../scripts/figma-to-react.js';
 import { writeInto } from '../../../scripts/figma-to-react-lib.js';
 import { faceOf, fontPreflight } from '../../../scripts/font-preflight.js';
+import type { DumpSet } from '../../../extract/figma/types.js';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const dump = path.join(repoRoot, 'benchmark', 'inputs', 'altitude-badge', 'dump.json');
 const supported = { platform: 'linux', node: 'v20.19.4' };
+
+function nativeScopeSet(name: string, nodeId: string): DumpSet {
+  const marker = `source-native:12345678-1234-4234-8234-123456789abc:scope.${name.toLowerCase()}`;
+  return { setName: `${name} (${marker})`, contractId: marker, type: 'COMPONENT_SET', nodeId, key: `key-${nodeId}`,
+    semantics: { element: 'div' }, propertyDefinitions: { Color: { type: 'VARIANT', defaultValue: 'Info', variantOptions: ['Info'] } },
+    variants: [{ name: 'Color=Info', type: 'COMPONENT', nodeId: `${nodeId}:1`, componentKey: `variant-${nodeId}`,
+      variantProperties: { Color: 'Info' }, fixedSize: { width: 24, height: 24 } }] };
+}
+
+test('captured family scope separates demo and prior contracts without relaxing native name collisions', async () => {
+  const loaded = await viteEngine();
+  try {
+    const run = loaded.engine.figmaDumpToLibraryRequest;
+    const isolated = { conventions: ['native-operation-public-names', 'captured-family-contract-scope'] };
+    const legacy = { conventions: ['native-operation-public-names'] };
+    const dump = (...sets: DumpSet[]) => Object.fromEntries(sets.map(s => [s.setName, s]));
+    const checkbox = nativeScopeSet('Checkbox', '10:1');
+    assert.throws(() => run(dump(checkbox), 'json', legacy), /NATIVE_PUBLIC_NAME_COLLISION/);
+    const first = run(dump(checkbox), 'json', isolated);
+    assert.equal((first.request.contracts[0] as { name: string }).name, 'Checkbox');
+    assert.notEqual(first.request.rootId, 'ds.checkbox');
+    const duplicate = { ...nativeScopeSet('Checkbox', '20:1'), setName: 'Checkbox', contractId: undefined };
+    for (const sets of [[checkbox, duplicate], [duplicate, checkbox]]) {
+      assert.throws(() => run(dump(...sets), 'json', isolated), /NATIVE_PUBLIC_NAME_COLLISION/);
+    }
+    run(dump(nativeScopeSet('Prior', '30:1')), 'json', legacy);
+    const prior = nativeScopeSet('Prior', '40:1');
+    assert.throws(() => run(dump(prior), 'json', legacy), /NATIVE_PUBLIC_NAME_COLLISION/);
+    assert.equal((run(dump(prior), 'json', isolated).request.contracts[0] as { name: string }).name, 'Prior');
+    assert.deepEqual(run(dump(checkbox), 'json', isolated).request, first.request);
+    // Isolated imports do not claim names in the existing workspace.
+    run(dump(nativeScopeSet('Transient', '50:1')), 'json', isolated);
+    assert.doesNotThrow(() => run(dump(nativeScopeSet('Transient', '60:1')), 'json', legacy));
+  } finally { await loaded.close(); }
+});
+
+test('captured family scope retains the selected root, actual dependencies and their own token layers', async () => {
+  const loaded = await viteEngine();
+  try {
+    const run = loaded.engine.figmaDumpToLibraryRequest;
+    const options = { conventions: ['native-operation-public-names', 'captured-family-contract-scope'] };
+    const child = nativeScopeSet('Mark', '70:1'), parent = nativeScopeSet('Control', '80:1');
+    child.variants[0].fill = { hex: '#123457' };
+    parent.variants[0].fill = { var: 'scope/canvas/color', hex: '#234568' };
+    parent.variants[0].children = [{ name: 'mark', type: 'INSTANCE', instanceOf: child.setName,
+      instanceSetKey: child.key, instanceKey: child.variants[0].componentKey }];
+    const claim = (s: DumpSet) => ({ nodeId: s.nodeId, name: s.setName, type: s.type });
+    const dump = { [child.setName]: child, [parent.setName]: parent,
+      _variables: { 'scope/canvas/color': { type: 'COLOR', value: '#234568' } }, _provenance: {
+      fileKey: 'scope-file', closure: { rule: 'follow-instances', cap: 64, requested: [claim(parent)],
+        pulled: [claim(child)], unresolved: [], cycles: [] } } };
+    const first = run(dump, 'json', options);
+    assert.equal(first.setName, parent.setName);
+    assert.deepEqual(first.request.contracts.map(c => (c as { name: string }).name), ['Control', 'Mark']);
+    const mark = first.request.contracts[1] as { id: string; anatomy: { root: { tokens: Record<string, string> } } };
+    const ref = mark.anatomy.root.tokens['background-color'];
+    assert.equal(ref, `{imported.${mark.id.slice(3)}.root.background-color}`);
+    const token = ref.slice(1, -1).split('.').reduce((node: any, key) => node[key], (first.request.tokens as any).semantic);
+    assert.equal(token.$value, '#123457');
+    assert.equal((first.request.tokens as any).semantic.scope.canvas.color.$value, '#234568');
+    assert.equal((first.request.contracts[0] as any).anatomy.root.parts.mark.component.id, mark.id);
+    const unrelated = nativeScopeSet('Unrelated', '90:1');
+    run({ [unrelated.setName]: unrelated, _variables: { 'scope/canvas/color': { type: 'COLOR', value: '#ABCDEF' } } }, 'json', { conventions: ['native-operation-public-names'] });
+    const missing = structuredClone(dump); delete missing[child.setName];
+    assert.throws(() => run(missing, 'json', options), /FIGMA_CAPTURE_CLOSURE_INCOMPLETE/);
+    assert.deepEqual(run(dump, 'json', options).request, first.request);
+    run({ [child.setName]: child }, 'json', { conventions: ['native-operation-public-names'] });
+    const partial = run({ [parent.setName]: parent, _variables: dump._variables }, 'json', options);
+    const stub = partial.request.contracts[1] as { description: string; anatomy: unknown };
+    assert.match(stub.description, /^STUB contract auto-proposed/);
+    assert.notDeepEqual(stub.anatomy, mark.anatomy, 'a prior child must not complete this capture');
+    assert.deepEqual(run(dump, 'json', options).request, first.request);
+    const { _provenance, ...withoutClosure } = dump;
+    assert.equal(run(withoutClosure, 'json', options).setName, child.setName);
+  } finally { await loaded.close(); }
+});
 
 test('importing the CLI command leaves optional Playwright uninitialized until browser configuration', () => {
   const command = new URL('../src/commands/figma-to-react.ts', import.meta.url).href;

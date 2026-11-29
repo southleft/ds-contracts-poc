@@ -332,6 +332,9 @@
  * extra parent ownership or nonzero/unresolved shrink keeps the existing refusal. */
 /** native-inferred-text-style-as-variables (prepared React to Figma): use variable
  * bindings for inferred typography; authored text-style identities stay protected. */
+/** captured-family-contract-scope (Figma to React): resolve contracts only within
+ * this capture. Bundled examples and previous imports cannot supply dependencies
+ * or claim public names. Token fallback and icon assets remain available. */
 export const CONVENTIONS = [
   'absolute-box-from-size-and-margins',
   'absolute-in-containing-block',
@@ -342,6 +345,7 @@ export const CONVENTIONS = [
   'block-root-fills-its-parent',
   'bound-visibility-override-is-property',
   'capture-marked-subject',
+  'captured-family-contract-scope',
   'centered-text-keeps-drawn-width',
   'closed-select-draws-selected-label',
   'container-part-availability-by-path',

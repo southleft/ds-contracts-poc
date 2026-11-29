@@ -13,18 +13,19 @@
  * interaction behavior is inferred from successful preparation.
  */
 import { CAPTURED_ALIAS_LIMIT } from '../../../core/captured-aliases.js';
+import { ContractSchema } from '../../../core/index.js';
 import { dumpClosure } from '../../../extract/figma/rest/closure.js';
 import type { FontVerticalMetrics } from '../../../core/profile-conventions.js';
 import type { ButtonProfile } from '../../../core/figma-button-profile.js';
 import { icons } from './data.js';
-import { recordFigmaClosure } from './figma-import-workspace.js';
+import { recordFigmaClosure, selectFigmaClosure } from './figma-import-workspace.js';
 import { capturedTokensFromDump, proposalsFromDump, type FigmaImportResult, type FigmaProposal } from './figma-import.js';
 import { applyLinkedScope, linkedImportScope } from './linked-scope.js';
 import { reactLibraryFamily } from './react-library.js';
 import { sessionRegistry } from './session-registry.js';
 import { setChildStubs } from './stub-contracts.js';
-import { activeTokens, setCapturedTokens, setMintedTokens } from './token-source.js';
-import { validateContractText } from './validate.js';
+import { activeTokens, capturedImportTokens, setCapturedTokens, setMintedTokens } from './token-source.js';
+import { validateContractText, type ValidationContext } from './validate.js';
 import { recordImport } from './workspace.js';
 
 export interface HeadlessLibraryRequest {
@@ -47,6 +48,7 @@ export interface HeadlessImportResult {
 /** `source` is the workspace origin the page records: 'json' for a pasted or
  *  uploaded dump (the JSON tab), 'figma' for a Figma URL import. */
 export function figmaDumpToLibraryRequest(dump: FigmaImportResult['dump'], source: 'json' | 'figma' = 'json', options: { conventions?: readonly string[]; fontMetrics?: FontVerticalMetrics; figmaButton?: ButtonProfile } = {}): HeadlessImportResult {
+  const isolated = options.conventions?.includes('captured-family-contract-scope');
   const batch = proposalsFromDump(dump, 'react-runtime', options.conventions, options.fontMetrics, options.figmaButton);
   if (batch.proposals.length === 0) {
     throw Error(batch.skipped.length > 0
@@ -57,16 +59,32 @@ export function figmaDumpToLibraryRequest(dump: FigmaImportResult['dump'], sourc
   const receipts = () => ({ source: source === 'json' ? 'Figma JSON import' : 'Figma REST import', groups: [] });
   const captured = capturedTokensFromDump(dump as Record<string, unknown>);
   const closure = dumpClosure(dump);
-  const family = closure ? recordFigmaClosure(batch, closure, receipts, captured, source, 'referenced') : undefined;
+  const family = closure ? isolated ? selectFigmaClosure(batch, closure, 'referenced') : recordFigmaClosure(batch, closure, receipts, captured, source, 'referenced') : undefined;
   const proposal: FigmaProposal = family?.proposal ?? batch.proposals[0];
+  let context: ValidationContext | undefined;
+  if (isolated) {
+    context = { contracts: new Map(), layersByContractId: new Map(), tokens: capturedImportTokens(captured, proposal.mintedTokens ?? null) };
+    for (const row of batch.proposals) for (const stub of row.childStubs ?? []) {
+      const parsed = ContractSchema.safeParse(stub);
+      if (parsed.success) context.contracts.set(parsed.data.id, parsed.data);
+    }
+    for (const row of batch.proposals) {
+      const parsed = ContractSchema.safeParse(row.contract);
+      if (!parsed.success) continue;
+      context.contracts.set(parsed.data.id, parsed.data);
+      context.layersByContractId.set(parsed.data.id, { name: row.setName, minted: row.mintedTokens ?? null, captured });
+    }
+  }
 
   // applyProposal, engine half: the minted and captured layers register before
   // validation, then child stubs, then the workspace record.
-  setMintedTokens(proposal.mintedTokens && proposal.mintedTokens.count > 0 ? proposal.mintedTokens : null);
-  setCapturedTokens(captured);
-  setChildStubs(proposal.childStubs ?? null);
+  if (!isolated) {
+    setMintedTokens(proposal.mintedTokens && proposal.mintedTokens.count > 0 ? proposal.mintedTokens : null);
+    setCapturedTokens(captured);
+    setChildStubs(proposal.childStubs ?? null);
+  }
   const contractText = JSON.stringify(proposal.contract, null, 2);
-  if (!family?.recorded) {
+  if (!isolated && !(family && 'recorded' in family && family.recorded)) {
     recordImport({
       name: proposal.setName,
       contractId: String((proposal.contract as { id?: unknown }).id ?? ''),
@@ -80,13 +98,13 @@ export function figmaDumpToLibraryRequest(dump: FigmaImportResult['dump'], sourc
   }
 
   // "Prepare React library": only a valid contract can be packaged.
-  const validation = validateContractText(contractText, { drawnVariants: 'react-runtime' });
+  const validation = validateContractText(contractText, { drawnVariants: 'react-runtime' }, context);
   if (validation.status !== 'valid') {
     const detail = 'issues' in validation ? JSON.stringify((validation as { issues?: unknown }).issues).slice(0, 2000) : validation.status;
     throw Error(`figma-to-react-contract-not-valid: ${validation.status}: ${detail}`);
   }
-  const tokenSource = activeTokens();
-  const scope = linkedImportScope(validation.contract, validation.contracts, sessionRegistry().layersByContractId, tokenSource.inventory);
+  const tokenSource = context?.tokens ?? activeTokens();
+  const scope = linkedImportScope(validation.contract, validation.contracts, context?.layersByContractId ?? sessionRegistry().layersByContractId, tokenSource.inventory);
   return {
     request: {
       rootId: validation.contract.id,

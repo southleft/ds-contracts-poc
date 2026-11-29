@@ -98,7 +98,7 @@ Terms are defined here once and used below without re-definition.
 - **sync** — in this repo, never a verb that writes both sides.
   `sync/ledger.json` records, per contract,
   `in-sync | code-ahead | canvas-ahead | conflict | untracked`;
-  `sync -- observe`, `sync:pull`, and `sync:spine` produce PR-shaped bundles and never apply.
+  `sync -- observe`, `sync -- pull`, and `sync:spine` produce PR-shaped bundles and never apply.
 
 ---
 

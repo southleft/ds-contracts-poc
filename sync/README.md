@@ -113,9 +113,9 @@ usage/config error. This is the arithmetic step 2's scheduled spine runs.
 ## `sync pull` — the canvas→code half of the spine (STEP 2)
 
 ```
-npm run sync:pull                                # live: pull every canvas-ahead record
-npm run sync:pull -- --only polaris.avatar       # one component
-npm run sync:pull -- --fixture sync/fixtures/canvas.rest.fixture.json \
+npm run sync -- pull                                # live: pull every canvas-ahead record
+npm run sync -- pull --only polaris.avatar       # one component
+npm run sync -- pull --fixture sync/fixtures/canvas.rest.fixture.json \
                      --ledger sync/fixtures/ledger.fixture.json        # offline twin
 ```
 
@@ -210,7 +210,7 @@ eval below.
   fingerprint-marker PR body; in-sync scope → the spine plans nothing;
   already-PR'd cursor → skipped by name (the conflict sibling still pulls);
   code-ahead → the "canvas is behind" row + regenerated bundle.
-- Live observation/pull/spine (`npm run sync:observe|sync:pull|sync:spine`)
+- Live observation/pull/spine (`npm run sync -- observe`, `npm run sync -- pull`, `npm run sync:spine`)
   need `FIGMA_TOKEN` and are run by hand or on the scheduled lane — the
   fixture gates above are their committed twins.
 

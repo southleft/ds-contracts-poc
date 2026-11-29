@@ -11,9 +11,9 @@ import {
 } from '../../../core/index.js';
 import { contractsById, icons } from './data.js';
 import type { RefusalIssue } from './refusal-lines.js';
-import { sessionRegistry, contractsInSession } from './session-registry.js';
+import { sessionRegistry, contractsInSession, type SessionRegistry } from './session-registry.js';
 import { activeChildStubs } from './stub-contracts.js';
-import { activeTokens } from './token-source.js';
+import { activeTokens, type TokenSource } from './token-source.js';
 import { linkedImportScope, applyLinkedScope } from './linked-scope.js';
 
 export type ValidationResult =
@@ -29,7 +29,9 @@ export type ValidationResult =
     }
   | { status: 'valid'; contract: Contract; contracts: Map<string, Contract> };
 
-export function validateContractText(text: string, surface?: Parameters<typeof validateContract>[4]): ValidationResult {
+export type ValidationContext = Pick<SessionRegistry, 'contracts' | 'layersByContractId'> & { tokens: TokenSource };
+
+export function validateContractText(text: string, surface?: Parameters<typeof validateContract>[4], context?: ValidationContext): ValidationResult {
   if (!text.trim()) return { status: 'empty' };
   let raw: unknown;
   try {
@@ -55,25 +57,25 @@ export function validateContractText(text: string, surface?: Parameters<typeof v
   // import renders the child's real anatomy instead of "no contract in
   // scope" (field failure: imported-to-imported refs rendered hollow — the
   // workspace was a display log, never a scope).
-  const session = sessionRegistry();
-  const contracts = contractsInSession(contractsById, session, contract);
+  const session = context ? undefined : sessionRegistry();
+  const contracts = context ? new Map([...context.contracts, [contract.id, contract]]) : contractsInSession(contractsById, session!, contract);
   // Auto-proposed child STUBS (labeled provisional in the receipts) fill ids
   // that would otherwise refuse "no contract in scope" — never overriding a
   // repo contract, a session contract, or the contract in the editor (field
   // case: CBDS ds.icon). The CURRENT contract's stubs first, then session
   // entries' stubs.
-  for (const [id, stub] of activeChildStubs()?.stubs ?? []) {
+  for (const [id, stub] of context ? [] : activeChildStubs()?.stubs ?? []) {
     if (!contracts.has(id)) contracts.set(id, stub);
   }
-  for (const [id, stub] of session.stubs) {
+  for (const [id, stub] of session?.stubs ?? []) {
     if (!contracts.has(id)) contracts.set(id, stub);
   }
   const errors: string[] = [];
   validateContract(contract, contracts, errors, icons, surface);
   // Pass the active values as well as their names: value-dependent checks
   // (including tracked text sizing) need the same trees the emitters receive.
-  const tokens = activeTokens();
-  const linked = linkedImportScope(contract, contracts, session.layersByContractId, tokens.inventory);
+  const tokens = context?.tokens ?? activeTokens();
+  const linked = linkedImportScope(contract, contracts, context?.layersByContractId ?? session!.layersByContractId, tokens.inventory);
   generateCss(contract, new Set([...tokens.inventory, ...linked.paths]), errors, applyLinkedScope(tokens.tree, linked), contracts);
   if (errors.length > 0) {
     return {
