@@ -200,6 +200,8 @@ const PACKAGES = [
       "dist/computed.js",
       "dist/react-to-figma-driver.js",
       "dist/roundtrip.js",
+      "dist/review.js",
+      "dist/review.css",
       "dist/storybook-contracts.js",
       "dist/storybook-local.js",
       "dist/storybook-reader-image/Dockerfile",

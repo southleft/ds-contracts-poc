@@ -19,6 +19,7 @@ import { diffCommand } from './commands/diff.js';
 import { proposePrCommand } from './commands/propose-pr.js';
 import { migrateCommand } from './commands/migrate.js';
 import { roundtripCommand } from './commands/roundtrip.js';
+import { serveReview } from './review-server.js';
 import { reviewCommand, REVIEW_USAGE } from './commands/review.js';
 
 declare const __DS_CONTRACTS_CLI_VERSION__: string;
@@ -29,6 +30,7 @@ const USAGE = `ds-contracts ${VERSION} — contracts as the deterministic bridge
 Usage: ds-contracts <command> [options]
 
 Commands:
+  review serve [--port <number>]            open the local component comparison application.
   review --prepared <dir> --capture <json>    export a portable component comparison from supplied
           [--fonts <manifest>] --out <json>  inputs; no conversion, network access or new verdict.
   roundtrip start --profile <file> --out <dir>  capture a declared React component and begin a
@@ -207,12 +209,17 @@ ds-contracts plugin's "React to Figma runner" → "Connect and run" writes them 
 file: create-only, nothing archived or renamed, and a file with another key is refused.
 One line per set: written, or the program's error by name.`,
   review: `${REVIEW_USAGE}
+review serve [--port <0-65535>]
 
-Writes one portable file for the playground's Compare components page, including
+Serve the component comparison app on a loopback address, using an available port
+by default. Open the printed URL and load your review files. Requires 50 GB free
+on the working disk. Temporary packages are removed when stopped with Ctrl+C.
+
+The export writes one portable file for the comparison app, including
 the supplied capture, contract/token graph, font bytes and license notices.
 Verifies request, archive and available font digests; refuses an existing output.
 The supplied check status is preserved, not reverified. Capture freshness is not
-established. The playground rebuilds React using its current engine, so this does
+established. The app rebuilds React using its current engine, so this does
 not attest to that preview or execute the original checked archive. No token,
 browser, Docker, Figma write or repository access is needed for this export.`,
   'figma-to-react': `ds-contracts figma-to-react — a Figma component set → a checked React package
@@ -397,7 +404,7 @@ async function main(): Promise<number> {
   }
   switch (command) {
     case 'review':
-      return reviewCommand(rest);
+      return rest[0] === 'serve' ? serveReview(rest.slice(1)) : reviewCommand(rest);
     case 'roundtrip':
       return roundtripCommand(rest);
     case 'onboard':

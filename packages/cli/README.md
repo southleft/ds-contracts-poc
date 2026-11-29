@@ -7,16 +7,22 @@ ds-contracts review --prepared ./output --capture ./capture.json \
   --fonts ./fonts.json --out ./component.review.json
 ```
 
-Open the playground's **Compare components** page and load that file. The offline
+Run `ds-contracts review serve`, open the printed local URL and load that file.
+The comparison app ships in the CLI; no repository checkout or dev server is needed. The offline
 export retains the contract and token/dependency graph, captured images, supplied
 font bytes and license notices. Omit `--fonts` only for a capture with no fonts.
 It checks request/archive digests and recorded font hashes, refuses mismatched
 roots, files over the viewer's 5 MB limit, and existing outputs. No Figma token,
 Docker or browser is needed to export. The supplied result status is preserved,
 including failures; it is not a new verification. Matching root IDs do not establish
-capture freshness. The playground rebuilds from the contract using its current
-engine rather than executing the original checked archive. Running that page still
-requires the playground checkout; portable access is a remaining product gap.
+capture freshness. The app rebuilds from the contract using the installed engine and pinned React
+19.3.1 runtime; it does not execute the original checked archive.
+
+The server binds only to `127.0.0.1`; `--port <number>` selects a port. Generation
+runs locally using the installed toolchain. Keep 50 GB free in the current working
+directory. Temporary packages live there while the server runs and are removed
+when you stop it with Ctrl+C. Download any package you want to keep before stopping.
+Contract edits remain browser-local drafts; they do not update Figma or source code.
 
 A CLI for inspecting contracts, generating code, and reviewing supported changes
 between React and Figma. This source candidate is unpublished. Browser-backed
