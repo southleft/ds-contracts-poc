@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { parseTree, findNodeAtLocation } from 'jsonc-parser';
 
 import { hash, values } from './surface.mjs';
+import { authoredBehavior } from './authored-behavior.mjs';
 export const read = (p) => readFileSync(p, 'utf8');
 export function patchJSON(text, path, before, after) {
   const errors = [];
@@ -81,6 +82,7 @@ export function resolveBundle(B) {
       return;
     }
     componentActive.add(id);
+    try { authoredBehavior(c); } catch (error) { gaps.push({ code: 'authored-behavior-invalid', id, reason: error.message }); }
     if (c.systemRef.id !== B.system.id || c.systemRef.revision !== B.system.revision)
       gaps.push({ code: 'system-revision-mismatch', id });
     for (const d of c.requires ?? []) {

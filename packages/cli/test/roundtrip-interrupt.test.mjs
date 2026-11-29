@@ -13,7 +13,7 @@ for (const concurrent of [false, true]) {
     const before = { state: f.read("session.json"), tokens: f.read("tokens.json"), css: f.read("generated.css") };
     const module = new URL("../src/roundtrip/index.mjs", import.meta.url).href;
     const surface = new URL("../src/roundtrip/surface.mjs", import.meta.url).href;
-    const child = spawn(process.execPath, ["--input-type=module", "-e", `
+    const child = spawn(process.execPath, ["--import", "tsx", "--input-type=module", "-e", `
       import {runRoundtrip} from ${JSON.stringify(module)};
       import {hash} from ${JSON.stringify(surface)};
       import {writeFileSync} from 'node:fs';

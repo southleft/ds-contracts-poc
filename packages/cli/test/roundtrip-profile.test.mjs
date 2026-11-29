@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { inspectProfile } from "../src/roundtrip/profile.mjs";
-import { fixture } from "./roundtrip-fixture.mjs";
+import { fixture, authoredFixture } from "./roundtrip-fixture.mjs";
+import { resolveBundle, seal } from '../src/roundtrip/model.mjs';
+import { policy } from '../src/roundtrip/session.mjs';
 
 function profile(t) {
   const f = fixture(t);
@@ -29,6 +31,50 @@ function profile(t) {
   };
   return { ...f, P };
 }
+
+test('authored behavior pins declarations and refuses misleading public inputs', t => {
+  const f = authoredFixture(t), B = inspectProfile(f.P, f.dir);
+  const root = B.components[B.root]; root.appearance = f.P.appearance; seal(B);
+  assert.equal(root.name, 'DifferentDisplayName');
+  assert.equal(resolveBundle(B).status, 'ready');
+  assert(policy(f.P, B, {}, f.dir).inputs.some(i => i.file === 'behavior.json'));
+  for (const change of [
+    p => p.appearance.variants[1].props.checkedState = 'off',
+    p => p.appearance.variants[0].props.checkedState = null,
+    p => p.appearance.axes[0].prop = 'other',
+    p => p.appearance.axes[0].values[1].code = true,
+    p => p.appearance.props[0].prop = 'other',
+    p => p.appearance.variants.reverse(),
+    p => p.appearance.parts.box.presentWhen = [{ State: 'Off' }],
+    p => p.appearance.parts.input = { ...p.appearance.parts.box },
+    p => p.instances.icon = { replaceable: true },
+    p => p.component.export = 'Other',
+    p => p.capture.props = { onFlip: 'not a handler' },
+    p => p.appearance.parts.root.element = 'button',
+    p => p.appearance.parts.caption.styles.text.base.value = 'Wrong text',
+    p => p.dependencies.extra = { name: 'Extra', source: 'source.tsx', selector: 'svg', export: 'Extra', props: ['label'] },
+  ]) {
+    const P = structuredClone(f.P); change(P);
+    assert.throws(() => inspectProfile(P, f.dir), /authored-behavior-invalid/);
+  }
+  root.authoredBehavior.declaration += ' ';
+  assert.equal(resolveBundle(seal(B)).gaps[0].code, 'authored-behavior-invalid');
+  const declaration = structuredClone(f.declaration);
+  declaration.anatomy.root.parts.extra = { component: { id: 'missing.control' } };
+  f.save('behavior.json', declaration);
+  assert.throws(() => inspectProfile(f.P, f.dir), /CHECKABLE_METADATA_INVALID/);
+});
+
+test('an explicitly mapped null remains a value', t => {
+  const f = authoredFixture(t);
+  f.declaration.props[0].bindings.code.values = { off: null, on: true }; f.save('behavior.json', f.declaration);
+  f.P.appearance.axes[0].default = null;
+  f.P.appearance.axes[0].values.forEach((v, i) => v.code = i ? true : null);
+  f.P.appearance.variants.forEach((v, i) => v.props.checkedState = i ? true : null);
+  assert.doesNotThrow(() => inspectProfile(f.P, f.dir));
+  f.P.appearance.variants[0].props.checkedState = 'off';
+  assert.throws(() => inspectProfile(f.P, f.dir), /variant input/);
+});
 test("a declared profile preserves inherited token types, aliases and dependency revisions", (t) => {
   const { P, policy } = profile(t),
     B = inspectProfile(P, policy.root);

@@ -4,6 +4,7 @@ import { patchNative } from "./figma-patch.mjs";
 import { canonical } from "./surface.mjs";
 import { makePlan } from "./surface.mjs";
 import { resolveBundle } from "./model.mjs";
+import { authoredBehavior } from './authored-behavior.mjs';
 export async function runtime(R, figma, read = readNative, patch = patchNative, value = tokenValue) {
   if (figma.fileKey !== R.fileKey) throw Error("wrong target file");
   const previousVisibility = figma.skipInvisibleInstanceChildren;
@@ -70,7 +71,7 @@ export async function runtime(R, figma, read = readNative, patch = patchNative, 
         components[n.getSharedPluginData("ds_contracts_roundtrip_v1", "contract-id")] = n;
     const tokenFor = (a) => (a ? (Object.keys(vars).find((id) => vars[id]?.id === a.id) ?? null) : null);
     const paints = (n) => n.fills?.filter((p) => p.visible !== false && p.type === "SOLID") ?? [];
-    const shot = (sourceTokens = B.system.tokens) => read({ B, parent, board, collections, vars, components, tokenFor, paints, stable, hex, tokenValue: value, sourceTokens });
+    const shot = (sourceTokens = B.system.tokens) => read({ B, parent, board, collections, vars, components, tokenFor, paints, stable, hex, tokenValue: value, sourceTokens, authored: R.authored });
     const before = await shot();
     if (R.action === "read") return before;
     const applyTokens = () => {
@@ -244,6 +245,7 @@ export async function runtime(R, figma, read = readNative, patch = patchNative, 
       set.setSharedPluginData("ds_contracts_roundtrip_v1", "contract-id", B.root);
       set.setSharedPluginData("ds_contracts_roundtrip_v1", "contract-revision", parent.revision);
       components[B.root] = set;
+      if (R.authored) for (const key of ['semantics', 'propNames']) set.setSharedPluginData('ds_contracts', key, JSON.stringify(R.authored[key]));
       for (const prop of parent.appearance.props) {
         const part = Object.keys(parent.appearance.parts).find(
           (k) => parent.appearance.parts[k].binds?.text === prop.name,
@@ -294,5 +296,5 @@ export function emitSystem(bundle, options) {
   const plan = resolveBundle(bundle),
     parent = bundle.components[bundle.root];
   if (!options?.fileKey || !options?.page || !options?.prefix) throw Error("missing Figma target");
-  return `return (${runtime.toString()})(${canonical({ action: "create", bundle, plan, appearance: plan.status === "ready" ? makePlan(parent.appearance) : null, ...options })},figma,(${readNative.toString()}),(${patchNative.toString()}),(${tokenValue.toString()}));\n`;
+  return `return (${runtime.toString()})(${canonical({ action: "create", bundle, plan, appearance: plan.status === "ready" ? makePlan(parent.appearance) : null, ...options, authored: plan.status === 'ready' ? authoredBehavior(parent) : undefined })},figma,(${readNative.toString()}),(${patchNative.toString()}),(${tokenValue.toString()}));\n`;
 }

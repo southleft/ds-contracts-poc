@@ -382,7 +382,7 @@ jobs:
       # The sync-ledger lockfile (sync/ledger.json): schema, deterministic
       # bytes, seed-vs-receipt agreement, and the OFFLINE drift table over the
       # committed fixture (all five statuses). The live half — `npm run
-      # sync:observe` against real Figma files — needs FIGMA_TOKEN and is not
+      # sync -- observe` against real Figma files — needs FIGMA_TOKEN and is not
       # a lane; this gate is its committed-fixture twin.
       - name: sync:ledger:check (sync lockfile + offline observe drift table)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}

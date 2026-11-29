@@ -7,6 +7,8 @@ import { seal } from "../src/roundtrip/model.mjs";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { createFigmaMock } from "../../../scripts/plugin-engine-mock-figma.mjs";
+import { authoredFixture } from './roundtrip-fixture.mjs';
+import { inspectProfile } from '../src/roundtrip/profile.mjs';
 
 function fixture() {
   const metadata = { "contract-id": "root", "contract-revision": "r1" };
@@ -57,6 +59,63 @@ function fixture() {
   const run = (options) => runtime({ ...request, ...options }, figma);
   return { figma, request, variables, set, page, run };
 }
+
+test('authored source behavior survives writer and capture and refuses native retirement', async t => {
+  const f = authoredFixture(t);
+  f.declaration.props[0].bindings.code.values = { off: 0.0000001, on: 0.0000002 };
+  f.declaration.props[1].bindings.figma.property = 'Caption#note'; f.save('behavior.json', f.declaration);
+  f.P.appearance.axes[0].default = 0.0000001;
+  f.P.appearance.axes[0].values.forEach((v, i) => v.code = (i + 1) / 1e7);
+  f.P.appearance.variants.forEach((v, i) => v.props.checkedState = (i + 1) / 1e7);
+  Object.assign(f.P.appearance.props[0], { name: 'Caption#note', figma: 'Caption#note' }); f.P.appearance.parts.caption.binds.text = 'Caption#note';
+  const B = inspectProfile(f.P, f.dir);
+  B.components[B.root].appearance = f.P.appearance; seal(B);
+  const { figma, root } = createFigmaMock({ fileKey: 'fixture', consumerVariableModes: true });
+  figma.currentPage.loadAsync = async () => {};
+  figma.listAvailableFontsAsync = async () => [{ fontName: { family: 'Inter', style: 'Regular' } }];
+  const context = vm.createContext({ figma, console: { log() {} } });
+  const run = code => vm.runInContext('(async()=>{' + code + '\n})()', context);
+  const options = { fileKey: 'fixture', page: 'Page 1', prefix: 'Authored fixture', x: 0, y: 0 };
+  const program = emitSystem(B, options), native = await run(program);
+  assert.equal(program, emitSystem(B, options));
+  const set = root.findOne(n => n.id === native.snapshot.parent.id);
+  const dumpCode = readFileSync(new URL('../../../extract/figma/dump.plugin.js', import.meta.url), 'utf8')
+    .replace('const TARGET_SET_IDS = [];', 'const TARGET_SET_IDS = ' + JSON.stringify([set.id]) + ';');
+  const dump = JSON.parse(JSON.stringify(await run(dumpCode)));
+  const { readCheckableStamp } = await import('../../../core/figma-checkable-behavior.ts');
+  const retained = readCheckableStamp(dump.DifferentDisplayName, true);
+  const { proposeBatchFromDump } = await import('../../../core/propose-figma.ts');
+  const { tokenCorpusFromJson } = await import('../../../core/token-corpus.ts');
+  const proposed = proposeBatchFromDump(dump, { fileKey: 'fixture', hiddenCaptured: true, stampsObservable: true, mintUnbound: true,
+    conventions: ['native-checkable-behavior'], contractIdByName: new Map(), corpus: tokenCorpusFromJson({ primitives: {}, semantic: {}, light: {}, brandDefault: {} }) });
+  assert.deepEqual(proposed.skipped, []);
+  assert.equal(proposed.proposals[0].contract.anatomy.root.parts.box.parts.input.attrs.type, 'checkbox');
+  assert.equal(proposed.proposals[0].contract.props[0].bindings.code.prop, 'checkedState');
+  assert.equal(retained.stamp.props[0].bindings.code.prop, 'checkedState');
+  assert.equal(retained.stamp.events[0].bindings.code.prop, 'onFlip');
+  assert.equal((await run(program)).status, 'unchanged');
+  assert.equal((await run(emitSystem(B, { ...options, authored: false }))).status, 'unchanged');
+  const semantics = set.getSharedPluginData('ds_contracts', 'semantics');
+  const rounded = JSON.parse(semantics); rounded.checkable.props[0].bindings.code.values.off = 0.0000002;
+  set.setSharedPluginData('ds_contracts', 'semantics', JSON.stringify(rounded));
+  await assert.rejects(run(program), /authored behavior metadata changed/); set.setSharedPluginData('ds_contracts', 'semantics', semantics);
+  const text = set.children[0].findOne(n => n.type === 'TEXT'), reference = text.componentPropertyReferences;
+  text.componentPropertyReferences = {};
+  await assert.rejects(run(program), /authored text binding changed/); text.componentPropertyReferences = reference;
+  set.setSharedPluginData('ds_contracts', 'semantics', '{}');
+  await assert.rejects(run(program), /authored behavior metadata changed/);
+  set.setSharedPluginData('ds_contracts', 'semantics', semantics);
+  const without = structuredClone(B); delete without.components[B.root].authoredBehavior; seal(without);
+  await assert.rejects(run(emitSystem(without, options)), /authored behavior metadata changed/);
+  set.setSharedPluginData('ds_contracts', 'semantics', '{"checkable":null}');
+  await assert.rejects(run(emitSystem(without, options)), /authored behavior metadata changed/);
+  set.setSharedPluginData('ds_contracts', 'semantics', semantics);
+  const box = set.children[0].findOne(n => n.name === 'box'); box.name = 'renamed';
+  await assert.rejects(run(program), /authored behavior host changed/); box.name = 'box';
+  const extra = set.addComponentProperty('Extra', 'TEXT', '');
+  await assert.rejects(run(program), /authored behavior properties changed/); set.deleteComponentProperty(extra);
+  assert.equal((await run(program)).status, 'unchanged');
+});
 
 test("a failed native patch rolls back and the same request can resume", async () => {
   const f = fixture(),
