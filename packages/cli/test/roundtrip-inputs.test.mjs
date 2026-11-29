@@ -7,6 +7,7 @@ import { capture, observe } from "../src/roundtrip/capture.mjs";
 import { canonical, values } from "../src/roundtrip/surface.mjs";
 import { runRoundtrip } from "../src/roundtrip/index.mjs";
 import { fixture, sessionFixture } from "./roundtrip-fixture.mjs";
+import { chromium } from "playwright-core";
 
 for (const action of ["accept", "apply", "refresh"]) {
   test(`${action} refuses changed binary inputs before capture or writeback`, async (t) => {
@@ -54,7 +55,7 @@ test("capture inventories and sessions survive profile serialization byte-identi
   const f = fixture(t);
   f.save(
     "source.tsx",
-    'import React from "react"; import {caption} from "./helper"; export const Control=()=>React.createElement("button",null,caption);',
+    'import {caption} from "./helper"; export const Control=()=><button>{caption}</button>;',
   );
   f.save("helper.ts", 'export const caption="Control";');
   for (const file of ["story.tsx", "style.css", "font.woff2"])
@@ -112,6 +113,11 @@ test("capture inventories and sessions survive profile serialization byte-identi
     },
     assets: {},
   };
+  const browser = await chromium.launch({ headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage(), errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const rendered = [];
   const noop = async () => {},
     reader = {
       PAGE: { clock: "2026-01-01", randomSeed: 1 },
@@ -123,7 +129,12 @@ test("capture inventories and sessions survive profile serialization byte-identi
           newContext: async () => ({
             newPage: async () => ({
               clock: { setFixedTime: noop },
-              setContent: noop,
+              setContent: async html => {
+                await page.setContent(html);
+                await page.getByRole('button', { name: 'Control', exact: true }).waitFor();
+                assert.deepEqual(errors, []);
+                rendered.push(await page.locator('#subject').innerHTML());
+              },
               addScriptTag: noop,
               waitForTimeout: noop,
               locator: () => ({ screenshot: noop }),
@@ -134,10 +145,15 @@ test("capture inventories and sessions survive profile serialization byte-identi
         },
       }),
     };
+  f.save('tsconfig.json', { compilerOptions: { jsx: 'react', jsxFactory: 'missingFactory' } });
   const out = join(f.dir, "capture"),
     B = await capture(P, f.dir, out, reader),
     first = readFileSync(join(out, "source-inputs.json"), "utf8");
+  const html = f.read('capture/preview.html');
+  f.save('tsconfig.json', { compilerOptions: { jsx: 'react-jsx', jsxImportSource: 'missing-runtime' } });
   const again = await capture(JSON.parse(canonical(P)), f.dir, out, reader);
+  assert.equal(f.read('capture/preview.html'), html);
+  assert.deepEqual(rendered, ['<button>Control</button>', '<button>Control</button>']);
   assert.equal(readFileSync(join(out, "source-inputs.json"), "utf8"), first);
   assert.equal(canonical(again), canonical(B));
   const inputs = JSON.parse(first);

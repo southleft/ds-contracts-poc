@@ -210,6 +210,9 @@ export async function capture(P, root, out, reader, { onGenerated = () => {} } =
     outfile: "browser.js",
     format: "iife",
     platform: "browser",
+    jsx: "automatic",
+    jsxImportSource: "react",
+    tsconfigRaw: {},
     metafile: true,
   });
   for (const file of Object.keys(built.metafile.inputs).filter((f) => f !== "<stdin>")) {

@@ -12,11 +12,31 @@ import { readPreparedReactLibrary, retainPreparedReactLibrary } from './react-li
 import { reactLibraryFamily } from '../src/engine/react-library.js';
 import {REACT_LIBRARY_COMPONENT_LIMIT} from '../react-library-limits.js';
 import { ContractSchema } from '../../scripts/contract-schema.js';
+import { capturedProps, parseComponentReview } from '../src/pages/component-review-input.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const child = { id: 'test.leaf', name: 'Leaf', version: '1.0.0', status: 'draft', description: 'Library packaging fixture', bindings: { figma: { anchors: { fileKey: null, componentSetKey: null } }, code: { anchors: { importPath: './Leaf', export: 'Leaf' } } }, semantics: { element: 'span' }, props: [], states: [], anatomy: { root: { text: 'Packaged child', tokens: { color: '{color.ink}' } } }, a11y: {} };
 const parent = { ...child, id: 'test.panel', name: 'Panel', semantics: { element: 'section' }, anatomy: { root: { parts: { content: { component: { id: child.id } } } } } };
 const request = () => ({ rootId: parent.id, contracts: [parent, child], tokens: { primitives: {}, semantic: { color: { ink: { $type: 'color', $value: '#123456' } } }, light: {}, dark: {}, brands: {} }, icons: [] });
+
+test('comparison captures require matching roots, complete axes and supplied font styles', () => {
+  const input = request();
+  const root = ContractSchema.parse({ ...parent, props: [{ name: 'state', type: { enum: ['off', 'on'] }, default: 'off', bindings: {
+    figma: { kind: 'VARIANT', property: 'State' }, code: { prop: 'checked', values: { off: false, on: true } } } }],
+    bindings: { ...parent.bindings, figma: { anchors: { fileKey: 'example', nodeId: '1:2', componentSetKey: null } } } });
+  const review = { request: { ...input, contracts: [root, child] }, fonts: [{ family: 'Test', weight: '100 900', style: 'normal', dataBase64: 'AA==' }],
+    capture: { kind: 'ds-contracts-plugin-capture', version: 2, fileKey: 'example', nodeId: '1:2',
+      variants: [{ nodeId: '1:3', name: 'State=on', box: { png: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jV1sAAAAASUVORK5CYII=', bounds: { width: 1, height: 1 } } }],
+      fonts: [{ family: 'Test', weight: 500, style: 'Medium', available: true }] } };
+  parseComponentReview(review); assert.deepEqual(capturedProps(root, 'State=on'), { state: 'on' });
+  for (const name of ['Unknown=on', 'State=missing', 'State=on, State=off', 'State=on, Unknown=x'])
+    assert.throws(() => capturedProps(root, name));
+  assert.throws(() => parseComponentReview({ ...review, capture: { ...review.capture, nodeId: 'wrong' } }), /Figma root/);
+  assert.throws(() => parseComponentReview({ ...review, fonts: [] }), /Supply the captured font/);
+  assert.throws(() => parseComponentReview({ ...review, fonts: [{ ...review.fonts[0], style: 'italic' }] }), /Supply the captured font/);
+  review.capture.variants[0].box.png = 'AA=='; assert.throws(() => parseComponentReview(review), /not a PNG/);
+  review.capture.variants[0].nodeId = ''; assert.throws(() => parseComponentReview(review), /no valid image/);
+});
 
 test('the download family uses dependency identity and refuses unsafe or incomplete inputs before writing', () => {
   const input = parseLibraryRequest(request());

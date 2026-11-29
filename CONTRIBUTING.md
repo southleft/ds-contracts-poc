@@ -24,6 +24,22 @@ The claims rule is the first of seven. The others are what make it hold:
 
 ## The gates
 
+The playground's **Compare components** page (`/compare`) loads a review JSON
+containing `request` (a prepared React library's `request.json`), `capture` (the
+matching version-2 plugin capture), and `fonts` (font bytes with family, weight
+range and normal/italic style). The private trial kit's `review-file.mjs` assembles
+these inputs. Missing dependencies, unmatched capture roots and missing fonts
+are refused. No component or system names are built into this loading path.
+
+Build the preview to run the generated React package with its CSS, select a
+captured variant, and exercise its props and callbacks. Uncheck **Send prop**
+and reset React state to test an uncontrolled input. Edit the contract or token
+context and rebuild to compare a draft with the fixed Figma capture. **Reset to
+captured contract** restores the local draft; it does not write to Figma or source
+files. Use the trial CLI's reviewed round trip for those writes and export a new
+capture afterward. This light/default comparison is a visual review surface,
+not a fidelity verdict or a reproduction of undeclared application behavior.
+
 **On a cold tree, build the workspace packages first.** Every package's `dist/` is
 git-ignored, so a fresh clone has none. CI runs the steps below before any gate, and
 `npm run ci:lane fast` prints them as prerequisites without running them:

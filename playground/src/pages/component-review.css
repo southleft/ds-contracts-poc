@@ -1,0 +1,17 @@
+.component-review{padding:24px;max-width:1600px;margin:auto}
+.component-review h1{font-size:1.8rem;margin-block:0 12px}
+.component-review h2{font-size:1rem;margin:0;padding:14px 24px;border-bottom:1px solid #ccc}
+.component-review__note{font-size:.85rem;max-width:85ch;opacity:.8}
+.component-review__tools{display:flex;flex-wrap:wrap;gap:16px;align-items:end;margin-block:24px 12px}
+.component-review__tools label{display:grid;gap:6px}
+.component-review button,.component-review select,.component-review input{font:inherit;min-height:40px}
+.component-review__panes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-block:20px}
+.component-review__panes article{border:1px solid #ccc;border-radius:8px;overflow:auto}
+.component-review__panes article>a{display:block;padding:12px 24px}
+.component-review__surface{background:white;min-height:220px;padding:24px;overflow:auto}
+.component-review__surface img{display:block;max-width:none}
+.component-review iframe{width:100%;height:268px;border:0;background:white;display:block}
+.component-review__editor{height:450px;border:1px solid #ccc;margin-top:12px}
+.component-review details{margin-top:24px}
+.component-review summary{cursor:pointer;font-weight:600}
+@media(max-width:760px){.component-review__panes{grid-template-columns:1fr}}
