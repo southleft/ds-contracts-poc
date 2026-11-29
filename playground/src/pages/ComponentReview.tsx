@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { parseLibraryRequest } from '../../server/react-library-input';
 import { ContractEditor } from '../components/ContractEditor';
 import { previewControlsFor } from '../components/PreviewControls';
-import { capturedProps, parseComponentReview, type Review } from './component-review-input';
+import { capturedProps, parseComponentReview, serializeReviewDraft, type Review } from './component-review-input';
 import type { PreviewPropOverrides } from '../engine/preview';
 import './component-review.css';
 
@@ -20,9 +20,10 @@ export function ComponentReview() {
   const changed = review && draft !== json(review.request), shot = review?.capture.variants[variant];
   const propsChanged = review && json(values) !== json(capturedProps(parseComponentReview(review).root, shot!.name));
   const send = (next: PreviewPropOverrides, reset = false) => frame.current?.contentWindow?.postMessage({ type: 'component-preview-props', values: next, reset }, '*');
-  function choose(index: number, rows = reviews) {
-    generation.current++; setBusy(false); setSelected(index); setDraft(json(rows[index].request));
-    setVariant(0); setValues(capturedProps(parseComponentReview(rows[index]).root, rows[index].capture.variants[0].name)); setPreview(null); setError('');
+  function choose(index: number, rows = reviews, reset = false) {
+    const request = reset ? rows[index].request : rows[index].draft ?? rows[index].request;
+    generation.current++; setBusy(false); setSelected(index); setDraft(json(request));
+    setVariant(0); setValues(capturedProps(parseLibraryRequest(request).root, rows[index].capture.variants[0].name)); setPreview(null); setError('');
   }
   async function load(files: FileList | null) {
     if (!files?.length) return;
@@ -51,11 +52,18 @@ export function ComponentReview() {
     const next = { ...values }; if (value === undefined) delete next[name]; else next[name] = value;
     setValues(next); send(next);
   }
+  function save() {
+    try {
+      const url = URL.createObjectURL(new Blob([serializeReviewDraft(review, draft)], { type: 'application/json' }));
+      const link = document.createElement('a'); link.href = url; link.download = 'component-draft.review.json';
+      document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (cause) { setError(String(cause)); }
+  }
   async function build() {
     if (!review) return;
     const version = ++generation.current; setBusy(true); setError(''); setPreview(null);
     try {
-      const request = JSON.parse(draft); parseComponentReview({ ...review, request });
+      const request = JSON.parse(draft); parseComponentReview({ ...review, draft: request });
       const response = await fetch('/api/react-library?preview=1', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...request, ...(review.fonts.length ? { fonts: review.fonts } : {}) }) });
       const result = await response.json(); if (!response.ok) throw Error(result.error);
       if (version === generation.current) setPreview(result);
@@ -74,7 +82,8 @@ export function ComponentReview() {
         <label>Component <select value={selected} onChange={event => choose(Number(event.target.value))}>{reviews.map((row, index) => <option value={index} key={index}>{parseLibraryRequest(row.request).root.name} · {row.capture.nodeId}</option>)}</select></label>
         <label>Captured variant <select value={variant} onChange={event => selectVariant(Number(event.target.value))}>{review.capture.variants.map((row, index) => <option value={index} key={row.nodeId}>{row.name}</option>)}</select></label>
         <button onClick={() => void build()} disabled={busy || !input}>{busy ? 'Building React…' : 'Build React preview'}</button>
-        <button onClick={() => choose(selected)}>Reset to captured contract</button>
+        <button onClick={save} disabled={!input}>Save contract draft</button>
+        <button onClick={() => choose(selected, reviews, true)}>Reset to captured contract</button>
         <button disabled={!preview} onClick={() => send(values, true)}>Reset React state</button>
       </div>
       <p role="status">{changed ? 'Contract draft differs from the captured baseline. Figma has not changed.' : propsChanged ? 'React props differ from the captured variant. Figma has not changed.' : 'Showing the supplied baseline contract and variant.'}</p>
@@ -91,6 +100,7 @@ export function ComponentReview() {
             {(c.values ?? ['false', 'true']).map(v => <option key={v}>{v}</option>)}</select> : <input aria-label={c.name} disabled={!Object.hasOwn(values, c.name)} type={c.kind === 'number' ? 'number' : 'text'} value={String(values[c.name] ?? c.fallback)} onChange={e => update(c.name, c.kind === 'number' ? Number(e.target.value) : e.target.value)} />}
         </>}</label>)}</div>}
       <p className="component-review__note">Prop edits affect React only. Uncheck Send prop to exercise an uncontrolled input; use Reset React state after changing ownership. Callback counts come from the running package.</p>
+      <p className="component-review__note">Save preserves the baseline and contract draft, not temporary props or React state. To check the saved package against this capture, run <code>ds-contracts review verify --review ./component-draft.review.json --dump ./matching.dump.json --out ./draft-check --pinned</code>. The matching design dump is required; the check does not establish capture freshness.</p>
       <details open><summary>Contract and token context</summary><div className="component-review__editor"><ContractEditor text={draft} highlights={new Set()} onChange={text => { generation.current++; setBusy(false); setDraft(text); setPreview(null); }} /></div></details>
       {review.source && <details><summary>Supplied input fingerprints</summary><pre>{json(review.source)}</pre></details>}
     </>}

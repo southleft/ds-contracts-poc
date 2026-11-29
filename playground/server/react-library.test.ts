@@ -12,7 +12,7 @@ import { readPreparedReactLibrary, retainPreparedReactLibrary } from './react-li
 import { reactLibraryFamily } from '../src/engine/react-library.js';
 import {REACT_LIBRARY_COMPONENT_LIMIT} from '../react-library-limits.js';
 import { ContractSchema } from '../../scripts/contract-schema.js';
-import { capturedProps, parseComponentReview } from '../src/pages/component-review-input.js';
+import { capturedProps, parseComponentReview, serializeReviewDraft } from '../src/pages/component-review-input.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const child = { id: 'test.leaf', name: 'Leaf', version: '1.0.0', status: 'draft', description: 'Library packaging fixture', bindings: { figma: { anchors: { fileKey: null, componentSetKey: null } }, code: { anchors: { importPath: './Leaf', export: 'Leaf' } } }, semantics: { element: 'span' }, props: [], states: [], anatomy: { root: { text: 'Packaged child', tokens: { color: '{color.ink}' } } }, a11y: {} };
@@ -29,6 +29,17 @@ test('comparison captures require matching roots, complete axes and supplied fon
       variants: [{ nodeId: '1:3', name: 'State=on', box: { png: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jV1sAAAAASUVORK5CYII=', bounds: { width: 1, height: 1 } } }],
       fonts: [{ family: 'Test', weight: 500, style: 'Medium', available: true }] } };
   parseComponentReview(review); assert.deepEqual(capturedProps(root, 'State=on'), { state: 'on' });
+  const draft = structuredClone(review.request); draft.tokens.semantic.color.ink.$value = '#654321';
+  const saved = serializeReviewDraft(review, JSON.stringify(draft)), loaded = JSON.parse(saved);
+  assert.deepEqual(loaded.request, review.request); assert.deepEqual(loaded.capture, review.capture); assert.deepEqual(loaded.fonts, review.fonts);
+  assert.deepEqual(loaded.draft, draft); assert.equal(loaded.draft.contracts[1].anatomy.root.tokens.color, '{color.ink}');
+  assert.equal(serializeReviewDraft(loaded, JSON.stringify(loaded.draft)), saved, 'save/reopen is byte-stable');
+  assert.throws(() => serializeReviewDraft(review, JSON.stringify({ ...draft, contracts: [root] })), /dependency-missing/);
+  const prop = root.props[0];
+  const reduced = { ...draft, contracts: [{ ...root, props: [{ ...prop, type: { enum: ['on'] }, default: 'on',
+    bindings: { ...prop.bindings, code: { prop: 'checked', values: { on: true } } } }] }, child] };
+  assert.throws(() => serializeReviewDraft(review, JSON.stringify(reduced)), /variant mappings/);
+  assert.throws(() => serializeReviewDraft({ ...review, extra: 'x'.repeat(5 * 1024 * 1024) } as typeof review, JSON.stringify(draft)), /exceeds 5 MB/);
   for (const name of ['Unknown=on', 'State=missing', 'State=on, State=off', 'State=on, Unknown=x'])
     assert.throws(() => capturedProps(root, name));
   assert.throws(() => parseComponentReview({ ...review, capture: { ...review.capture, nodeId: 'wrong' } }), /Figma root/);
