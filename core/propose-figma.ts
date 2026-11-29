@@ -20614,7 +20614,9 @@ function proposeBatchFromDumpInternal(
     visitingSets.delete(name);scheduledSets.add(name);dependencyOrdered.push([name,value]);
   };
   for(const [name,value]of visibilityFirst)if(isDumpSet(value)&&value.variants.some(v=>v.nodeId&&demandedMains.has(v.nodeId)))schedule(name);
-  // Preserve the preexisting treatment of unrelated sets and cyclic captures.
+  const outputOrder=new Map([...dependencyOrdered,...visibilityFirst.filter(([name])=>!scheduledSets.has(name))].map(([name],i)=>[name,i]));
+  for(const [name,value]of visibilityFirst)if(isDumpSet(value)&&readCheckableStamp(value,conventionSet(opts.conventions).has('native-checkable-behavior')))schedule(name);
+  // Compile declared dependencies first while preserving the caller's output order.
   for(const [name,value]of visibilityFirst)if(!scheduledSets.has(name))dependencyOrdered.push([name,value]);
   for (const [name, value] of dependencyOrdered) {
     if (name === '_provenance' || !isDumpSet(value)) continue;
@@ -20840,7 +20842,7 @@ function proposeBatchFromDumpInternal(
     const set = (dump as Record<string, unknown>)[p.setName];
     if (isDumpSet(set)) settleUaPadding(p, set);
   }
-  return { proposals, skipped, notes };
+  return { proposals: proposals.sort((a,b)=>outputOrder.get(a.setName)!-outputOrder.get(b.setName)!), skipped, notes };
 }
 
 /** Profile convention observed-swap-default-drawn (core/profile-conventions.ts).

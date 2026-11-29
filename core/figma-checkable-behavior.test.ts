@@ -155,9 +155,11 @@ test('parent-first retained checkable keeps a present passive dependency',async(
  const options={corpus:tokenCorpusFromJson({...tokens,brandDefault:{}}),contractIdByName:new Map([[parent.name,parent.id],[child.name,child.id]]),projectionMode:'exact' as const,mintUnbound:true,conventions:['native-checkable-behavior']};
  assert.throws(()=>proposeFromDump(ordered[nodes[0].name],options),/DEPENDENCY_UNRESOLVED/);
  assert.doesNotThrow(()=>proposeFromDump(ordered[nodes[0].name],{...options,contractsById:new Map([[child.id,child]])}));
- const result=proposeBatchFromDump(ordered,options);assert.equal(result.proposals.length,2);assert.equal(result.skipped.length,0);
+ options.contractIdByName.clear();
+ const result=proposeBatchFromDump(ordered,options);assert.deepEqual(result.proposals.map(p=>p.setName),nodes.map(n=>n.name));assert.equal(result.skipped.length,0);
+ assert.deepEqual((result.proposals[0].contract as any).anatomy.root.parts.dependency.component,{id:child.id});assert.equal(result.proposals[0].childStubs?.length??0,0);
  const reversed=proposeBatchFromDump(Object.fromEntries(Object.entries(ordered).reverse()),options);
- const contracts=(batch:any)=>batch.proposals.map((p:any)=>p.contract).sort((a:any,b:any)=>a.id.localeCompare(b.id));
+ assert.deepEqual(reversed.proposals.map(p=>p.setName),nodes.map(n=>n.name).reverse());const contracts=(batch:any)=>batch.proposals.map((p:any)=>p.contract).sort((a:any,b:any)=>a.id.localeCompare(b.id));
  assert.deepEqual(contracts(result),contracts(reversed));
  const missing={...ordered};delete missing[nodes[1].name];assert.throws(()=>proposeBatchFromDump(missing,options),/DEPENDENCY_UNRESOLVED/);
  const malformed=structuredClone(ordered);malformed[nodes[1].name].variants=[];assert.throws(()=>proposeBatchFromDump(malformed,options),/DEPENDENCY_UNRESOLVED/);
