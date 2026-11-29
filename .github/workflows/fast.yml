@@ -435,7 +435,7 @@ jobs:
 
       - name: release:package-allowlist:check (RC tarballs reject unexpected files)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: npm run release:package-allowlist:check
+        run: node scripts/build-release-candidate.mjs --self-test
 
       - name: capability:fresh (docs/24 is byte-identical to a rebuild)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}

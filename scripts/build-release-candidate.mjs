@@ -344,12 +344,15 @@ function parseArguments() {
   let output = DEFAULT_OUTPUT;
   let check = false;
   let selfTest = false;
+  let verifyArtifacts = false;
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index];
     if (argument === "--check") {
       check = true;
     } else if (argument === "--self-test") {
       selfTest = true;
+    } else if (argument === "--verify-artifacts") {
+      verifyArtifacts = true;
     } else if (argument === "--output") {
       const value = args[index + 1];
       if (!value) refuse("--output requires a directory.");
@@ -359,7 +362,7 @@ function parseArguments() {
       refuse(`unknown argument ${JSON.stringify(argument)}.`);
     }
   }
-  return { check, output, selfTest };
+  return { check, output, selfTest, verifyArtifacts };
 }
 
 function assertCleanCheckout() {
@@ -652,8 +655,62 @@ function writeJson(file, value) {
   });
 }
 
+// Read-only handoff guard: expected digests travel as job outputs, not in the download.
+function verifyReleaseArtifacts(output) {
+  const { RC_COMMIT, RC_MANIFEST_SHA256, RC_PROVENANCE_SHA256 } = process.env;
+  if (!/^[a-f0-9]{40}$/.test(RC_COMMIT ?? "") || RC_COMMIT !== runGit(["rev-parse", "HEAD"]))
+    refuse("artifact commit must match the checked-out commit.");
+  for (const [file, digest] of [["manifest.json", RC_MANIFEST_SHA256], ["provenance.json", RC_PROVENANCE_SHA256]]) {
+    const absolute = path.join(output, file);
+    if (!/^[a-f0-9]{64}$/.test(digest ?? "") || !lstatSync(absolute).isFile() || sha256(absolute) !== digest)
+      refuse(`${file} differs from the build job's digest.`);
+  }
+  const packages = packageMetadata();
+  for (const pkg of [readJson(path.join(ROOT, "package.json")), ...packages])
+    if (!/-rc\.\d+$/.test(pkg.version)) refuse(`${pkg.name} is not an RC version.`);
+  const provenance = readJson(path.join(output, "provenance.json"));
+  const gates = [...GATES,
+    { name: "clean-after-build", command: ["git", "status", "--porcelain=v1", "--untracked-files=no"] },
+    { name: "package-release-artifacts", command: ["npm", "pack", "<four publishable workspaces>"] },
+  ];
+  if (provenance.schemaVersion !== 1 || provenance.commit !== RC_COMMIT || provenance.dirty !== "" ||
+      provenance.node !== `v${readFileSync(path.join(ROOT, ".nvmrc"), "utf8").trim()}` || provenance.npm !== "10.8.2" ||
+      provenance.result !== "passed" || JSON.stringify(provenance.packages) !== JSON.stringify(packages) ||
+      !Array.isArray(provenance.gates) || provenance.gates.length !== gates.length ||
+      gates.some((gate, index) => {
+        const actual = provenance.gates[index];
+        return !actual || actual.name !== gate.name || actual.status !== "passed" || actual.exitCode !== 0 ||
+          actual.signal !== null || actual.error || JSON.stringify(actual.command) !== JSON.stringify(gate.command);
+      })) refuse("release provenance is incomplete or does not match this build.");
+  const filenames = packages.map(({ name, version }) => `${name.replace(/^@/, "").replaceAll("/", "-")}-${version}.tgz`);
+  const manifest = readJson(path.join(output, "manifest.json"));
+  if (manifest.algorithm !== "sha256" || !Array.isArray(manifest.artifacts) ||
+      manifest.artifacts.length !== filenames.length || new Set(manifest.artifacts.map(a => a.filename)).size !== filenames.length)
+    refuse("artifact manifest must contain exactly four unique packages.");
+  assertExactFileSet("artifact manifest", manifest.artifacts.map(a => a.filename), filenames);
+  assertExactFileSet("release directory", readdirSync(output), [...filenames, "manifest.json", "provenance.json", "SHA256SUMS"]);
+  for (const artifact of manifest.artifacts) {
+    const absolute = path.join(output, artifact.filename);
+    if (!lstatSync(absolute).isFile() || lstatSync(absolute).size !== artifact.size || sha256(absolute) !== artifact.sha256)
+      refuse(`${artifact.filename} size or hash differs from the build.`);
+    const packed = JSON.parse(execFileSync("tar", ["-xOf", absolute, "package/package.json"], { encoding: "utf8" }));
+    const expected = packages[filenames.indexOf(artifact.filename)];
+    if (packed.name !== expected.name || packed.version !== expected.version)
+      refuse(`${artifact.filename} package identity differs from its manifest.`);
+  }
+  const sums = path.join(output, "SHA256SUMS");
+  if (!lstatSync(sums).isFile() || readFileSync(sums, "utf8") !== manifest.artifacts.map(a => `${a.sha256}  ${a.filename}\n`).join(""))
+    refuse("SHA256SUMS differs from the manifest.");
+  // No partial plan escapes if the last package fails. Preserve dependency order.
+  return packages.map((pkg, index) => `${pkg.name}\t${pkg.version}\t${filenames[index]}\n`).join("");
+}
+
 function main() {
-  const { check, output, selfTest } = parseArguments();
+  const { check, output, selfTest, verifyArtifacts } = parseArguments();
+  if (verifyArtifacts) {
+    process.stdout.write(verifyReleaseArtifacts(output));
+    return;
+  }
   if (selfTest) {
     runFileSetSelfTest();
     return;
@@ -735,7 +792,7 @@ function main() {
       .sort((a, b) => a.filename.localeCompare(b.filename));
     gateResults.push({
       name: "package-release-artifacts",
-      command: ["npm", "pack", "<three publishable workspaces>"],
+      command: ["npm", "pack", "<four publishable workspaces>"],
       status: "passed",
       exitCode: 0,
       signal: null,
@@ -743,7 +800,7 @@ function main() {
   } catch (error) {
     gateResults.push({
       name: "package-release-artifacts",
-      command: ["npm", "pack", "<three publishable workspaces>"],
+      command: ["npm", "pack", "<four publishable workspaces>"],
       status: "failed",
       exitCode: 1,
       signal: null,
@@ -786,6 +843,7 @@ function main() {
   writeJson(path.join(output, "provenance.json"), {
     schemaVersion: 1,
     commit: runGit(["rev-parse", "HEAD"]),
+    dirty: trackedChanges,
     node: process.version,
     npm: npmVersion(),
     os: {

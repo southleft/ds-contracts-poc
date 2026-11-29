@@ -65,8 +65,8 @@ the exact existing bytes or choose a new version.
 
 ## 2. Clean install and deterministic gates
 
-Use a fresh clone or disposable worktree; do not clean a developer's active
-tree. On macOS:
+Use the existing checkout under AGENTS.md; do not create a clone or worktree.
+On macOS:
 
 ```bash
 npm ci
@@ -90,7 +90,7 @@ npm run v1:readiness
 It runs every row of [docs/26](26-v1-definition.md) — each acceptance chain,
 each evidence link, the V1-REL-01 audit ledger — and writes
 `parity/receipts/v1/READINESS.md` (row · state · command · seconds · evidence)
-plus `AUDIT-LEDGER.md`. Commit the receipt with the freeze. The CI full lane
+plus `AUDIT-LEDGER.md`. Keep receipts private; the owner attaches final evidence to the release. The CI full lane
 runs the same script with `--trust-lanes --pre-release`, which cites the lane
 runs instead of repeating them and names the post-publish chain and the open
 human ledger rows; a release run passes neither flag, so a row that is red
@@ -113,37 +113,24 @@ publishes, or deploys; its artifacts are evidence for the human gates below.
 
 ## 3. Build and inspect packages
 
-Build every package from the clean install:
+Use Node 20.19.4 and the shared builder from a clean checkout:
 
 ```bash
-npm --prefix packages/schema run build
-npm --prefix packages/cli run build
-npm --prefix packages/emitter-web-components run build
-npm --prefix packages/schema run package:smoke
-npm --prefix packages/emitter-web-components run package:smoke
+node scripts/build-release-candidate.mjs
+node scripts/test-release-publication.mjs
 npm run publish:check
 ```
 
-Create real tarballs in a disposable directory and preserve their SHA-256
-hashes with the release evidence:
+The builder runs the CI release gates, builds schema, core, CLI and the emitter
+in order, checks the exact package file allowlists and requires two packs to
+produce identical bytes. `dist/release-candidate/` contains four tarballs,
+`manifest.json`, `SHA256SUMS` and `provenance.json`. Read the provenance's
+commit, dirty state and every gate result; an exit code alone is insufficient.
+The publication test verifies the actual archives and exercises refusal controls
+without registry writes. It leaves the original artifacts unchanged.
 
-```bash
-PACK_DIR="$(mktemp -d)"
-npm pack ./packages/schema --pack-destination "$PACK_DIR"
-npm pack ./packages/cli --pack-destination "$PACK_DIR"
-npm pack ./packages/emitter-web-components --pack-destination "$PACK_DIR"
-shasum -a 256 "$PACK_DIR"/*.tgz
-```
-
-Inspect `npm pack --dry-run --json` output for each package. The schema tarball
-must contain its generated JSON schema and built exports; the CLI must contain
-the executable bundle and README; the emitter must contain built exports and
-README. No coverage, credentials, local configuration, or unrelated workspace
-files may appear.
-
-Install the tarballs into an empty consumer directory. Import the schema and
-emitter, run `ds-contracts --help`, and run one contract generation using the
-packed CLI. This verifies package exports rather than workspace resolution.
+The installed two-system trial is separate evidence: these package checks do
+not establish an outside-user, clean-machine or general conversion result.
 
 ## 4. Migration review
 
@@ -215,34 +202,30 @@ platform-difference disposition.
 
 ## 7. Provenance and publication
 
-The preferred npm path is a reviewed GitHub Actions publication job using npm
-trusted publishing or an automation token, `id-token: write`, a protected
-release environment, and `npm publish --provenance --tag next`. That produces
-registry-verifiable build provenance tied to the release commit.
+The owner dispatches `.github/workflows/publish-rc.yml` from the reviewed
+`main` commit with `confirm: PUBLISH_RC`. Only the owner publishes, tags,
+creates releases or shares the private trial with outside users.
 
-That path exists: `.github/workflows/publish-rc.yml` is the publication
-workflow. It is `workflow_dispatch`-only, runs only from `main`, and refuses
-to start unless the dispatcher types `PUBLISH_RC` into the confirmation input.
-It builds and packs all three packages once into sealed tarballs (with a
-`SHA256SUMS` receipt), then a separate `publish` job — gated by the protected
-`npm-rc` GitHub environment and holding `id-token: write` — publishes each
-tarball that is not already on the registry with
-`npm publish --access public --tag next --provenance` via npm trusted
-publishing (OIDC; no long-lived token). Every package, whether freshly
-published or already present, is then re-downloaded from the registry and
-**byte-compared against the sealed local tarball**; a mismatch fails the run.
-The workflow also refuses any manifest that is not a `-rc.N` version.
+The build job uses Node 20.19.4 and the same four-package release builder as
+CI, then runs the registry freshness preflight. All four versions must be
+`-rc.N`. The job exposes manifest and provenance hashes separately from the
+uploaded archives. The protected `npm-rc` job downloads those exact artifacts,
+checks both pinned hashes, commit, clean state, toolchain, full passing gate
+inventory, package identities, sizes and archive hashes before producing any
+publish plan. A failed check prevents every registry write. No package is
+rebuilt or repacked for publication. Node 24/npm 12 is used only in this job
+for npm trusted publishing.
 
-Prerequisites before dispatching it:
-
-- the release commit is merged to `main` (the workflow will not run from any
-  other ref);
-- the `npm-rc` GitHub environment exists and carries the intended required
-  reviewers, so publication is an explicit human approval;
-- npm trusted publishing is configured on the registry side for
-  `@ds-contracts/cli`, `@ds-contracts/schema`, and
-  `@ds-contracts/emitter-web-components`, pointing at this repository and
-  workflow.
+The owner must configure the `npm-rc` environment's reviewers and each package's
+npm trusted publisher (`cli`, `schema`, `core`, `emitter-web-components`) for
+this repository and workflow. The owner then reviews the build receipts and
+approves the protected job. It publishes missing exact versions under `next`
+with provenance and compares downloaded **package file contents** for every
+version, including versions already present. That last comparison is not a
+compressed-archive identity check. A conflicting existing version requires a
+new version; it is never overwritten. The final check requires all four
+`next` tags to match. Actual registry publication remains unverified until the
+owner performs it; a dry run is not a published release.
 
 A local OTP-based `npm publish --tag next` remains possible but does not
 create GitHub Actions provenance; do not describe it as attested. If the owner
@@ -252,9 +235,11 @@ release notes.
 After the workflow completes, verify independently of it:
 
 ```bash
-npm view @ds-contracts/schema@16.1.0-rc.2 version dist.tarball dist.integrity --json
+npm view @ds-contracts/schema@17.0.0-rc.1 version dist.tarball dist.integrity --json
 npm view @ds-contracts/emitter-web-components@0.4.0-rc.2 version dist.tarball dist.integrity --json
 npm view @ds-contracts/cli@0.5.0-rc.3 version dist.tarball dist.integrity --json
+npm view @ds-contracts/core@0.1.0-rc.1 version dist.tarball dist.integrity --json
+npm view @ds-contracts/core dist-tags --json
 npm view @ds-contracts/schema dist-tags --json
 npm view @ds-contracts/emitter-web-components dist-tags --json
 npm view @ds-contracts/cli dist-tags --json

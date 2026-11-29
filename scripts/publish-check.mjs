@@ -295,7 +295,7 @@ async function checkPackage(packagePath) {
   const dist = path.join(packageDir, "dist");
   if (!existsSync(dist)) {
     throw new Error(
-      `REFUSED: ${packagePath}/dist is not built — build all three packages before publish:check.`,
+      `REFUSED: ${packagePath}/dist is not built — build all four packages before publish:check.`,
     );
   }
 
