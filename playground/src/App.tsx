@@ -11,6 +11,7 @@ import { Sources } from "./pages/Sources";
 import { Start } from "./pages/Start";
 import { System } from "./pages/System";
 import { PreparedLibraryNative } from './pages/PreparedLibraryNative';
+import { ComponentReview } from './pages/ComponentReview';
 
 export const REPO_URL = "https://github.com/southleft/ds-contracts-poc";
 
@@ -44,6 +45,7 @@ function TopBar() {
         <span className="topbar__brand-name">Contract Playground</span>
       </Link>
       <nav className="topbar__nav">
+        <Link to="/compare" className={navClass("/compare")}>Compare components</Link>
         <Link to="/start" className={navClass("/start")}>
           Start here
         </Link>
@@ -93,6 +95,7 @@ function TopBar() {
 
 function Routes() {
   const { pathname } = useRoute();
+  if (pathname === "/compare") return <ComponentReview />;
   const library = /^\/prepared-library\/([a-f0-9]{64})$/.exec(pathname);
   if (library) return <PreparedLibraryNative key={library[1]} artifactId={library[1]} />;
   if (pathname === "/start") return <Start />;
@@ -109,6 +112,7 @@ function Routes() {
 /** Keep current capabilities distinct from the unfinished product loop. */
 function PivotBanner() {
   const { pathname } = useRoute();
+  if (pathname === "/compare") return null;
   if (pathname === "/sources")
     return (
       <div className="pivot-banner" role="note">

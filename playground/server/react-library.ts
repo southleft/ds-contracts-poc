@@ -4,6 +4,7 @@ import { buildReactLibrary } from './react-library-build.js';
 import { MAX_BYTES, parseLibraryRequest } from './react-library-input.js';
 import { readPreparedReactLibrary, retainPreparedReactLibrary } from './react-library-artifact.js';
 import { parseLibraryFonts } from './react-library-fonts.js';
+import { reactLibraryPreview } from './react-library-preview.js';
 import { createRetainedOccurrenceStore, parseRetainedOccurrenceKey } from './caller-occurrence.js';
 export { buildReactLibrary } from './react-library-build.js';
 export { parseLibraryRequest } from './react-library-input.js';
@@ -65,8 +66,10 @@ export function createReactLibraryService(repoRoot: string, build = buildReactLi
       catch (error) { json(res, 400, error instanceof Error ? error.message : 'Invalid React library input.'); return; }
       const result = fonts ? await build(repoRoot, input, undefined, { fonts }) : await build(repoRoot, input);
       const artifact = retainPreparedReactLibrary(repoRoot, input, result);
+      const preview = new URL(req.url!, host).searchParams.get('preview') === '1'
+        ? await reactLibraryPreview(result.dist, input) : undefined;
       res.setHeader('Content-Type', 'application/json'); res.setHeader('Cache-Control', 'no-store');
-      res.end(JSON.stringify({ filename: result.filename, name: result.name, sha256: result.tarballSha256, artifactId: artifact.id, downloadUrl: `/api/react-library/download/${artifact.id}` }));
+      res.end(JSON.stringify({ filename: result.filename, name: result.name, sha256: result.tarballSha256, artifactId: artifact.id, downloadUrl: `/api/react-library/download/${artifact.id}`, ...(preview ? { preview } : {}) }));
     } catch (error) { json(res, 422, error instanceof Error ? error.message : 'React library generation failed.'); }
     finally { busy = false; }
   };

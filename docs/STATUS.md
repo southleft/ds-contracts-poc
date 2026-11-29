@@ -1,8 +1,8 @@
-1. 2026-11-29 — Broken: outside-user and clean-machine onboarding remain unverified, and the npm publication workflow omitted core on a cold checkout. No release reached users. PR #623 fixed the session ordering defect; the fresh two-system internal rehearsal is sealed at private/two-system-trial/verified-rehearsal/seal.json.
-2. Outside users: zero participants in this evaluation; the project-wide historical total was not reverified. Designer, engineer and manager journeys passed on the owner's Mac using supplied fonts, trusted profiles and the production companion, with manual connections and exports recorded.
+1. 2026-11-29 — Broken: outside-user testing and a fresh Figma Desktop installation remain unverified. Isolated Linux CLI installation and both prepared round trips pass with the pinned renderer; JSX capture is independent of ambient configuration. No release reached users. PR #625 adds component comparison and the installed pinned-check option; no checker or reference changed.
+2. Outside users: zero participants in this evaluation; the project-wide historical total was not reverified. Designer, engineer and manager journeys passed using the isolated CLI and the owner's existing Figma Desktop, supplied fonts, trusted profiles and production companion. Both final reads are unchanged; all 148 source inputs and both session/native/bundle records match baseline bytes.
 3. Coverage / in-grammar first pass / raw first pass / font-blocked: not measured as a held-out reading in either direction. Checkbox and Eventz are prepared, tuned acceptance examples, not a new accuracy reading.
 4. Spend against cap: provider spend is unavailable here; totals against the $2,400 project cap and $400 weekly limit remain owner-supplied.
-5. Top three named misses: cold-checkout publication omitted core; outside-user and clean-machine onboarding; arbitrary application behavior without declarations. Far-coordinate Eventz geometry remains a documented refusal.
+5. Top three named misses: outside-user and fresh-desktop onboarding; arbitrary application behavior without declarations; Linux default Chromium rounds Inter advances (use the verified pinned renderer). Eventz retains six reported intrinsic-width differences of 0.28125 px; far-coordinate geometry remains a documented refusal.
 
 Current step: November 25's signed private property comparison and the owner's subsequent two-system workflow and trial-kit evaluation. GOAL.md is unchanged; no held-out material was accessed.
 
@@ -11,5 +11,7 @@ Current step: November 25's signed private property comparison and the owner's s
 - [x] Preserve token lineage and dependencies; verify missing-dependency and actual package-tampering refusals.
 - [x] Restore all 148 source inputs and both session/native/bundle files byte-for-byte; retain the original failed rehearsal separately.
 - [x] Merge #623 after local release gates and remote checks; seal the fresh rehearsal with read-only review, exact artifacts, manual interventions and owner-only sharing steps.
-- [ ] Verify the publication handoff uses all four gated packages and refuses mismatched or tampered inputs before any registry write.
-- [ ] Complete outside-user and clean-machine evaluation after owner sharing. No general behavior-equivalence claim.
+- [x] Verify the publication handoff uses all four gated packages and refuses mismatched or tampered inputs before any registry write.
+- [x] Finish the fresh isolated installation’s two-system designer, engineer and manager round trips before owner sharing.
+- [x] Verify the component comparison page with real captures, generated React, contract drafts and named refusals.
+- [ ] Complete outside-user evaluation after owner sharing. No general behavior-equivalence claim.
