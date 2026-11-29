@@ -1,10 +1,10 @@
 /**
  * SYNC SPINE — the one-shot headless drift run (SYNC LAYER STEP 2).
  *
- *   npm run sync:spine                          # live (FIGMA_TOKEN), plan mode
- *   npm run sync:spine -- --fixture sync/fixtures/canvas.rest.fixture.json \
+ *   npx tsx sync/spine.ts                          # live (FIGMA_TOKEN), plan mode
+ *   npx tsx sync/spine.ts --fixture sync/fixtures/canvas.rest.fixture.json \
  *                          --ledger sync/fixtures/ledger.fixture.json      # offline twin
- *   npm run sync:spine -- --only polaris.avatar --open-pr                  # ONE real PR
+ *   npx tsx sync/spine.ts --only polaris.avatar --open-pr                  # ONE real PR
  *
  * The run: observe (sync/ledger.ts arithmetic) → for every CANVAS-AHEAD (and
  * conflict) record, `pull` the set into a reviewable proposal bundle
@@ -255,7 +255,7 @@ function buildPrPlan(
     '',
     '## After merging',
     '',
-    `1. Record the adoption in the sync ledger: \`npm run sync:observe -- --adopt ${record.contractId}\` ` +
+    `1. Record the adoption in the sync ledger: \`npm run sync -- observe --adopt ${record.contractId}\` ` +
       '(the canvas is the truth for this row: current contract hash + observed stamp + a fresh baseline, direction canvas→code). ' +
       'A plain `--update` cannot do this — the merged contract hash differs from the ledger, so the row is not in-sync and `--update` skips it.',
     '2. Regenerate code surfaces from the adopted contract (`ds-contracts generate …`).',
@@ -706,7 +706,7 @@ async function main(): Promise<number> {
             (r) =>
               `- ✘ ${r.contractId}: ${r.status}` +
               (r.decision ? ` — decision ${r.decision.kind} (${r.decision.recordedAt.slice(0, 10)}) is STALE, the facts moved` : ' — no recorded decision') +
-              ` → \`npm run sync:observe -- --adopt ${r.contractId} --note "…"\` or \`--decide ${r.contractId} --kind pending-reapply|pending-restamp|pending-reconcile --note "…" --command "…"\``,
+              ` → \`npm run sync -- observe --adopt ${r.contractId} --note "…"\` or \`--decide ${r.contractId} --kind pending-reapply|pending-restamp|pending-reconcile --note "…" --command "…"\``,
           ),
           ...untracked.map((u) => `- ✘ untracked ${u.setName} (${u.fileKey ?? '?'}#${u.setNodeId}) — no ledger record to decide on`),
           '',

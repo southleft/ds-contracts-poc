@@ -7,6 +7,7 @@ import {createFigmaEngine} from '../../core/emit-figma-script.js';
 import {canonicalJson,revisionOf} from '../../core/contract-provenance.js';
 import {layeredNativeTokenModes} from '../../core/layered-native-token-modes.js';
 import {prepareNativeTokenContext,type NativeTokenContextInput} from '../../core/native-token-context.js';
+import {flattenTokens} from '../../core/tokens.js';
 import type {NativeSourceWriteContext} from '../../core/native-source-write.js';
 import type {NativePreparedLibrarySource} from '../../core/native-prepared-library.js';
 
@@ -24,6 +25,27 @@ function readRetained(repoRoot:string,request:PreparedLibraryNativeRequest) {
   if (request.nativeProfile!==undefined&&!validNativeProfile(request.nativeProfile)) throw Error('react-library-native-profile-invalid');
   return readPreparedReactLibrary(repoRoot,request.artifactId);
 }
+/** Only the allocated alias closure votes. A captured label is not a resolver
+ * mode, a claim about unobserved modes, or authority over the original source. */
+function capturedModeName(input:NativeTokenContextInput,paths:string[]) {
+  const table=flattenTokens(input.modes[0].tokens),names=new Set<string>(),collections=new Map<string,string>(),variables=new Map<string,string>();
+  for(const path of paths){
+    const extensions=table.get(path)?.extensions;
+    if(!extensions||!Object.hasOwn(extensions,'ds-contracts-source'))continue;
+    const source=extensions['ds-contracts-source'] as Record<string,unknown>;
+    if(!source||typeof source!=='object'||Array.isArray(source)||source.scope!=='selected-mode'||
+      ['variableId','collectionId','modeId','modeName'].some(key=>typeof source[key]!=='string'||!(source[key] as string).trim()||(source[key] as string).trim()!==source[key]))
+      throw Error('prepared-native-captured-mode-invalid:'+path);
+    const collection=source.collectionId as string,mode=JSON.stringify([source.modeId,source.modeName]);
+    if(collections.has(collection)&&collections.get(collection)!==mode)throw Error('prepared-native-captured-mode-conflict');
+    const variable=source.variableId as string,identity=JSON.stringify([collection,source.modeId,source.modeName]);
+    if(variables.has(variable)&&variables.get(variable)!==identity)throw Error('prepared-native-captured-mode-conflict');
+    variables.set(variable,identity);
+    collections.set(collection,mode);names.add(source.modeName as string);
+  }
+  if(names.size!==1)throw Error('prepared-native-captured-mode-'+(names.size?'conflict':'missing'));
+  return [...names][0];
+}
 function compileRetained(artifact:ReturnType<typeof readRetained>,request:PreparedLibraryNativeRequest) {
   const {input,receipt}=artifact;
   const routed=layeredNativeTokenModes(input.tokens,[{sourceMode:request.mode,brand:request.brand,nativeModeName:'Selected'}]);
@@ -39,12 +61,17 @@ function compileRetained(artifact:ReturnType<typeof readRetained>,request:Prepar
   const tokenPaths=compiled.boundNames.map(name=>name.replaceAll('/','.')).sort();
   const tokenInput:NativeTokenContextInput={fileKey:request.operation.fileKey,scopeId:'source-'+request.operation.id,
     source,tokenPaths,modes:routed.modes,writeProtocol:'explicit-modes-v1'};
+  let tokenPreparation=prepareNativeTokenContext(tokenInput);
+  if(request.nativeProfile?.conventions.includes('native-captured-mode-name')){
+    tokenInput.modes[0].nativeModeName=capturedModeName(tokenInput,tokenPreparation.variables.map(v=>v.tokenPath));
+    tokenPreparation=prepareNativeTokenContext(tokenInput);
+  }
   const plan={version:1 as const,kind:'prepared-library-native-inspection' as const,purpose:'source-candidate-inspection' as const,
     acceptedContract:null,nativeQualification:'unqualified' as const,operation:{...request.operation},
     artifactId:artifact.id,...(request.nativeProfile?{nativeProfile:request.nativeProfile}:{}),projection:compiled.projection,component:compiled.component,componentRevision:revisionOf(compiled.component),
     graphComponents:compiled.components,graphVerification:2 as const,componentRevisions:compiled.componentRevisions,
     fonts:[{family:'Inter',styles:['Medium']},...compiled.fonts].filter((font,index,all)=>all.findIndex(other=>canonicalJson(other)===canonicalJson(font))===index),
-    tokenInput,tokenPreparation:prepareNativeTokenContext(tokenInput),
+    tokenInput,tokenPreparation,
     limitations:['native-visual-fidelity-unverified','react-behavior-not-qualified','application-dispatch-not-authorized-by-plan']};
   return {artifact,engine,contracts,source,plan,revision:revisionOf(plan)};
 }

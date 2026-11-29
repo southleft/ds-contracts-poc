@@ -1,6 +1,6 @@
 import {conventionSet} from '../core/profile-conventions.js';
 export const NATIVE_TEXT_CONVENTION='native-inferred-text-style-as-variables';
-const NATIVE_CONVENTIONS=[NATIVE_TEXT_CONVENTION,'native-checkable-behavior'] as const;
+const NATIVE_CONVENTIONS=[NATIVE_TEXT_CONVENTION,'native-checkable-behavior','native-captured-mode-name'] as const;
 const selected=(values:readonly unknown[])=>NATIVE_CONVENTIONS.filter(c=>values.includes(c));
 export type NativeProfile={sha256:string;conventions:Array<typeof NATIVE_CONVENTIONS[number]>};
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
