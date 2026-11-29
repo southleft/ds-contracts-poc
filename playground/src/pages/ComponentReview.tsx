@@ -56,7 +56,7 @@ export function ComponentReview() {
     const version = ++generation.current; setBusy(true); setError(''); setPreview(null);
     try {
       const request = JSON.parse(draft); parseComponentReview({ ...review, request });
-      const response = await fetch('/api/react-library?preview=1', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...request, fonts: review.fonts }) });
+      const response = await fetch('/api/react-library?preview=1', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...request, ...(review.fonts.length ? { fonts: review.fonts } : {}) }) });
       const result = await response.json(); if (!response.ok) throw Error(result.error);
       if (version === generation.current) setPreview(result);
     } catch (cause) { if (version === generation.current) setError(String(cause)); }
@@ -65,10 +65,11 @@ export function ComponentReview() {
   return <section className="component-review">
     <h1>Component comparison</h1>
     <p>Inspect captured Figma beside real React. Edit a contract draft to explore drift; the captured design stays fixed until you export it again.</p>
-    <label>Load review files <input type="file" accept=".json" multiple onChange={event => void load(event.target.files)} /></label>
-    <p className="component-review__note">A review file contains a prepared request, its matching plugin capture, and supplied font bytes. Any library using those formats can be loaded. React uses the light theme and default brand. This view does not issue a fidelity pass.</p>
+    <p id="component-review-help" className="component-review__note">Export a file with <code>ds-contracts review --prepared ./output --capture ./capture.json --fonts ./fonts.json --out ./component.review.json</code>. It contains the contract, matching Figma capture and supplied fonts. This view rebuilds React using the current playground engine in the light theme and default brand. It does not execute the original checked archive or issue a fidelity pass.</p>
+    <label htmlFor="component-review-files">Load review files</label> <input id="component-review-files" aria-describedby="component-review-help" type="file" accept=".json" multiple onChange={event => void load(event.target.files)} />
     {error && <p role="alert">{error}</p>}
     {review && <>
+      {review.source && <p className="component-review__note">Supplied prepared-result status: <strong>{review.source.checkStatus}</strong>. It has not been reverified for this preview. Capture freshness is not established.</p>}
       <div className="component-review__tools">
         <label>Component <select value={selected} onChange={event => choose(Number(event.target.value))}>{reviews.map((row, index) => <option value={index} key={index}>{parseLibraryRequest(row.request).root.name} · {row.capture.nodeId}</option>)}</select></label>
         <label>Captured variant <select value={variant} onChange={event => selectVariant(Number(event.target.value))}>{review.capture.variants.map((row, index) => <option value={index} key={row.nodeId}>{row.name}</option>)}</select></label>
@@ -91,6 +92,7 @@ export function ComponentReview() {
         </>}</label>)}</div>}
       <p className="component-review__note">Prop edits affect React only. Uncheck Send prop to exercise an uncontrolled input; use Reset React state after changing ownership. Callback counts come from the running package.</p>
       <details open><summary>Contract and token context</summary><div className="component-review__editor"><ContractEditor text={draft} highlights={new Set()} onChange={text => { generation.current++; setBusy(false); setDraft(text); setPreview(null); }} /></div></details>
+      {review.source && <details><summary>Supplied input fingerprints</summary><pre>{json(review.source)}</pre></details>}
     </>}
   </section>;
 }

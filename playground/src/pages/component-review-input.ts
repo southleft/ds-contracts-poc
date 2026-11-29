@@ -5,9 +5,17 @@ interface Capture {
   variants: Array<{ nodeId: string; name: string; box: { png: string; bounds: { width: number; height: number } } }>;
   fonts: Array<{ family: string; weight: number; available: boolean; style: string }>;
 }
-export interface Review { request: Request; capture: Capture; fonts: Array<{ family: string; weight: string; style: string; dataBase64: string }>; }
+export interface Review {
+  request: Request; capture: Capture;
+  fonts: Array<{ family: string; weight: string; style: string; dataBase64: string; license?: { dataBase64: string } }>;
+  source?: { kind: string; checkStatus: string; requestSha256: string; archiveSha256: string; captureSha256: string; resultSha256: string;
+    fonts: Array<{ family: string; weight: string; style: string; sha256: string }>; fontLinkage: string };
+}
 
 export function parseComponentReview(value: Review) {
+  if (value.source && (value.source.kind !== 'cli-prepared-review' ||
+      !['pass', 'fail', 'unverified', 'font-blocked', 'not-checked', 'not-recorded'].includes(value.source.checkStatus)))
+    throw Error('Invalid supplied review status.');
   const input = parseLibraryRequest(value.request), capture = value.capture, anchor = input.root.bindings?.figma?.anchors;
   if (capture?.kind !== 'ds-contracts-plugin-capture' || capture.version !== 2 || !anchor?.fileKey || !anchor.nodeId ||
       capture.fileKey !== anchor.fileKey || capture.nodeId !== anchor.nodeId) throw Error('The capture does not belong to this contract’s Figma root.');
