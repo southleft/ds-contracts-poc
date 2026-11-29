@@ -1042,3 +1042,38 @@ test('the variant probe asks only for combinations every presence table has a ro
   assert.equal(withinPresenceTables(contract, { state: 'focus', textFilled: false }), false, 'the nested table has no focus row');
   assert.equal(withinPresenceTables({ props: [], anatomy: { root: {} } }, { anything: 1 }), true, 'no table: every combination');
 });
+
+const requiredTextFixture=()=>({
+  dump:{Specimen:{variants:[{name:'Size=Small',nodeId:'1:1'},{name:'Size=Large',nodeId:'1:2'}]}},
+  contract:{anatomy:{},props:[{name:'size',type:{enum:['sm','lg']},bindings:{figma:{kind:'VARIANT',property:'Size',values:{sm:'Small',lg:'Large'}},code:{prop:'size'}}}] as any[]},
+});
+const requiredTextProp=(name:string,value:unknown,required=true,publicName=name)=>({name,type:'text',required,default:value,bindings:{figma:{kind:'TEXT',property:name},code:{prop:publicName}}});
+
+test('required text samples preserve authored values and public aliases',()=>{
+  const f=requiredTextFixture();f.contract.props.push(requiredTextProp('label','  Authored label  ',true,'caption'),requiredTextProp('description',''));
+  const before=JSON.stringify(f),rows=deriveCases(f.dump,f.contract,'Specimen');
+  for(const row of rows){assert.equal(row.props.label,'  Authored label  ');assert.equal(row.props.description,'');assert.equal(mountProps(f.contract,row.props).caption,'  Authored label  ');}
+  assert.equal(JSON.stringify(f),before);assert.deepEqual(deriveCases(f.dump,f.contract,'Specimen'),rows);
+});
+
+test('required samples preserve case identities, order, axes, and omission',()=>{
+  const f=requiredTextFixture();f.contract.props[0].bindings.figma.unsetValue='(unset)';f.dump.Specimen.variants.unshift({name:'Size=(unset)',nodeId:'1:0'});
+  f.contract.props.push(requiredTextProp('label','Authored label',false));
+  const before=deriveCases(f.dump,f.contract,'Specimen');f.contract.props[1].required=true;
+  const after=deriveCases(f.dump,f.contract,'Specimen').map(row=>({...row,props:Object.fromEntries(Object.entries(row.props).filter(([key])=>key!=='label'))}));
+  assert.deepEqual(after,before);assert.equal(after.length,3);assert.equal(after[0].key,'default');assert.equal(Object.hasOwn(after[0].props,'size'),false);
+});
+
+test('missing, invalid, optional, and non-TEXT defaults do not fabricate samples',()=>{
+  const f=requiredTextFixture();f.contract.props.push(requiredTextProp('missing',undefined),requiredTextProp('invalid',17),requiredTextProp('optional','Do not inject',false),{...requiredTextProp('unbound','Do not inject'),bindings:{figma:{kind:'BOOLEAN',property:'unbound'},code:{prop:'unbound'}}});
+  assert.deepEqual(deriveCases(f.dump,f.contract,'Specimen').map(row=>row.props),[{size:'sm'},{size:'lg'}]);
+});
+
+test('required text samples preserve interaction and repeat-sample identities',()=>{
+  const input={...stateContract,props:[...stateContract.props,requiredTextProp('label','Authored label',false)],anatomy:{root:{repeat:{itemsProp:'items',sample:[{text:'Authored item'}]}}}};
+  const source=stateDump(['Default','Hover','Pressed','Focus','Disabled']);
+  const before=deriveCases(source,input,'Pill');(input.props.at(-1) as any).required=true;
+  const after=deriveCases(source,input,'Pill');
+  for(const row of after){assert.equal(row.props.label,'Authored label');assert.deepEqual(row.props.items,[{text:'Authored item'}]);}
+  assert.deepEqual(after.map(row=>({...row,props:Object.fromEntries(Object.entries(row.props).filter(([key])=>key!=='label'))})),before);
+});

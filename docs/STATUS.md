@@ -4,7 +4,7 @@
 4. Spend against cap: provider spend is not available here; the current total against the $2,400 project cap and $400 weekly limit remains owner-supplied.
 5. Top three named misses: full native Checkbox typography; authored Checkbox behavior, including required-text consumer inputs and dependency ordering; outside-user and clean-machine rehearsal. Font-version identity and token tiers still require supplied system inputs.
 
-Current step: November 25's signed private, property-by-property proof and the owner's subsequent three-role evaluation. Receipt: private/role-evaluation-20261127/result.json. Visible review: private/role-evaluation-20261127/review.html. No held-out material was accessed. The owner approved narrow native stroke and pixel line-height verifier exceptions; image thresholds, reference images and grammar remain unchanged.
+Current step: November 25's signed private, property-by-property proof and the owner's subsequent three-role evaluation. Receipt: private/role-evaluation-20261127/result.json. Visible review: private/role-evaluation-20261127/review.html. No held-out material was accessed. The owner approved narrow native stroke, pixel line-height, and required-text consumer-input verifier exceptions; image thresholds, reference images and grammar remain unchanged.
 
 - [x] Exercise the installed CLI and matching product plugin on DS Contracts Checkbox and Eventz Button.
 - [x] Inspect newly generated React and native Figma, and run actual browser behavior checks.
@@ -50,3 +50,5 @@ Current step: November 25's signed private, property-by-property proof and the o
 - [x] Reject malformed retained Button metadata before a legacy import can select and package its dependency; #611 merged. Receipt: private/retained-metadata-production/result.json.
 - [x] Privately verify actual importer profile selection through native creation, six unchanged Checkbox images, alias readback and installed return. Receipt: private/native-typography-profile/result.json.
 - [ ] Verify profile-controlled native typography with the installed production writer; retain authored text-style refusals and pinned resume identity.
+
+- [ ] Verify the approved required-text consumer-input correction separately, then complete the authored Checkbox production writer and return. Existing six-case failures remain in private/checkable-production-final/result.json.

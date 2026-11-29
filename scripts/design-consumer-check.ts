@@ -407,6 +407,11 @@ export function deriveCases(dump: any, contract: any, component: string): Case[]
   const variantProps = (contract.props as any[]).filter(p => p.bindings?.figma?.kind === 'VARIANT');
   const textProp = (contract.props as any[]).find(p => p.bindings?.figma?.kind === 'TEXT' && p.type === 'text');
   const samples = arraySamples(contract);
+  // Required text defaults are authored design-time samples, not runtime fallbacks.
+  const requiredText = Object.fromEntries((contract.props as any[])
+    .filter(p => p.required === true && p.type === 'text' && p.bindings?.figma?.kind === 'TEXT' && typeof p.default === 'string')
+    .map(p => [p.name, p.default]));
+  const baselineSamples = { ...samples, ...requiredText };
   // The set's variant axes the contract does NOT bind as VARIANT props, read
   // by the proposer's own closed table: at most one may be the interaction-
   // state axis (two refuse there, and are unmapped here).
@@ -420,7 +425,7 @@ export function deriveCases(dump: any, contract: any, component: string): Case[]
   const stateAxis = reading.kind === 'projected' ? reading.projection : null;
   const disabledProp = (contract.props as any[]).find(p => p.name === 'disabled' && p.type === 'boolean');
   const cases: Case[] = set.variants.map((variant: any) => {
-    const props: Record<string, unknown> = { ...samples };
+    const props: Record<string, unknown> = { ...baselineSamples };
     let interaction: Interaction = 'none', state: Case['state'];
     for (const [property, value] of segmentsOf(variant.name)) {
       const prop = variantProps.find(p => p.bindings.figma.property === property);
@@ -439,7 +444,7 @@ export function deriveCases(dump: any, contract: any, component: string): Case[]
       const entry = Object.entries(prop.bindings.figma.values ?? {}).find(([, figmaValue]) => figmaValue === value);
       if (entry) props[prop.name] = variantPropValue(prop, entry[0]); else unmapped.add(`${property}=${value}`);
     }
-    const key = [...Object.entries(props).filter(([k]) => !(k in samples)).map(([k, v]) => `${k}-${v}`), ...(interaction === 'none' ? [] : [`state-${interaction}`])].join('_') || 'default';
+    const key = [...Object.entries(props).filter(([k]) => !(k in baselineSamples)).map(([k, v]) => `${k}-${v}`), ...(interaction === 'none' ? [] : [`state-${interaction}`])].join('_') || 'default';
     return { key, nodeId: variant.nodeId ?? '', figmaName: variant.name, props, hasText: !!textProp, textProp: textProp?.name, interaction, ...(state ? { state } : {}),
       ...(typeof variant.bbox?.width === 'number' && variant.bbox.width > 0 ? { previewWidth: variant.bbox.width } : {}) };
   });
