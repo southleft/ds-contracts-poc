@@ -48,6 +48,9 @@ jobs:
       - name: run gates and build release candidate
         run: node scripts/build-release-candidate.mjs
 
+      - name: verify publication handoff and refusal controls
+        run: node scripts/test-release-publication.mjs
+
       - name: upload release-candidate evidence
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

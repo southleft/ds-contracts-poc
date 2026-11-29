@@ -20,7 +20,10 @@ jobs:
     name: build and seal RC tarballs
     if: ${{ inputs.confirm == 'PUBLISH_RC' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
+    outputs:
+      manifest-sha256: ${{ steps.seal.outputs.manifest-sha256 }}
+      provenance-sha256: ${{ steps.seal.outputs.provenance-sha256 }}
 
     steps:
       - name: clean checkout
@@ -33,53 +36,29 @@ jobs:
       - name: set up Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '24.15.0'
-
-      - name: install npm CLI with trusted-publishing support
-        run: npm install --global npm@12.0.2
+          node-version: '20.19.4'
 
       - name: install exact dependencies
         run: npm ci
 
-      - name: require coordinated prerelease manifests
-        run: |
-          node - <<'NODE'
-          const fs = require('node:fs');
-          const paths = [
-            'package.json',
-            'packages/schema/package.json',
-            'packages/emitter-web-components/package.json',
-            'packages/cli/package.json',
-          ];
-          for (const path of paths) {
-            const pkg = JSON.parse(fs.readFileSync(path, 'utf8'));
-            if (!/-rc\.\d+$/.test(pkg.version)) {
-              throw new Error(`${path} is not an RC version: ${pkg.version}`);
-            }
-          }
-          NODE
+      - name: install Chromium for browser-driven gates
+        uses: ./.github/actions/chromium
 
-      - name: build all public packages
-        run: |
-          npm --prefix packages/schema run build
-          npm --prefix packages/emitter-web-components run build
-          npm --prefix packages/cli run build
+      - name: build and gate all four public packages
+        run: node scripts/build-release-candidate.mjs --output dist/npm-rc
 
       - name: verify existing exact versions or source-ahead state
         run: npm run publish:check
 
-      - name: pack exact artifacts once
+      - name: seal and verify publication inputs
+        id: seal
         run: |
-          set -euo pipefail
-          mkdir -p dist/npm-rc
-          : > dist/npm-rc/publish-plan.tsv
-          for dir in packages/schema packages/emitter-web-components packages/cli; do
-            name="$(node -p "require('./${dir}/package.json').name")"
-            version="$(node -p "require('./${dir}/package.json').version")"
-            filename="$(npm pack "./${dir}" --pack-destination dist/npm-rc --silent)"
-            printf '%s\t%s\t%s\n' "${name}" "${version}" "${filename}" >> dist/npm-rc/publish-plan.tsv
-          done
-          sha256sum dist/npm-rc/*.tgz > dist/npm-rc/SHA256SUMS
+          export RC_COMMIT="$GITHUB_SHA"
+          export RC_MANIFEST_SHA256="$(sha256sum dist/npm-rc/manifest.json | cut -d' ' -f1)"
+          export RC_PROVENANCE_SHA256="$(sha256sum dist/npm-rc/provenance.json | cut -d' ' -f1)"
+          node scripts/build-release-candidate.mjs --verify-artifacts --output dist/npm-rc > dist/publish-plan.tsv
+          echo "manifest-sha256=$RC_MANIFEST_SHA256" >> "$GITHUB_OUTPUT"
+          echo "provenance-sha256=$RC_PROVENANCE_SHA256" >> "$GITHUB_OUTPUT"
 
       - name: upload sealed RC tarballs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -101,6 +80,12 @@ jobs:
       id-token: write
 
     steps:
+      - name: checkout the exact verified source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
       - name: set up Node for trusted publishing
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -114,6 +99,13 @@ jobs:
         with:
           name: npm-rc-tarballs-${{ github.sha }}
           path: dist/npm-rc
+
+      - name: verify every downloaded artifact before any registry write
+        env:
+          RC_COMMIT: ${{ github.sha }}
+          RC_MANIFEST_SHA256: ${{ needs.build.outputs.manifest-sha256 }}
+          RC_PROVENANCE_SHA256: ${{ needs.build.outputs.provenance-sha256 }}
+        run: node scripts/build-release-candidate.mjs --verify-artifacts --output dist/npm-rc > dist/publish-plan.tsv
 
       - name: publish missing exact tarballs with provenance under next
         run: |
@@ -134,7 +126,7 @@ jobs:
             tarball="dist/npm-rc/${filename}"
             if npm view "${name}@${version}" version >/dev/null 2>&1; then
               verify_registry_bytes "${name}" "${version}" "${tarball}"
-              echo "already published and byte-verified: ${name}@${version}"
+              echo "already published and package-file-verified: ${name}@${version}"
             else
               npm publish "${tarball}" --access public --tag next --provenance
               for attempt in 1 2 3 4 5 6; do
@@ -143,7 +135,7 @@ jobs:
               done
               verify_registry_bytes "${name}" "${version}" "${tarball}"
             fi
-          done < dist/npm-rc/publish-plan.tsv
+          done < dist/publish-plan.tsv
 
       - name: verify exact versions and dist-tags
         run: |
@@ -151,4 +143,4 @@ jobs:
           while IFS=$'\t' read -r name version filename; do
             test "$(npm view "${name}@${version}" version)" = "${version}"
             test "$(npm view "${name}" dist-tags.next)" = "${version}"
-          done < dist/npm-rc/publish-plan.tsv
+          done < dist/publish-plan.tsv

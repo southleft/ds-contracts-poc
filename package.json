@@ -82,7 +82,6 @@
     "sync:ledger:check": "tsx sync/ledger-check.ts",
     "static:empty-content:check": "tsx core/static-empty-content-check.ts",
     "static:html-security:check": "tsx core/static-html-security-check.ts",
-    "release:package-allowlist:check": "node scripts/build-release-candidate.mjs --self-test",
     "catalog": "tsx scripts/generate-catalog.ts",
     "judge": "tsx parity/judge.ts",
     "dashboard": "vite --config dashboard/vite.config.ts",
