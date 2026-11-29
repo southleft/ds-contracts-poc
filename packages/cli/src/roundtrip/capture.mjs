@@ -177,6 +177,7 @@ export async function capture(P, root, out, reader, { onGenerated = () => {} } =
     ...new Set(
       [
         P.source,
+        P.component.behaviorContract,
         P.story,
         P.stylesheet,
         P.capture.font.file,

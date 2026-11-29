@@ -26,6 +26,7 @@ export function policy(P, B, native, root) {
   const tokenFiles = new Set(Object.values(B.system.tokens).map((t) => t.source.file)),
     inputs = [
       P.source,
+      P.component.behaviorContract,
       P.story,
       P.stylesheet,
       ...Object.values(P.dependencies).map((d) => d.source),

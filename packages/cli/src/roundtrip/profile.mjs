@@ -5,6 +5,7 @@ import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { validateVariants } from "./surface.mjs";
 import { resolveBundle, seal } from "./model.mjs";
+import { authoredBehavior } from './authored-behavior.mjs';
 
 export function inspectProfile(P, root) {
   assert.equal(P.version, 1, "unsupported roundtrip profile");
@@ -119,6 +120,12 @@ export function inspectProfile(P, root) {
     equivalence: "not-asserted",
     tests: "not-recorded",
   };
+  if (P.component.behaviorContract !== undefined) {
+    assert(!Object.values(P.dependencies).some(d => d.export && d.props?.length), 'authored-behavior-invalid: dependency input injection');
+    const file = P.component.behaviorContract;
+    parent.authoredBehavior = { source: { path: file, sha256: fileHash(local(file)) }, declaration: read(file), captureProps: P.capture.props ?? {} };
+    authoredBehavior(parent, P.appearance);
+  }
   components[parent.id] = parent;
   for (const dep of Object.values(P.instances))
     assert(components[dep.component], "missing-component-contract: " + dep.component);

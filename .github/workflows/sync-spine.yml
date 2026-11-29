@@ -126,7 +126,7 @@ jobs:
               ;;
             1)
               cat "$report" >> "$GITHUB_STEP_SUMMARY"
-              echo "::error title=sync-spine UNDECIDED drift::${totals} ${decisions} A row needs a human decision that is not yet recorded (or its decision is stale). Record one: npm run sync:observe -- --adopt <id> --note \"…\"  OR  --decide <id> --kind pending-reapply|pending-restamp|pending-reconcile --note \"…\" --command \"…\". The rows are named under '### UNDECIDED' in the job summary."
+              echo "::error title=sync-spine UNDECIDED drift::${totals} ${decisions} A row needs a human decision that is not yet recorded (or its decision is stale). Record one: npm run sync -- observe --adopt <id> --note \"…\"  OR  --decide <id> --kind pending-reapply|pending-restamp|pending-reconcile --note \"…\" --command \"…\". The rows are named under '### UNDECIDED' in the job summary."
               echo "drift=true" >> "$GITHUB_OUTPUT"
               exit 1
               ;;

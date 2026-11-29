@@ -41,6 +41,13 @@ pixel font-size token edits back to the original JSON. It preserves aliases and 
 dependencies; application behavior stays in React. Layout edits, arbitrary CSS, responsive states and new
 application behavior are not supported by this workflow. It is not a benchmark result.
 
+For a label-wrapped native checkbox, `component.behaviorContract` may point to an
+authored contract. The declared public inputs, native labels/defaults, fixed
+dependencies and hidden-input host must match the profile. Put the authored
+defaults first in the variant list. The declaration is pinned with the source;
+its existing behavior metadata survives Figma capture with an opted-in import
+profile. Source behavior equivalence still requires independent behavior tests.
+
 Set `instances.<part>.replaceable` to `false` for a fixed internal dependency,
 such as a state glyph. It remains a native component instance with its token
 bindings, but is not exposed as an instance-swap property or imported as a public
