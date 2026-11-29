@@ -238,7 +238,8 @@ browser, Docker, Figma write or repository access is needed for this export.`,
   figma-to-react --url <figma component-set link> --out <dir>
   figma-to-react --dump <dump.json> --out <dir>
     [--name <npm package name>] [--fonts <manifest.json>] [--native-strokes <receipt.json>]
-    [--profile <profile.json>] [--into <dir>] [--pinned] [--allow-failures]
+    [--profile <profile.json>] [--into <dir>] [--pinned]
+    [--allow-failures | --require-pass] [--from-session <dir>]
 
 Writes <out>/<name>.tgz (install it with npm install <path>), <out>/request.json
 and <out>/result.json, then checks the package against the design: every Figma
@@ -247,6 +248,13 @@ with Figma's own image (5% limit, on white and on black) and checked for every
 text and icon it draws. Each variant is reported PASS, FAIL (with the reasons)
 or UNVERIFIED (not measurable: without FIGMA_TOKEN there are no Figma images).
 Any FAIL exits 1 unless --allow-failures; the package is written either way.
+--require-pass makes every non-pass exit nonzero before --into copies anything.
+It conflicts with --allow-failures; reports and generated packages are retained.
+--from-session binds --dump and --capture to a ready source roundtrip or observed
+prepared native session. It also requires --profile and a new output directory.
+Only an existing figmaButton declaration's file/node IDs are retargeted. Original
+and resolved profiles and their hashes are retained; capture freshness is not
+independently attested. No source or Figma changes are made by this import.
 --fonts provides local font files in a sha256-pinned manifest. The files are
 authenticated before any fetch or output, and the faces are recorded in result.json.
 Every face the design's text draws must be supplied: a missing face is refused by

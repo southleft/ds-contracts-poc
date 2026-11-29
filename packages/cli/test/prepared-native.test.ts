@@ -267,3 +267,28 @@ test('native behavior selection is canonical and retained with its prepared sess
  const plain={...saved.request,nativeProfile:{...selected,conventions:[text]}};assert.notEqual(preparedLibraryNativeReservation(plain),preparedLibraryNativeReservation(saved.request));
  fs.rmSync(f.source,{recursive:true});assert.equal(prepareNativeSession(undefined,f.out,f.selection).id,ready.id);
 });
+
+test('prepared import target authenticates the journal, ignores derived reports and refuses pending work',async t=>{
+ const f=fixture(t),run=f.prepare(),host=nativeFixtureHost();host.figma.fileKey=f.selection.fileKey;
+ Object.getPrototypeOf(host.figma.currentPage).setExplicitVariableModeForCollection=function(c:any,mode:string){this.explicitVariableModes={...this.explicitVariableModes,[c.id]:mode};};
+ assert.throws(()=>run.jobs.preparedLibraryTarget(run.id),/observed-target-required/);
+ let target;
+ for(const phase of ['token-create','token-readback','component-create','component-readback'] as const){
+  const response=await host.run(run.jobs.dispatch(run.id,phase));
+  if(phase==='component-create')target=(response.result as any).target.id;
+  run.jobs.accept(run.id,response);
+ }
+ fs.writeFileSync(path.join(f.out,'result.json'),JSON.stringify({operation:{id:'wrong',phase:'prepared'}}));
+ const first=run.jobs.preparedLibraryTarget(run.id);assert.equal(first.nodeId,target);assert.equal(first.fileKey,f.selection.fileKey);
+ assert.deepEqual(f.prepare().jobs.preparedLibraryTarget(run.id),first);
+ const {bindSessionImport}=await import('../src/commands/figma-session-import.js');
+ const {profileConventions}=await import('../../../scripts/figma-to-react-lib.js');
+ const variants=[{nodeId:'1:3',name:'Default'}],dump={_provenance:{fileKey:first.fileKey,closure:{rule:'follow-instances',cap:64,
+  requested:[{nodeId:first.nodeId,name:'Control',type:first.type}],pulled:[],unresolved:[],cycles:[]}},Control:{nodeId:first.nodeId,setName:'Control',type:first.type,variants}};
+ const write=(name:string,value:unknown)=>{const file=path.join(f.root,name);fs.writeFileSync(file,JSON.stringify(value));return file;};
+ const args={dump:write('dump.json',dump),capture:write('capture.json',{fileKey:first.fileKey,nodeId:first.nodeId,variants}),profile:write('profile.json',{conventions:[]}),out:path.join(f.root,'bound')};
+ await assert.rejects(bindSessionImport(args,f.out,async(file,bytes)=>{
+  const result=await profileConventions(file,bytes);run.jobs.dispatch(run.id,'component-readback');return result;
+ }),/observed-target-required/);
+ assert.equal(fs.existsSync(args.out),false);
+});

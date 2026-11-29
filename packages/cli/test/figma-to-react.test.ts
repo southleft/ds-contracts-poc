@@ -111,6 +111,16 @@ test('portable review exports deterministic inputs and notices; refuses tamperin
   assert.equal(review.source.checkStatus, 'fail'); assert.equal(review.source.captureSha256, hash(JSON.stringify(capture)));
   assert.equal(review.source.fontLinkage, 'matches-prepared-result');
   assert.equal(review.source.profile, null);
+  const recordedNotice = { ...result.check.fonts[0], license: { file: hash(notice) + '.txt', sha256: hash(notice) } };
+  write('result.json', { ...result, check: { ...result.check, fonts: [recordedNotice] } });
+  reviewCommand(args('recorded-notice.json'));
+  assert.deepEqual(Buffer.from(JSON.parse(readFileSync(path.join(work,'recorded-notice.json'),'utf8')).fonts[0].license.dataBase64,'base64'),notice);
+  writeFileSync(fontFile,JSON.stringify({...manifest,fonts:manifest.fonts.map(({license,...font}:any)=>font)}));
+  assert.throws(() => reviewCommand(args('bad.json')), /prepared-font-license-mismatch/);
+  writeFileSync(fontFile,JSON.stringify(manifest));
+  write('result.json', { ...result, check: { ...result.check, fonts: [{ ...recordedNotice, license: { ...recordedNotice.license, sha256:'0'.repeat(64) } }] } });
+  assert.throws(() => reviewCommand(args('bad.json')), /prepared-font-license-mismatch/);
+  write('result.json',result);
   const profile = { sha256: 'a'.repeat(64), conventions: ['native-token-lineage'] };
   write('result.json', { ...result, profile }); reviewCommand(args('profile.json'));
   assert.deepEqual(JSON.parse(readFileSync(path.join(work, 'profile.json'), 'utf8')).source.profile, profile);
@@ -264,6 +274,9 @@ test('importing the CLI command leaves optional Playwright uninitialized until b
 });
 
 test('flags: exactly one of --url and --dump, and --out', () => {
+  assert.throws(()=>parseFigmaToReactArgs(['--dump','d','--out','o','--require-pass','--allow-failures']),/conflicts/);
+  assert.throws(()=>parseFigmaToReactArgs(['--dump','d','--out','o','--from-session','s']),/needs --dump, --capture and --profile/);
+  assert.equal(parseFigmaToReactArgs(['--dump','d','--out','o','--capture','c','--profile','p','--from-session','s','--require-pass']).fromSession,'s');
   assert.deepEqual(parseFigmaToReactArgs(['--dump', 'd.json', '--out', 'o']), { dump: 'd.json', out: 'o', name: undefined, allowFailures: false });
   assert.deepEqual(parseFigmaToReactArgs(['--url', 'https://www.figma.com/design/x', '--out', 'o', '--name', '@acme/badge', '--allow-failures']),
     { url: 'https://www.figma.com/design/x', out: 'o', name: '@acme/badge', allowFailures: true });
@@ -444,4 +457,14 @@ test('a run packages the dump, and without a Chromium says NOT CHECKED and exits
 test('native stroke receipt flag is explicit and requires a filename',()=>{
  assert.equal(parseFigmaToReactArgs(['--dump','d','--out','o','--native-strokes','receipt.json']).nativeStrokes,'receipt.json');
  assert.throws(()=>parseFigmaToReactArgs(['--dump','d','--out','o','--native-strokes']),/--native-strokes/);
+});
+
+test('--require-pass retains unchecked evidence without copying into a library', async t => {
+  const {out,restore}=sandbox(t),fonts=fontManifest(t,'Public Sans','public-sans/PublicSans-VariableFont_wght.ttf');
+  const into=path.join(out,'library');mkdirSync(into);writeFileSync(path.join(into,'keep.txt'),'original');
+  let code;
+  try { code=await figmaToReactCommand(['--dump',dump,'--out',path.join(out,'run'),'--fonts',fonts,'--into',into,'--require-pass'],supported,viteEngine); }
+  finally { restore(); }
+  assert.equal(code,1);assert.equal(JSON.parse(readFileSync(path.join(out,'run/result.json'),'utf8')).check.status,'not-checked');
+  assert.deepEqual(readdirSync(into),['keep.txt']);assert.equal(readFileSync(path.join(into,'keep.txt'),'utf8'),'original');
 });

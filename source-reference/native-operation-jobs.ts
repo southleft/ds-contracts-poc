@@ -2084,6 +2084,15 @@ export function createNativeOperationJobs(
     get,
     forBaseline,
     preparedLibraryPairingOperation,
+    /** Historical identity only; fresh supplied captures are checked separately. */
+    preparedLibraryTarget(id: string) {
+      const loaded = load(id), target = loaded.state.componentCreation?.target;
+      if (!isPreparedLibraryNativeRequest(loaded.header.request) || loaded.state.phase !== 'component-structure-observed' ||
+          loaded.state.pending || loaded.state.problems.length || !target || !['COMPONENT', 'COMPONENT_SET'].includes(target.type))
+        fail('prepared-library-observed-target-required');
+      authenticate(loaded);
+      return {fileKey: loaded.header.policy.fileKey, nodeId: target.id, type: target.type, journalRevision: loaded.fingerprint};
+    },
     dispatch: (id: string, phase: NativeOperationPhase) => dispatch(id, phase),
     reviewLibraryReplacement:(id:string)=>dispatch(id,'library-replacement-readback'),
     applyLibraryReplacement:(id:string,revision:string)=>dispatch(id,'library-replacement-apply',false,revision),

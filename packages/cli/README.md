@@ -243,8 +243,28 @@ The command is new in `0.5.0-rc.3`. A bare `npx @ds-contracts/cli` installs npm'
 | `--profile <profile.json>` | A system profile. Its `conventions` switch on the engine rules it names; an unknown one is refused by name before any fetch. The profile's sha256 is recorded in `result.json`. |
 | `--into <dir>` | Copy the generated sources (each `<Name>/` folder, `index.ts`, `tokens.css`) into a directory of your library once the run exits 0. A path there that holds other content is refused by name and nothing is written; identical files are left as they are. |
 | `--allow-failures` | Exit 0 even when a variant fails; the report still says FAIL. |
+| `--require-pass` | Exit nonzero for every non-pass, including incomplete verification, before copying with `--into`. Conflicts with `--allow-failures`. |
+| `--from-session <dir>` | Bind the dump and capture to a ready source roundtrip or observed prepared native session. Requires `--dump`, `--capture`, `--profile` and a new output directory. |
 
 It writes `<out>/<name>.tgz` (install it with `npm install <path>`), `<out>/request.json`, `<out>/result.json` and the check's receipt and images in `<out>/check`. It is the same engine, generator and packager as the reference repo's `npm run figma:to-react`; `npm run cli:figma-to-react:smoke:check` proves the installed package reproduces that command's pinned output.
+
+To import a fresh selected-family export from an existing round trip:
+
+```sh
+ds-contracts figma-to-react --dump family.json --capture family.capture.json \
+  --profile import-profile.json --from-session source-session \
+  --fonts fonts.json --pinned --require-pass --out checked-return
+```
+
+The session must identify the same Figma file and root, with complete captured
+dependencies and matching capture variants. Source sessions require unchanged
+captured inputs; prepared sessions require an authenticated, completed journal.
+The command retargets only the file/node IDs of an existing `figmaButton`
+declaration. It preserves every other profile field and retains both profile
+versions, supplied dump/capture bytes and their hashes in the output directory.
+`session-import.json` records the exact session binding; it does not establish
+that supplied captures are current in Figma. Use `roundtrip` to reconcile existing
+authored code; this command generates a separate package.
 
 This command generates new code. Its report and `result.json` mark behavior as
 not established: a visual PASS does not prove interactions, state management or
@@ -333,7 +353,8 @@ Resume with `ds-contracts react-to-figma --resume --out <session-dir> --file-key
 
 ```
 ds-contracts figma-to-react (--url <link> | --dump <file>) --out <dir> [--name <npm name>] [--fonts <manifest.json>]
-                            [--profile <profile.json>] [--into <dir>] [--allow-failures]
+                            [--profile <profile.json>] [--into <dir>] [--allow-failures | --require-pass]
+                            [--capture <file>] [--from-session <dir>] [--pinned]
                                                        # Figma component set → checked React package
 ds-contracts init                                      # write ds-contracts.config.json
 ds-contracts onboard <package>                         # detect → draft → stop for review

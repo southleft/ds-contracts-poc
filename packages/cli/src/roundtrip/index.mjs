@@ -271,3 +271,20 @@ export async function runRoundtrip(
     release();
   }
 }
+
+/** Inspect a synchronized source baseline; never recapture or refresh it. */
+export function readSourceImportTarget(dir) {
+  const release = acquireLock(path.join(dir, '.lock'));
+  try {
+    const state = json(path.join(dir, 'session.json'));
+    assert(state.version === 1 && state.stage === 'ready', 'figma-session-import-source-not-ready');
+    assert(Array.isArray(state.inputs) && state.inputs.length, 'figma-session-import-source-inputs-missing');
+    assert.equal(state.bundle.components[state.bundle.root].appearance.sources?.code?.pairing?.sha256, hash(state.profile), 'figma-session-import-source-profile-changed');
+    assert.equal(state.policy.root, state.root, 'figma-session-import-source-root-mismatch');
+    for (const input of state.inputs) assert.equal(fileHash(input.file), input.sha256, 'figma-session-import-source-changed: ' + input.file);
+    verifyProjection(state.bundle, state.native);
+    planWriteback(state.bundle, state.native, state.native, state.policy);
+    return {fileKey: state.profile.figma.fileKey, nodeId: state.native.parent.id, type:'COMPONENT_SET',
+      contractSha256: state.policy.contractSha256, nativeSha256: state.policy.nativeBaselineSha256};
+  } finally { release(); }
+}

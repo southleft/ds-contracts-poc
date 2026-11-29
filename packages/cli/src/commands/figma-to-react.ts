@@ -21,10 +21,11 @@
  */
 import { runFigmaToReact, type EngineLoader, type FigmaToReactRun } from '../../../../scripts/figma-to-react-lib.js';
 import { resolveToolchain } from '../../../../scripts/package-react-library.js';
+import { bindSessionImport } from './figma-session-import.js';
 import { CliUsageError, flagString, parseFlags } from '../lib.js';
 
 export const FIGMA_TO_REACT_USAGE =
-  'figma-to-react (--url <figma component-set link> | --dump <dump.json>) --out <dir> [--name <npm package name>] [--fonts <manifest.json>] [--native-strokes <receipt.json>] [--capture <set.capture.json>] [--profile <profile.json>] [--into <dir>] [--pinned] [--allow-failures]';
+  'figma-to-react (--url <figma component-set link> | --dump <dump.json>) --out <dir> [--name <npm package name>] [--fonts <manifest.json>] [--native-strokes <receipt.json>] [--capture <set.capture.json>] [--profile <profile.json>] [--into <dir>] [--pinned] [--allow-failures | --require-pass] [--from-session <dir>]';
 
 /** Where this release runs: the packager and the check spawn npm, esbuild and
  *  tsc the POSIX way. */
@@ -41,23 +42,27 @@ export const bundledEngine: EngineLoader = async () => ({
   engine: await import('../../../../playground/src/engine/headless-figma-to-react.js'),
 });
 
-export function parseFigmaToReactArgs(argv: string[]): FigmaToReactRun {
-  const parsed = parseFlags(argv, { value: ['dump', 'url', 'out', 'name', 'fonts', 'native-strokes', 'capture', 'profile', 'into'], bool: ['pinned', 'allow-failures'] });
+export function parseFigmaToReactArgs(argv: string[]): FigmaToReactRun & {fromSession?:string} {
+  const parsed = parseFlags(argv, { value: ['dump', 'url', 'out', 'name', 'fonts', 'native-strokes', 'capture', 'profile', 'into', 'from-session'], bool: ['pinned', 'allow-failures', 'require-pass'] });
   if (parsed.positionals.length) throw new CliUsageError(`figma-to-react takes no positional arguments (got ${parsed.positionals.join(' ')}); usage: ${FIGMA_TO_REACT_USAGE}`);
   const dump = flagString(parsed, 'dump'), url = flagString(parsed, 'url'), out = flagString(parsed, 'out');
   if (!dump === !url) throw new CliUsageError(`figma-to-react needs exactly one of --url or --dump; usage: ${FIGMA_TO_REACT_USAGE}`);
   if (!out) throw new CliUsageError(`figma-to-react needs --out <dir>; usage: ${FIGMA_TO_REACT_USAGE}`);
+  const fromSession = flagString(parsed, 'from-session');
+  if (fromSession && (!dump || !flagString(parsed,'capture') || !flagString(parsed,'profile'))) throw new CliUsageError('--from-session needs --dump, --capture and --profile');
+  if (parsed.flags.get('require-pass') && parsed.flags.get('allow-failures')) throw new CliUsageError('--require-pass conflicts with --allow-failures');
   const fonts = flagString(parsed, 'fonts');
-  return { ...(dump ? { dump } : {}), ...(url ? { url } : {}), out, name: flagString(parsed, 'name'), ...(fonts ? { fonts } : {}), ...(flagString(parsed, 'native-strokes') ? {nativeStrokes: flagString(parsed, 'native-strokes')} : {}), ...(flagString(parsed, 'capture') ? { capture: flagString(parsed, 'capture') } : {}),
+  return { ...(fromSession ? {fromSession} : {}), ...(parsed.flags.get('require-pass') ? {requirePass:true} : {}), ...(dump ? { dump } : {}), ...(url ? { url } : {}), out, name: flagString(parsed, 'name'), ...(fonts ? { fonts } : {}), ...(flagString(parsed, 'native-strokes') ? {nativeStrokes: flagString(parsed, 'native-strokes')} : {}), ...(flagString(parsed, 'capture') ? { capture: flagString(parsed, 'capture') } : {}),
     ...(flagString(parsed, 'profile') ? { profile: flagString(parsed, 'profile') } : {}), ...(flagString(parsed, 'into') ? { into: flagString(parsed, 'into') } : {}), ...(parsed.flags.get('pinned') === true ? { pinned: true } : {}), allowFailures: parsed.flags.get('allow-failures') === true };
 }
 
 export async function figmaToReactCommand(argv: string[], env: { platform: string; node: string } = { platform: process.platform, node: process.version },
   loadEngine: EngineLoader = bundledEngine): Promise<number> {
-  const run = parseFigmaToReactArgs(argv);
+  let run = parseFigmaToReactArgs(argv);
   if (!FIGMA_TO_REACT_PLATFORMS.includes(env.platform))
     throw new Error(`figma-to-react-platform-unsupported: this release runs on macOS and Linux (this is ${env.platform}); use WSL on Windows`);
   if (!nodeSupported(env.node))
     throw new Error(`figma-to-react-node-unsupported: needs Node 20.19+ (20.x) or 22.12+ (the check builds the package with Vite 7); this is ${env.node}`);
+  if (run.fromSession) run = await bindSessionImport(run,run.fromSession);
   return runFigmaToReact(run, { loadEngine, toolchain: resolveToolchain(import.meta.url), label: 'figma-to-react' });
 }

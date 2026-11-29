@@ -291,3 +291,46 @@ test("a start retry cannot overwrite a session completed while it acquired the l
   assert.equal(JSON.parse(f.read("session.json")).winner, true);
   assert(!existsSync(join(f.dir, ".lock")));
 });
+
+test('session-bound imports preserve source and profile bytes and refuse stale or mismatched captures', async t => {
+  const f = sessionFixture(t), state = f.state;
+  Object.assign(state, {stage:'ready', inputs:[{file:join(f.dir,'source.tsx'),sha256:hash(f.read('source.tsx'))}]});
+  Object.assign(state.native, {parent:{id:'1:2',component:f.B.root}});
+  Object.assign(state.native.variants[0], {key:'default',axes:{}});
+  Object.assign(state.native.variants[0].parts.root, {tokens:{},styles:{layout:'row'}});
+  Object.assign(state.native.variants[0].instances.icon, {component:'glyph',revision:f.B.components.glyph.revision});
+  state.bundle.components[state.bundle.root].appearance.sources={code:{pairing:{sha256:hash(state.profile)}}};
+  (await import('../src/roundtrip/model.mjs')).seal(state.bundle);state.policy.contractSha256=hash(state.bundle);
+  state.policy.nativeBaselineSha256=hash(state.native); f.save('session.json',state);
+  const {bindSessionImport}=await import('../src/commands/figma-session-import.ts');
+  const variants=[{nodeId:'1:3',name:'Default'}],capture={fileKey:'test-file',nodeId:'1:2',variants};
+  const dump={_provenance:{fileKey:'test-file',closure:{rule:'follow-instances',cap:64,requested:[{nodeId:'1:2',name:'Control',type:'COMPONENT_SET'}],pulled:[],unresolved:[],cycles:[]}},Control:{nodeId:'1:2',setName:'Control',type:'COMPONENT_SET',variants}};
+  f.save('dump.json',dump);f.save('capture.json',capture);f.save('profile.json',{conventions:['native-token-lineage']});
+  const args={dump:join(f.dir,'dump.json'),capture:join(f.dir,'capture.json'),profile:join(f.dir,'profile.json'),out:join(f.dir,'bound')};
+  const original=f.read('session.json'),profile=f.read('profile.json');
+  const bound=await bindSessionImport(args,f.dir),receipt=JSON.parse(f.read('bound/session-import.json'));
+  assert.equal(receipt.target.nodeId,'1:2');assert.equal(receipt.originalProfileSha256,hash(profile));
+  assert.equal(f.read('session.json'),original);assert.equal(f.read('profile.json'),profile);
+  assert.deepEqual(JSON.parse(fs.readFileSync(bound.profile)),JSON.parse(profile));
+  const refused={...args,out:join(f.dir,'refused')};
+  for(const invalid of [{conventions:['unknown-rule']},{behavior:{}}]){
+    f.save('profile.json',invalid);await assert.rejects(bindSessionImport(refused,f.dir),/profile-/);
+  }f.save('profile.json',JSON.parse(profile));
+  f.save('capture.json',{...capture,variants:[]});
+  await assert.rejects(bindSessionImport(refused,f.dir),/variant-inventory-mismatch/);f.save('capture.json',capture);
+  f.save('capture.json',{...capture,nodeId:'wrong'});
+  await assert.rejects(bindSessionImport(refused,f.dir),/target-mismatch/);f.save('capture.json',capture);
+  f.save('source.tsx','changed');await assert.rejects(bindSessionImport(refused,f.dir),/source-changed/);f.save('source.tsx','authored behavior');
+  await assert.rejects(bindSessionImport(refused,f.dir,async(file,bytes)=>{
+    const result=await (await import('../../../scripts/figma-to-react-lib.ts')).profileConventions(file,bytes);
+    f.save('source.tsx','changed during validation');return result;
+  }),/source-changed/);f.save('source.tsx','authored behavior');
+  state.policy.nativeBaselineSha256='0'.repeat(64);f.save('session.json',state);
+  await assert.rejects(bindSessionImport(refused,f.dir),/untrusted native baseline/);f.save('session.json',JSON.parse(original));
+  const changed=JSON.parse(original);changed.profile.figma.fileKey='another-file';f.save('session.json',changed);
+  await assert.rejects(bindSessionImport(refused,f.dir),/source-profile-changed/);f.save('session.json',JSON.parse(original));
+  const missing=JSON.parse(original);delete missing.bundle.components[missing.bundle.root].appearance.sources;f.save('session.json',missing);
+  await assert.rejects(bindSessionImport(refused,f.dir),/source-profile-changed/);f.save('session.json',JSON.parse(original));
+  f.save('.lock','active');await assert.rejects(bindSessionImport(refused,f.dir),/EEXIST/);
+  assert.equal(f.read('.lock'),'active');assert.equal(existsSync(refused.out),false);
+});
