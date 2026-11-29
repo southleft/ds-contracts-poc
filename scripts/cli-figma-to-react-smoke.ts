@@ -33,7 +33,7 @@
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -92,6 +92,11 @@ export async function smoke(keep = false): Promise<string[]> {
     writeFileSync(path.join(project, 'package.json'), JSON.stringify({ name: 'cli-figma-to-react-smoke', private: true, version: '0.0.0' }, null, 2) + '\n');
     console.log('installing the tarball into an empty directory…');
     sh('npm', ['install', tarball, '--no-audit', '--no-fund', '--loglevel=error'], project);
+    const optional = path.join(project, 'node_modules', 'playwright-core');
+    renameSync(optional, optional + '.absent');
+    mkdirSync(optional); writeFileSync(path.join(optional, 'package.json'), JSON.stringify({ name: 'playwright-core', exports: {} }));
+    try { sh(process.execPath, [path.join(project, 'node_modules', '@ds-contracts', 'cli', 'dist', 'cli.js'), 'review', '--help'], project); }
+    finally { rmSync(optional, { recursive: true }); renameSync(optional + '.absent', optional); }
     // The installed toolchain must be the repository's, or the bytes may differ.
     const version = (dir: string, name: string) => JSON.parse(readFileSync(path.join(dir, 'node_modules', name, 'package.json'), 'utf8')).version as string;
     for (const name of ['esbuild', 'typescript', '@types/react', 'playwright-core'])

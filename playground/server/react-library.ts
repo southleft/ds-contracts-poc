@@ -5,12 +5,13 @@ import { MAX_BYTES, parseLibraryRequest } from './react-library-input.js';
 import { readPreparedReactLibrary, retainPreparedReactLibrary } from './react-library-artifact.js';
 import { parseLibraryFonts } from './react-library-fonts.js';
 import { reactLibraryPreview } from './react-library-preview.js';
-import { createRetainedOccurrenceStore, parseRetainedOccurrenceKey } from './caller-occurrence.js';
+import type { createRetainedOccurrenceStore } from './caller-occurrence.js';
+import { parseRetainedOccurrenceKey } from './caller-occurrence-key.js';
 export { buildReactLibrary } from './react-library-build.js';
 export { parseLibraryRequest } from './react-library-input.js';
 
 export function createReactLibraryService(repoRoot: string, build = buildReactLibrary,
-  resolveOccurrence = createRetainedOccurrenceStore(repoRoot).resolve) {
+  resolveOccurrence?: ReturnType<typeof createRetainedOccurrenceStore>['resolve']) {
   let busy = false;
   const json = (res: ServerResponse, status: number, error: string) => { res.statusCode = status; res.setHeader('Content-Type', 'application/json'); res.setHeader('Cache-Control', 'no-store'); res.end(JSON.stringify({ error })); };
   return async (req: IncomingMessage, res: ServerResponse) => {
@@ -50,7 +51,9 @@ export function createReactLibraryService(repoRoot: string, build = buildReactLi
           const keys = Object.keys(body).sort().join(',');
           const inspect = body.kind === 'resolve-caller-occurrence' && keys === 'kind,occurrence';
           if (!inspect && keys !== 'occurrence' && keys !== 'fonts,occurrence') throw Error('retained-occurrence-invalid-request');
-          const retained = resolveOccurrence(parseRetainedOccurrenceKey(body.occurrence));
+          const key = parseRetainedOccurrenceKey(body.occurrence);
+          if (!resolveOccurrence) throw Error('retained-occurrence-not-registered');
+          const retained = resolveOccurrence(key);
           if (inspect) {
             res.setHeader('Content-Type', 'application/json'); res.setHeader('Cache-Control', 'no-store');
             res.end(JSON.stringify(retained)); return;

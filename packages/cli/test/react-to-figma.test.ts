@@ -2,9 +2,11 @@
  *  for the Storybook build and the two steps, so no Docker runs here), and one line per component from a made-up report. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { CliUsageError } from '../src/lib.js';
 import { parseReactToFigmaArgs, reactToFigmaCommand, reportLines, type ReactToFigmaSteps } from '../src/commands/react-to-figma.js';
 import { servePrograms, wrap, type ServedSet } from '../src/commands/react-to-figma-serve.js';
@@ -16,6 +18,14 @@ const report = {
     { subject: 'Forms/Toggle', captured: '2 of 2', setName: 'Toggle', variants: null, contract: 'storybook.toggle', refusals: ['per-variant-text-unqualified: root: not-drawn-in-every-variant'] },
     { subject: 'Overlays/Popover', captured: '0 of 3', refusals: ['capture-empty: overlays-popover--default'] }],
 };
+
+test('native dispatch preserves usage errors in source and packaged entry points', () => {
+  for (const args of [['--import', 'tsx', fileURLToPath(new URL('../src/cli.ts', import.meta.url))], [fileURLToPath(new URL('../dist/cli.js', import.meta.url))]]) {
+    const result = spawnSync(process.execPath, [...args, 'react-to-figma'], { encoding: 'utf8', timeout: 30_000 });
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr, /react-to-figma needs --out/);
+  }
+});
 
 test('flags: --out is required, the current directory is the default library, a URL replaces it, an unknown flag is refused', () => {
   assert.deepEqual(parseReactToFigmaArgs(['--out', 'o']), { out: 'o', storybookDir: '.' });

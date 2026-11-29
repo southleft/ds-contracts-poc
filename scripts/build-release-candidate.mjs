@@ -199,6 +199,7 @@ const PACKAGES = [
       "dist/cli.js",
       "dist/computed.js",
       "dist/react-to-figma-driver.js",
+      "dist/react-to-figma.js",
       "dist/roundtrip.js",
       "dist/review.js",
       "dist/review.css",

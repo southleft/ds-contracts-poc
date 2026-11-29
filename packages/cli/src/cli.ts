@@ -9,7 +9,6 @@
 import { CliUsageError } from './lib.js';
 import { ContractViolationError } from '../../../scripts/generate-components.js';
 import { figmaToReactCommand } from './commands/figma-to-react.js';
-import { reactToFigmaCommand } from './commands/react-to-figma.js';
 import { initCommand } from './commands/init.js';
 import { onboardCommand, promoteCommand } from './commands/onboard.js';
 import { extractCommand } from './commands/extract.js';
@@ -427,8 +426,12 @@ async function main(): Promise<number> {
       return migrateCommand(rest);
     case 'figma-to-react':
       return figmaToReactCommand(rest);
-    case 'react-to-figma':
-      return reactToFigmaCommand(rest);
+    case 'react-to-figma': {
+      const commandUrl = new URL(import.meta.url.endsWith('.ts') ? './commands/react-to-figma.js' : './react-to-figma.js', import.meta.url).href;
+      const native = await import(commandUrl);
+      try { return await native.reactToFigmaCommand(rest); }
+      catch (error) { if (error instanceof native.CliUsageError) throw new CliUsageError((error as Error).message); throw error; }
+    }
     default:
       console.error(`Unknown command "${command}"\n\n${USAGE}`);
       return 2;
