@@ -19,6 +19,7 @@ import { PNG } from 'pngjs';
 import { CliUsageError } from '../src/lib.js';
 import { createReviewServer, serveReview } from '../src/review-server.js';
 import { reviewCommand } from '../src/commands/review.js';
+import { verifyReviewCommand } from '../src/commands/review-verify.js';
 import { canonicalJson } from '../../../core/contract-provenance.js';
 import { parseComponentReview } from '../../../playground/src/pages/component-review-input.js';
 import { figmaToReactCommand, nodeSupported, parseFigmaToReactArgs } from '../src/commands/figma-to-react.js';
@@ -80,7 +81,7 @@ test('portable review shutdown drains a build whose browser disconnected', { tim
   release(); await draining; assert.equal(drained, true);
 });
 
-test('portable review exports deterministic inputs and notices; refuses tampering without changing prior files', t => {
+test('portable review exports deterministic inputs and notices; refuses tampering without changing prior files', async t => {
   const work = mkdtempSync(path.join(tmpdir(), 'cli-review-'));
   t.after(() => rmSync(work, { recursive: true, force: true }));
   const fontFile = fontManifest(t, 'Public Sans', 'public-sans/PublicSans-VariableFont_wght.ttf');
@@ -109,6 +110,13 @@ test('portable review exports deterministic inputs and notices; refuses tamperin
   const review = JSON.parse(bytes.toString()); parseComponentReview(review);
   assert.equal(review.source.checkStatus, 'fail'); assert.equal(review.source.captureSha256, hash(JSON.stringify(capture)));
   assert.equal(review.source.fontLinkage, 'matches-prepared-result');
+  assert.equal(review.source.profile, null);
+  const profile = { sha256: 'a'.repeat(64), conventions: ['native-token-lineage'] };
+  write('result.json', { ...result, profile }); reviewCommand(args('profile.json'));
+  assert.deepEqual(JSON.parse(readFileSync(path.join(work, 'profile.json'), 'utf8')).source.profile, profile);
+  write('result.json', { ...result, profile: { ...profile, conventions: ['unknown-convention'] } });
+  assert.throws(() => reviewCommand(args('bad.json')), /convention/);
+  write('result.json', result);
   assert.deepEqual(Buffer.from(review.fonts[0].license.dataBase64, 'base64'), notice);
   assert.ok(!bytes.includes(Buffer.from(work)) && !bytes.includes(Buffer.from(fontFile)));
   assert.throws(() => reviewCommand(args('first.json')), /EEXIST/); assert.deepEqual(readFileSync(path.join(work, 'first.json')), bytes);
@@ -138,6 +146,31 @@ test('portable review exports deterministic inputs and notices; refuses tamperin
   reviewCommand(['--prepared', work, '--capture', path.join(work, 'capture.json'), '--out', path.join(work, 'fontless.json')]);
   const fontless = JSON.parse(readFileSync(path.join(work, 'fontless.json'), 'utf8'));
   assert.deepEqual(fontless.fonts, []); assert.equal(fontless.source.checkStatus, 'not-recorded'); parseComponentReview(fontless);
+  const checkOut = path.join(work, 'verified'), checkArgs = ['--review', path.join(work, 'fontless.json'), '--dump', path.join(work, 'dump.json'), '--out', checkOut];
+  await assert.rejects(verifyReviewCommand([]), /review verify/);
+  write('dump.json', { _provenance: { fileKey: 'wrong' } });
+  await assert.rejects(verifyReviewCommand(checkArgs), /dump-capture-mismatch/); assert.equal(existsSync(checkOut), false);
+  write('dump.json', { _provenance: { fileKey: 'fixture' }, Control: { setName: 'Control', nodeId: '1:2', variants: [{ nodeId: '1:3', name: 'Wrong' }] } });
+  await assert.rejects(verifyReviewCommand(checkArgs), /dump-capture-mismatch/); assert.equal(existsSync(checkOut), false);
+  write('dump.json', { _provenance: { fileKey: 'fixture' }, Control: { setName: 'Control', nodeId: '1:2', variants: [{ nodeId: '1:3', name: 'Default' }] } });
+  const legacy = structuredClone(fontless); delete legacy.source.profile; write('fontless.json', legacy);
+  await assert.rejects(verifyReviewCommand(checkArgs), /profile-not-recorded/); assert.equal(existsSync(checkOut), false);
+  delete legacy.source; write('fontless.json', legacy);
+  await assert.rejects(verifyReviewCommand(checkArgs), /profile-not-recorded/); assert.equal(existsSync(checkOut), false);
+  write('fontless.json', fontless);
+  const matchingDump = JSON.parse(readFileSync(path.join(work, 'dump.json'), 'utf8'));
+  write('dump.json', { ...matchingDump, _provenance: { fileKey: 'fixture', closure: { rule: 'follow-instances', cap: 64,
+    requested: [], pulled: [{ nodeId: '2:1', name: 'AbsentChild', type: 'COMPONENT' }], unresolved: [], cycles: [] } } });
+  await assert.rejects(verifyReviewCommand(checkArgs), /FIGMA_CAPTURE_CLOSURE_INCOMPLETE/); assert.equal(existsSync(checkOut), false);
+  write('dump.json', matchingDump);
+  write('fontless.json', fontless); mkdirSync(checkOut); writeFileSync(path.join(checkOut, 'keep'), 'existing output');
+  await assert.rejects(verifyReviewCommand(checkArgs), /EEXIST/); assert.equal(readFileSync(path.join(checkOut, 'keep'), 'utf8'), 'existing output');
+  const fontOut = path.join(work, 'font-blocked');
+  write('dump.json', { _provenance: { fileKey: 'fixture' }, Control: { setName: 'Control', nodeId: '1:2',
+    variants: [{ nodeId: '1:3', name: 'Default', text: { fontFamily: 'Absent Face', fontStyle: 'Regular' } }] } });
+  assert.equal(await verifyReviewCommand([...checkArgs.slice(0, -1), fontOut]), 3);
+  assert.deepEqual(readdirSync(fontOut), ['font-preflight.json']);
+  assert.equal(JSON.parse(readFileSync(path.join(fontOut, 'font-preflight.json'), 'utf8')).missing[0].family, 'Absent Face');
 });
 
 function nativeScopeSet(name: string, nodeId: string): DumpSet {

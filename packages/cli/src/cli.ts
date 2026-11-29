@@ -20,6 +20,7 @@ import { migrateCommand } from './commands/migrate.js';
 import { roundtripCommand } from './commands/roundtrip.js';
 import { serveReview } from './review-server.js';
 import { reviewCommand, REVIEW_USAGE } from './commands/review.js';
+import { verifyReviewCommand, REVIEW_VERIFY_USAGE } from './commands/review-verify.js';
 
 declare const __DS_CONTRACTS_CLI_VERSION__: string;
 const VERSION = typeof __DS_CONTRACTS_CLI_VERSION__ === 'string' ? __DS_CONTRACTS_CLI_VERSION__ : 'dev';
@@ -30,6 +31,8 @@ Usage: ds-contracts <command> [options]
 
 Commands:
   review serve [--port <number>]            open the local component comparison application.
+  review verify --review <json> --dump <json> --out <dir> [--pinned]
+                                            check a saved draft against its supplied capture.
   review --prepared <dir> --capture <json>    export a portable component comparison from supplied
           [--fonts <manifest>] --out <json>  inputs; no conversion, network access or new verdict.
   roundtrip start --profile <file> --out <dir>  capture a declared React component and begin a
@@ -209,10 +212,19 @@ file: create-only, nothing archived or renamed, and a file with another key is r
 One line per set: written, or the program's error by name.`,
   review: `${REVIEW_USAGE}
 review serve [--port <0-65535>]
+${REVIEW_VERIFY_USAGE}
 
 Serve the component comparison app on a loopback address, using an available port
 by default. Open the printed URL and load your review files. Requires 50 GB free
 on the working disk. Temporary packages are removed when stopped with Ctrl+C.
+Save contract draft preserves the baseline and draft, not temporary React props.
+Verify builds a new package and checks it against the supplied capture and matching
+design dump. It requires a fresh output directory and exits zero only on a pass.
+--pinned uses the existing Docker renderer. Older reviews without a recorded system
+profile must be re-exported first. Verification does not establish capture freshness
+or arbitrary behavior equivalence.
+Content checks use FIGMA_TOKEN from the environment for read-only Figma requests;
+without it verification remains incomplete.
 
 The export writes one portable file for the comparison app, including
 the supplied capture, contract/token graph, font bytes and license notices.
@@ -403,7 +415,7 @@ async function main(): Promise<number> {
   }
   switch (command) {
     case 'review':
-      return rest[0] === 'serve' ? serveReview(rest.slice(1)) : reviewCommand(rest);
+      return rest[0] === 'serve' ? serveReview(rest.slice(1)) : rest[0] === 'verify' ? verifyReviewCommand(rest.slice(1)) : reviewCommand(rest);
     case 'roundtrip':
       return roundtripCommand(rest);
     case 'onboard':

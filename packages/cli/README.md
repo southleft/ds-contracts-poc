@@ -22,7 +22,29 @@ The server binds only to `127.0.0.1`; `--port <number>` selects a port. Generati
 runs locally using the installed toolchain. Keep 50 GB free in the current working
 directory. Temporary packages live there while the server runs and are removed
 when you stop it with Ctrl+C. Download any package you want to keep before stopping.
-Contract edits remain browser-local drafts; they do not update Figma or source code.
+Choose **Save contract draft** to download your edits alongside the unchanged
+baseline, capture, system conventions, dependencies and font notices. Reopening
+that file restores the draft; **Reset to captured contract** explicitly selects
+the baseline. Temporary React props and state are not saved. These edits do not
+update Figma or source code.
+
+Check a saved draft with the matching design dump from the original conversion:
+
+```sh
+ds-contracts review verify --review ./component-draft.review.json \
+  --dump ./matching.dump.json --out ./draft-check --pinned
+```
+
+This builds a new package and runs the existing consumer check against the
+supplied capture. It exits zero only for a pass; a missing browser, missing font
+or failed comparison is not success. `--pinned` uses the existing Docker renderer.
+The existing content checker also needs `FIGMA_TOKEN` in the process environment
+for read-only Figma content checks; without it the result stays unverified.
+The new directory contains the exact package, input hashes, `result.json` and
+checker receipt. It must not already exist. Root and variant identities must match
+the capture; this establishes neither capture freshness nor arbitrary behavior
+equivalence. Older review exports that did not record system conventions must be
+re-exported from their prepared directory before verification.
 
 A CLI for inspecting contracts, generating code, and reviewing supported changes
 between React and Figma. This source candidate is unpublished. Browser-backed

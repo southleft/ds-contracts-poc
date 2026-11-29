@@ -41,7 +41,8 @@ export function reviewCommand(argv: string[]): number {
     dataBase64: face.bytes.toString('base64'), ...(face.license ? { license: { dataBase64: face.license.bytes.toString('base64') } } : {}) })),
     source: { kind: 'cli-prepared-review', checkStatus: result.check?.status ?? 'not-recorded',
       requestSha256: result.requestSha256, archiveSha256: result.tarballSha256, captureSha256: sha(captureBytes),
-      resultSha256: sha(resultBytes), fonts: descriptors, fontLinkage: Array.isArray(result.check?.fonts) ? 'matches-prepared-result' : 'not-recorded' } };
+      resultSha256: sha(resultBytes), fonts: descriptors, profile: result.profile ?? null,
+      fontLinkage: Array.isArray(result.check?.fonts) ? 'matches-prepared-result' : 'not-recorded' } };
   const input = parseComponentReview(review);
   for (const variant of review.capture.variants) {
     const bytes = Buffer.from(variant.box.png, 'base64');
