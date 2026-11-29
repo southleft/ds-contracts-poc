@@ -63,6 +63,18 @@ test("missing fonts, dependencies and token aliases are named before capture", (
   delete missingToken.tokens.primitive;
   assert.throws(() => inspectProfile(missingToken, policy.root), /missing-token.*primitive/);
 });
+test("instance replaceability is explicit, typed and never defaulted into legacy profiles", (t) => {
+  const { P, policy } = profile(t);
+  assert(!Object.hasOwn(inspectProfile(P, policy.root).components.parent.instances.icon, 'replaceable'));
+  for (const replaceable of [true, false]) {
+    P.instances.icon.replaceable = replaceable;
+    assert.equal(inspectProfile(P, policy.root).components.parent.instances.icon.replaceable, replaceable);
+  }
+  for (const value of [null, 'false', 0, {}, []]) {
+    P.instances.icon.replaceable = value;
+    assert.throws(() => inspectProfile(P, policy.root), /invalid-instance-replaceability/);
+  }
+});
 test("duplicate variant keys or axis assignments are refused before capture", (t) => {
   const { P, policy } = profile(t);
   for (const [variants, field] of [

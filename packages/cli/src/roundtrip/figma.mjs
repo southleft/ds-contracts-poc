@@ -256,6 +256,7 @@ export async function runtime(R, figma, read = readNative, patch = patchNative, 
           ).componentPropertyReferences = { characters: ref };
       }
       for (const slot of Object.keys(parent.instances)) {
+        if (parent.instances[slot].replaceable === false) continue;
         const dep = parent.instances[slot],
           prop = set.addComponentProperty(slot, "INSTANCE_SWAP", components[dep.component].id);
         for (const r of roots)

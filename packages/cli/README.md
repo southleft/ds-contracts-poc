@@ -41,6 +41,12 @@ pixel font-size token edits back to the original JSON. It preserves aliases and 
 dependencies; application behavior stays in React. Layout edits, arbitrary CSS, responsive states and new
 application behavior are not supported by this workflow. It is not a benchmark result.
 
+Set `instances.<part>.replaceable` to `false` for a fixed internal dependency,
+such as a state glyph. It remains a native component instance with its token
+bindings, but is not exposed as an instance-swap property or imported as a public
+React slot. Omitted or `true` retains instance-swap exposure. Native readback refuses
+a fixed dependency that a designer subsequently exposes as an instance swap.
+
 The captured contract identifies the React source file, its SHA-256 and component
 export as the behavior owner. `codeOnly` lists responsibilities kept in that source.
 Capture does not establish a behavior-test result or equivalence; run the component's own

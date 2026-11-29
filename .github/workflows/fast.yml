@@ -403,7 +403,7 @@ jobs:
 
       - name: roundtrip:uui:fresh (accuracy evidence regenerates byte-identically)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: npm run roundtrip:uui:fresh
+        run: node scripts/roundtrip-uui-fresh.mjs
 
       - name: generation:atomic:check (a late refusal leaves output untouched)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
