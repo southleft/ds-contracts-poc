@@ -92,7 +92,9 @@ export function resolveBundle(B) {
           requiredBy: id,
         });
     }
-    for (const s of Object.values(c.instances ?? {})) {
+    for (const [part, s] of Object.entries(c.instances ?? {})) {
+      if (s.replaceable !== undefined && typeof s.replaceable !== 'boolean')
+        gaps.push({ code: 'invalid-instance-replaceability', id: part, requiredBy: id });
       if (!(c.requires ?? []).some((d) => d.id === s.component))
         gaps.push({
           code: 'undeclared-component-dependency',

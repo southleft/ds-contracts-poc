@@ -86,3 +86,13 @@ test('JSON token edits preserve surrounding text and refuse a stale value', () =
     /invalid source JSON/,
   );
 });
+test('direct bundles refuse invalid instance replaceability', () => {
+  for (const value of [undefined, true, false, null, 'false', 0, {}, []]) {
+    const B = fixture();
+    if (value !== undefined) B.components.control.instances.icon.replaceable = value;
+    const result = resolveBundle(B);
+    assert.equal(result.status, value === undefined || typeof value === 'boolean' ? 'ready' : 'blocked');
+    if (result.status === 'blocked')
+      assert.deepEqual(result.gaps, [{ code: 'invalid-instance-replaceability', id: 'icon', requiredBy: 'control' }]);
+  }
+});

@@ -198,7 +198,6 @@
     "conformance:canvas": "tsx extract/figma/conformance/run.ts",
     "catalog:visual:check": "tsx extract/figma/catalog-visual/run.ts",
     "extract:figma:roundtrip:uui": "tsx extract/figma/roundtrip-uui/run.ts",
-    "roundtrip:uui:fresh": "node scripts/roundtrip-uui-fresh.mjs",
     "fidelity:uui": "tsx examples/untitled-ui/fidelity-score.mts",
     "fidelity:uui:fresh": "node scripts/fidelity-uui-fresh.mjs",
     "eventz:fidelity": "tsx examples/eventz-vars/fidelity-score.mts",

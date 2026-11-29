@@ -22,7 +22,7 @@
     "color.text.secondary": {"file": "tokens/modes/semantic.light.tokens.json", "tier": "semantic", "scopes": ["TEXT_FILL"]}
   },
   "dependencies": {"check-glyph": {"name": "Checkbox check glyph", "source": "src/components/Checkbox/Checkbox.tsx", "selector": "#subject svg"}},
-  "instances": {"glyph": {"component": "check-glyph", "colorToken": "color.checkbox.icon", "paint": "strokes", "width": 12, "height": 12}},
+  "instances": {"glyph": {"component": "check-glyph", "colorToken": "color.checkbox.icon", "paint": "strokes", "width": 12, "height": 12, "replaceable": false}},
   "codeOnly": ["React owns input state, keyboard interaction, callbacks, and indeterminate state. The check glyph is an SVG dependency."],
   "appearance": {
     "component": {"system": "DS Contracts", "name": "Checkbox — three tiers", "slug": "ds-checkbox-three-tiers"},

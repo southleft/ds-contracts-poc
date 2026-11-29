@@ -119,6 +119,8 @@ export async function readNative(context) {
         const i = n.children[0],
           main = await i.getMainComponentAsync(),
           vectors = i.findAll((n) => n.type === "VECTOR");
+        if (parent.instances[part].replaceable === false && i.componentPropertyReferences?.mainComponent)
+          throw Error("fixed dependency exposed as instance swap: " + part);
         for (const vector of vectors) {
           const paint = vector[parent.instances[part].paint ?? "fills"];
           if (
