@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileHash } from "../src/roundtrip/files.mjs";
 import { capture, observe } from "../src/roundtrip/capture.mjs";
-import { canonical, values } from "../src/roundtrip/surface.mjs";
+import { canonical, values, hash } from "../src/roundtrip/surface.mjs";
 import { runRoundtrip } from "../src/roundtrip/index.mjs";
 import { fixture, sessionFixture } from "./roundtrip-fixture.mjs";
 import { chromium } from "playwright-core";
@@ -150,6 +150,7 @@ test("capture inventories and sessions survive profile serialization byte-identi
     B = await capture(P, f.dir, out, reader),
     first = readFileSync(join(out, "source-inputs.json"), "utf8");
   const html = f.read('capture/preview.html');
+  assert.equal(B.components[B.root].appearance.sources.code.previewSha256, hash(html));
   f.save('tsconfig.json', { compilerOptions: { jsx: 'react-jsx', jsxImportSource: 'missing-runtime' } });
   const again = await capture(JSON.parse(canonical(P)), f.dir, out, reader);
   assert.equal(f.read('capture/preview.html'), html);

@@ -35,6 +35,7 @@ Commands:
                                             check a saved draft against its supplied capture.
   review --prepared <dir> --capture <json>    export a portable component comparison from supplied
           [--fonts <manifest>] --out <json>  inputs; no conversion, network access or new verdict.
+          [--source-session <dir>]          attach pinned authored source from its ready session.
   roundtrip start --profile <file> --out <dir>  capture a declared React component and begin a
   roundtrip <action> --session <dir>           system-aware, reviewed token round trip.
                                               Actions: sync, accept, read, review, apply, refresh, status, discard.

@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { canonicalJson } from '../../../../core/contract-provenance.js';
 import { assertCapturedClosure } from '../../../../core/captured-closure.js';
 import { validPngDigest } from '../../../../source-reference/png-integrity.js';
-import { parseComponentReview, type Review } from '../../../../playground/src/pages/component-review-input.js';
+import { parseComponentReview, verifyAuthoredPreview, type Review } from '../../../../playground/src/pages/component-review-input.js';
 import { parseLibraryRequest, MAX_BYTES } from '../../../../playground/server/react-library-input.js';
 import { parseLibraryFonts } from '../../../../playground/server/react-library-fonts.js';
 import { buildReactLibrary } from '../../../../playground/server/react-library-build.js';
@@ -27,7 +27,7 @@ export async function verifyReviewCommand(argv: string[]): Promise<number> {
   const file = flagString(flags, 'review'), dumpFile = flagString(flags, 'dump'), target = flagString(flags, 'out');
   if (flags.positionals.length || !file || !dumpFile || !target) throw new CliUsageError(REVIEW_VERIFY_USAGE);
   const reviewBytes = read(file, MAX_BYTES), review: Review = JSON.parse(reviewBytes.toString());
-  parseComponentReview(review);
+  parseComponentReview(review); await verifyAuthoredPreview(review);
   if (!review.source || review.source.profile === undefined) throw Error('review-profile-not-recorded: re-export from the prepared directory');
   for (const variant of review.capture.variants) {
     const bytes = Buffer.from(variant.box.png, 'base64'); validPngDigest(bytes);

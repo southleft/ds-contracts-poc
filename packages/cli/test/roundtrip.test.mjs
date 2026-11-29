@@ -334,3 +334,57 @@ test('session-bound imports preserve source and profile bytes and refuse stale o
   f.save('.lock','active');await assert.rejects(bindSessionImport(refused,f.dir),/EEXIST/);
   assert.equal(f.read('.lock'),'active');assert.equal(existsSync(refused.out),false);
 });
+
+
+test('source review attachment requires pinned bytes, ready source identity and the exact captured target', async t => {
+  const f = sessionFixture(t), state = f.state;
+  const {reviewCommand} = await import('../src/commands/review.ts');
+  const {PNG} = await import('pngjs');
+  const {canonicalJson} = await import('../../../core/contract-provenance.ts');
+  const {verifyAuthoredPreview, serializeReviewDraft} = await import('../../../playground/src/pages/component-review-input.ts');
+  const {seal} = await import('../src/roundtrip/model.mjs');
+  state.stage = 'ready'; state.inputs = [{file:join(f.dir,'source.tsx'),sha256:hash(f.read('source.tsx'))}];
+  state.profile.appearance = {variants:[{key:'default',props:{checkedState:'on',label:'Authored label'}}]};
+  state.native.parent = {id:'1:2',component:f.B.root};
+  Object.assign(state.native.variants[0], {id:'1:3',key:'default',axes:{}});
+  Object.assign(state.native.variants[0].parts.root, {tokens:{},styles:{layout:'row'}});
+  Object.assign(state.native.variants[0].instances.icon, {component:'glyph',revision:f.B.components.glyph.revision});
+  const html = '<!doctype html><button>Authored label</button>';
+  const source = {pairing:{sha256:hash(state.profile)},previewSha256:hash(html)};
+  state.bundle.components[state.bundle.root].appearance.sources = {code:source};
+  const save = () => {seal(state.bundle);state.policy.contractSha256=hash(state.bundle);state.policy.nativeBaselineSha256=hash(state.native);f.save('session.json',state);};
+  mkdirSync(join(f.dir,'capture'));f.save('capture/preview.html',html);save();
+  const root = {id:'test.control',name:'Control',version:'1.0.0',status:'draft',description:'Source preview fixture',
+    semantics:{element:'button'},props:[],states:[],anatomy:{root:{text:'Generated label'}},a11y:{},
+    bindings:{figma:{anchors:{fileKey:'test-file',nodeId:'1:2',componentSetKey:null}},code:{anchors:{importPath:'./Control',export:'Control'}}}};
+  const request = {rootId:root.id,contracts:[root],tokens:{primitives:{},semantic:{},light:{},dark:{},brands:{}},icons:[]};
+  const capture = {kind:'ds-contracts-plugin-capture',version:2,fileKey:'test-file',nodeId:'1:2',fonts:[],
+    variants:[{nodeId:'1:3',name:'Default',box:{bounds:{width:1,height:1},png:PNG.sync.write(new PNG({width:1,height:1})).toString('base64')}}]};
+  f.save('request.json',request);f.save('reference.json',capture);f.save('control.tgz','archive');
+  f.save('result.json',{rootId:root.id,component:root.name,tarball:'control.tgz',requestSha256:hash(canonicalJson(request)),tarballSha256:hash('archive')});
+  const args = name => ['--prepared',f.dir,'--capture',join(f.dir,'reference.json'),'--source-session',f.dir,'--out',join(f.dir,name)];
+  assert.equal(reviewCommand(args('review.json')),0);assert.equal(reviewCommand(args('again.json')),0);
+  assert.equal(f.read('review.json'),f.read('again.json'));
+  const review = JSON.parse(f.read('review.json'));
+  assert.equal(review.authored.html,html);assert.equal(review.authored.sha256,hash(html));
+  assert.deepEqual(review.authored.variants[0].props,{checkedState:'on',label:'Authored label'});
+  assert.deepEqual(review.request,request);assert(!f.read('review.json').includes(f.dir));
+  await verifyAuthoredPreview(review);
+  await assert.rejects(verifyAuthoredPreview({...review,authored:{...review.authored,html:html+'changed'}}),/source-preview-bytes-changed/);
+  const modified=structuredClone(review);modified.authored.variants[0].props.label='changed';
+  await assert.rejects(verifyAuthoredPreview(modified),/source-preview-binding-changed/);
+  assert.deepEqual(JSON.parse(serializeReviewDraft(review,JSON.stringify(request))).authored,review.authored);
+  f.save('capture/preview.html',html+'changed');assert.throws(()=>reviewCommand(args('bad.json')),/source-preview-bytes-changed/);f.save('capture/preview.html',html);
+  f.save('source.tsx','changed');assert.throws(()=>reviewCommand(args('bad.json')),/source-changed/);f.save('source.tsx','authored behavior');
+  state.profile.appearance.variants[0].props.label='changed';f.save('session.json',state);
+  assert.throws(()=>reviewCommand(args('bad.json')),/source-profile-changed/);state.profile.appearance.variants[0].props.label='Authored label';save();
+  state.stage='awaiting-figma';f.save('session.json',state);assert.throws(()=>reviewCommand(args('bad.json')),/source-not-ready/);state.stage='ready';save();
+  for(const invalid of [{...capture,nodeId:'returned-root'},{...capture,fileKey:'another-file'}]) {
+    f.save('reference.json',invalid);assert.throws(()=>reviewCommand(args('bad.json')),/source-target-mismatch/);
+  }
+  f.save('reference.json',{...capture,variants:[{...capture.variants[0],nodeId:'different-variant'}]});
+  assert.throws(()=>reviewCommand(args('bad.json')),/source-preview-variant-mismatch/);f.save('reference.json',capture);
+  delete source.previewSha256;save();assert.throws(()=>reviewCommand(args('bad.json')),/source-preview-not-pinned/);
+  const legacy=args('legacy.json');legacy.splice(legacy.indexOf('--source-session'),2);assert.equal(reviewCommand(legacy),0);
+  assert.equal(JSON.parse(f.read('legacy.json')).authored,undefined);assert(!existsSync(join(f.dir,'bad.json')));
+});
