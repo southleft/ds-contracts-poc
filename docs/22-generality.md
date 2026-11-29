@@ -734,7 +734,7 @@ than twice that library's entire numerator (13):
 
 ```bash
 # examples/astryx/out/ and .astryx-sandbox/ are gitignored (not tracked): recreate the
-# sandbox per examples/astryx/PROVENANCE.md, then `npm run extract:code -- examples/astryx/extract.config.json`
+# sandbox per examples/astryx/PROVENANCE.md, then `npx tsx extract/run.ts code examples/astryx/extract.config.json`
 node -e "const ext=require('./examples/astryx/out/code-extraction.json');
 const pkg=require('./examples/astryx/.astryx-sandbox/node_modules/@astryxdesign/core/package.json');
 const subs=new Set(Object.keys(pkg.exports).filter(k=>/^\.\/[A-Z][^/]*\$/.test(k)).map(k=>k.slice(2)));

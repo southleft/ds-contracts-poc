@@ -216,6 +216,7 @@ export async function capture(P, root, out, reader, { onGenerated = () => {} } =
     const full = path.resolve(file);
     if (!inputs.some((g) => g.file === full)) inputs.push({ file: full, sha256: fileHash(full) });
   }
+  inputs.sort((a, b) => a.file < b.file ? -1 : a.file > b.file ? 1 : 0);
   const js = built.outputFiles.find((f) => f.path.endsWith(".js")).text,
     css = built.outputFiles.find((f) => f.path.endsWith(".css"))?.text ?? "",
     font = readFileSync(path.resolve(root, P.capture.font.file)).toString("base64");

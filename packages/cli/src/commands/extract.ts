@@ -1,6 +1,6 @@
 /**
  * `ds-contracts extract` — brownfield extraction over the SAME code path as
- * the reference repo's `npm run extract:code` (extract/run.ts, react-tsx +
+ * the reference repo's `npx tsx extract/run.ts code` (extract/run.ts, react-tsx +
  * cem adapters), config-driven (ds-contracts.config.json or an explicit
  * path).
  *

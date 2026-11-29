@@ -294,7 +294,7 @@ is §3, the judgement calls are §4, and the assisted draft path is §5.
 Seed contracts are minimal: they carry the **prop space** (props, enum values,
 defaults) the capture enumerates against. The capture tool *never re-derives
 your API* — it reads it from the contract. If your library goes through the
-static path first (`npm run extract:code`), those proposals are your seeds.
+static path first (`npx tsx extract/run.ts code`), those proposals are your seeds.
 
 ### 2.5 Capture
 
@@ -681,7 +681,7 @@ degradation is the designed path.
 You do not have to write the config from a blank file.
 
 ```bash
-npm run extract:code            # static pass first — the draft is generated FROM it
+npx tsx extract/run.ts code            # static pass first — the draft is generated FROM it
 npm run extract:draft-config    # → <out>/capture-config.draft.json
 # or, from your own repo:
 npx @ds-contracts/cli extract --draft-capture-config

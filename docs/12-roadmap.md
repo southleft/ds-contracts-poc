@@ -48,7 +48,7 @@ Close the honesty gaps the PoC itself documented, so every claim survives advers
 
 Connect **pre-existing** design and code libraries — no rewrite, no regeneration. Full plan: docs/11.
 
-- [x] **Generalized code extractor (v0)** — `npm run extract:code`: react-tsx adapter (any props-type convention, forwardRef/memo, defaults, `on*` events) **plus a CEM adapter** covering any Custom-Elements-Manifest-publishing library; eval-covered (`extract-foreign-library`), walkthrough in docs/13
+- [x] **Generalized code extractor (v0)** — `npx tsx extract/run.ts code`: react-tsx adapter (any props-type convention, forwardRef/memo, defaults, `on*` events) **plus a CEM adapter** covering any Custom-Elements-Manifest-publishing library; eval-covered (`extract-foreign-library`), walkthrough in docs/13
 - [x] **Generalized design extractor (v0)** — `extract/figma-dump.js`: read-only, any file, API-surface properties only
 - [ ] **Binding inference** — propose `figma`↔`code` name/value mappings with per-field confidence *(started: transparent alias rules + abbreviation mapping in `npm run reconcile`; confidence scoring and value-mapping inference still open)*
 - [ ] **Reconciliation UI** — side-by-side proposal merge in the Contract Hub; extraction → contract v1 in minutes per component
