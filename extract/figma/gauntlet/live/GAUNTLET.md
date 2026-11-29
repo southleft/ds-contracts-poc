@@ -48,7 +48,7 @@
 
 Every tier replayed OFFLINE from the banked v1.6 capture through the exact playground
 receive semantics. Reproduce: `npm run extract:figma:gauntlet:live` (harness) and
-`npm run extract:figma:gauntlet:live:visual` (pixel stage — replays from the banked
+`npx tsx extract/figma/gauntlet/live/visual-live.ts` (pixel stage — replays from the banked
 PNG cache in `.gauntlet-live-cache/`; re-bank with `tsx extract/figma/gauntlet/live/bank-pngs.ts`).
 Machine records: `gauntlet.json`, `live-baseline.json` (SEPARATE from the standing
 visual-parity `baseline.json`, which this run never touches), `mega-session.json`.

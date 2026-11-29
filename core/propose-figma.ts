@@ -20837,7 +20837,13 @@ function proposeBatchFromDumpInternal(
   settleNestedPropertyInputs(dump,opts.fileKey??undefined,proposals,protectedNestedApis);
   settleNestedTextSizes(dump,opts.fileKey??undefined,proposals,protectedNestedApis);
   // Order-free semantic passes over the whole batch (see their blocks).
-  settleInteractiveContent(proposals, contractsById);
+  try {
+    settleInteractiveContent(proposals, contractsById);
+  } catch (error) {
+    if (!(error instanceof Error) || !error.message.startsWith('FIGMA_BUTTON_DEPENDENCY_UNRESOLVED:') || !skipped.length) throw error;
+    const context = skipped.map(s => `${s.reason}${s.detail ? `\n${s.detail}` : ''}`).sort().join('\n');
+    throw new Error(`${error.message}\nSkipped captured sets (batch context, not a causal match):\n${context}`, { cause: error });
+  }
   for (const p of proposals) {
     const set = (dump as Record<string, unknown>)[p.setName];
     if (isDumpSet(set)) settleUaPadding(p, set);
