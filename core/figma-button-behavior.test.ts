@@ -121,9 +121,11 @@ test('unresolved button dependencies retain skipped capture context without chan
   const context = vm.createContext({ figma, console: { log() {}, warn() {}, error() {} } });
   const run = (s: string) => vm.runInContext(`(async()=>{${s}\n})()`, context, { timeout: 20000 });
   await run(engine.buildComponentScript(child, map)); await run(engine.buildComponentScript(parent, map));
-  const nodes = [parent, child].map(c => root.findOne((n: any) =>
-    n.getSharedPluginData?.('ds_contracts', 'contractId') === c.id && ['COMPONENT_SET', 'COMPONENT'].includes(n.type)));
-  assert(nodes.every(Boolean));
+  const nodes = [parent, child].map(c => {
+    const node = root.findOne((n: any) => n.getSharedPluginData?.('ds_contracts', 'contractId') === c.id &&
+      ['COMPONENT_SET', 'COMPONENT'].includes(n.type));
+    assert(node); return node;
+  });
   const captured = JSON.parse(JSON.stringify(await run(readFileSync('extract/figma/dump.plugin.js', 'utf8')
     .replace(/^const TARGET_SETS = \[[^\n]*\];$/m, `const TARGET_SETS = ${JSON.stringify(nodes.map(n => n.name))};`))));
   const dump = Object.fromEntries(nodes.map(n => [n.name, captured[n.name]]));
@@ -144,7 +146,7 @@ test('unresolved button dependencies retain skipped capture context without chan
   assert(diagnostic.includes(`Set "${nodes[1].name}" could not be proposed:`));
   assert.match(diagnostic, /Skipped captured sets \(batch context, not a causal match\):/);
   assert.equal(message(Object.fromEntries(Object.entries(malformed).reverse())), diagnostic);
-  const unrelated = { ...missing, Other: { setName: 'Other', type: 'COMPONENT', variants: [] },
+  const unrelated: typeof dump = { ...missing, Other: { setName: 'Other', type: 'COMPONENT', variants: [] },
     Another: { setName: 'Another', type: 'COMPONENT', variants: [] } };
   assert(message(unrelated).includes('Set "Other" could not be proposed:'));
   assert.match(message(unrelated), /batch context, not a causal match/);
