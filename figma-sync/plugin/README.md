@@ -85,7 +85,7 @@ repo's tokens, contracts and icons baked in (`window.DSC`, built by
 - **Advanced** — the drawer; no end user needs anything here. **Paste a
   script** runs one raw generated script (see the trust model — this is the
   one unguarded surface). **Local runner** fetches every script in
-  `figma-sync/` from `npm run figma:serve` (port 8765) and runs them in
+  `figma-sync/` from `node scripts/figma-serve.mjs` (port 8765) and runs them in
   dependency order, SHA-256-verified against the server manifest, stopping
   on first failure. **React to Figma runner** connects to
   `scripts/react-to-figma-run.ts` (port 9232), runs the runner's own driver

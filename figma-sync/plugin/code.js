@@ -5,7 +5,7 @@
 //      "Figma script" output tab) and run it. This is the designer trust
 //      round-trip: copy → paste → run → read the report.
 //   2. Local runner — fetch every script from the local server
-//      (npm run figma:serve), in order. The from-disk transport for
+//      (node scripts/figma-serve.mjs), in order. The from-disk transport for
 //      full-library operations (fresh-file rebuild, big re-syncs) —
 //      no copy/paste, no per-script size caps.
 //
@@ -17,7 +17,7 @@
 // 8765 mid-run). Pasted scripts have no manifest to verify against — the
 // trust model there is "you generated it yourself", stated in the UI.
 //
-// TOKEN (opt-in, pairs with `TOKEN=1 npm run figma:serve`): the server prints
+// TOKEN (opt-in, pairs with `TOKEN=1 node scripts/figma-serve.mjs`): the server prints
 // a random token at startup and 403s every request without ?token=. Store it
 // once from this plugin's dev console (Plugins → Development → Open console):
 //
@@ -911,7 +911,7 @@ async function runLocalRunner() {
   try {
     list = await (await get('/runner-manifest.json')).json();
   } catch (e) {
-    return done(false, 'Sync Runner: ' + String(e && e.message ? e.message : e) + ' — is `npm run figma:serve` running?');
+    return done(false, 'Sync Runner: ' + String(e && e.message ? e.message : e) + ' — is `node scripts/figma-serve.mjs` running?');
   }
   // Integrity map from the manifest ({ integrity: [{ name, sha256 }] }).
   // Older servers only send `scripts: [names]` — then there is nothing to

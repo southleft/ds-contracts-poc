@@ -1,6 +1,6 @@
 /**
  * Local script server for the Sync Runner plugin (figma-sync/plugin/).
- *   npm run figma:serve
+ *   node scripts/figma-serve.mjs
  * Serves figma-sync/ with CORS, a runner manifest (tokens → batches →
  * arrange), and accepts the runner's POST result at /runner-result
  * (written to figma-sync/.runner-result.json for the agent/CI to read).
@@ -13,7 +13,7 @@
  * request so the manifest always describes the bytes currently on disk.
  *
  * TOKEN (opt-in): a same-attacker process could serve BOTH manifest and
- * scripts on 8765. Run `TOKEN=1 npm run figma:serve` to require a random
+ * scripts on 8765. Run `TOKEN=1 node scripts/figma-serve.mjs` to require a random
  * shared token (printed at startup) as ?token= on every request — the plugin
  * reads it from figma.clientStorage ('ds_contracts_runner_token'; see the
  * plugin header for the one-line console snippet). Default off so existing

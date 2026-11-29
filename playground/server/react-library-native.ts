@@ -8,6 +8,7 @@ import {canonicalJson,revisionOf} from '../../core/contract-provenance.js';
 import {layeredNativeTokenModes} from '../../core/layered-native-token-modes.js';
 import {prepareNativeTokenContext,type NativeTokenContextInput} from '../../core/native-token-context.js';
 import {flattenTokens} from '../../core/tokens.js';
+import {nativeTokenLineage} from '../../core/token-lineage.js';
 import type {NativeSourceWriteContext} from '../../core/native-source-write.js';
 import type {NativePreparedLibrarySource} from '../../core/native-prepared-library.js';
 
@@ -62,6 +63,7 @@ function compileRetained(artifact:ReturnType<typeof readRetained>,request:Prepar
   const tokenInput:NativeTokenContextInput={fileKey:request.operation.fileKey,scopeId:'source-'+request.operation.id,
     source,tokenPaths,modes:routed.modes,writeProtocol:'explicit-modes-v1'};
   let tokenPreparation=prepareNativeTokenContext(tokenInput);
+  if(request.nativeProfile?.conventions.includes('native-token-lineage'))nativeTokenLineage(tokenInput,tokenPreparation);
   if(request.nativeProfile?.conventions.includes('native-captured-mode-name')){
     tokenInput.modes[0].nativeModeName=capturedModeName(tokenInput,tokenPreparation.variables.map(v=>v.tokenPath));
     tokenPreparation=prepareNativeTokenContext(tokenInput);

@@ -19,6 +19,7 @@ export function inspectProfile(P, root) {
   );
   for (const key of ["system", "component", "appearance", "tokens", "dependencies", "instances", "capture", "figma"])
     assert(P[key], "missing profile field: " + key);
+  assert(P.figma.tokenLineage===undefined||typeof P.figma.tokenLineage==='boolean','invalid figma.tokenLineage');
   assert(P.appearance.variants.length > 0 && P.appearance.variants.length <= 128, "invalid declared variants");
   validateVariants(P.appearance.variants);
   assert(/^[A-Za-z_$][\w$]*$/.test(P.component.export), "invalid component export");

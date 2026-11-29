@@ -379,6 +379,7 @@ export const CONVENTIONS = [
   'mixed-scale-rect-keeps-placement',
   'native-inferred-text-style-as-variables',
   'native-captured-mode-name',
+  'native-token-lineage',
   // Retain declared native checkbox inputs and callbacks; never infer behavior from appearance.
   'native-checkable-behavior',
   'native-operation-public-names',

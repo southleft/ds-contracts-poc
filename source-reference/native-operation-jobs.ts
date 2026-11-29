@@ -635,7 +635,7 @@ export function createNativeOperationJobs(
           !same(compiled.graph.sourceTokens, plan.plan.tokenPreparation)) fail('template-graph-preparation-changed');
       return compiled.script;
     }
-    const compiled = emitNativeTokenContextScript(plan.plan.tokenInput);
+    const compiled = emitNativeTokenContextScript(plan.plan.tokenInput,isLibraryPlan(plan)&&!!plan.plan.nativeProfile?.conventions.includes('native-token-lineage'));
     if (!same(compiled.preparation, plan.plan.tokenPreparation))
       fail("token-preparation-changed");
     return isLibraryPlan(plan) ? preflightLibraryFonts(compiled.script,plan.plan.fonts,fileKey,plan.plan.tokenPreparation.revision) : compiled.script;

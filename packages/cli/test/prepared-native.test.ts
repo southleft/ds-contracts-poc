@@ -21,6 +21,29 @@ function fixture(t:test.TestContext) {
  const selection={fileKey:'ssdGtOxIX7GB7h0ra23aIj',mode:'light' as const,brand:'default'};
  return {root,source,out,selection,request,result,prepare:()=>prepareNativeSession(source,out,selection)};
 }
+test('prepared CLI pins declared lineage and stamps only opted-in new allocations',async t=>{
+ const lineage={systemId:'source',tokenId:'ink',tier:'primitive',source:{file:'tokens.json',path:['ink','$value'],sha256:'a'.repeat(64)}};
+ for(const enabled of [false,true]) {
+  const f=fixture(t),tokens:any=f.request.tokens;
+  tokens.primitives.ink.$extensions={'ds-contracts-lineage':lineage};
+  tokens.primitives.unused={$type:'color',$value:'#ffffff',$extensions:{'ds-contracts-lineage':null}};
+  const profile={sha256:'b'.repeat(64),conventions:['native-token-lineage']};
+  fs.writeFileSync(path.join(f.source,'request.json'),JSON.stringify(f.request));
+  fs.writeFileSync(path.join(f.source,'result.json'),JSON.stringify({...f.result,requestSha256:sha(canonicalJson(f.request)),...(enabled?{profile}:{})}));
+  const ready=f.prepare(),host=nativeFixtureHost();host.figma.fileKey=f.selection.fileKey;
+  const command=ready.jobs.dispatch(ready.id,'token-create'),result=await host.run(command);ready.jobs.accept(ready.id,result);
+  assert.equal(ready.jobs.get(ready.id).phase,'tokens-created');
+  const variables=host.variables.filter(v=>v.getSharedPluginData('ds_contracts','tokenLineageV1'));
+  assert.equal(variables.length,enabled?1:0);
+  if(enabled){const v=variables[0];assert.deepEqual(JSON.parse(v.getSharedPluginData('ds_contracts','tokenLineageV1')),{version:1,fileKey:f.selection.fileKey,variableId:v.id,lineage});}
+  assert.equal(f.prepare().id,ready.id);
+ }
+ const f=fixture(t);(f.request.tokens.primitives.ink as any).$extensions={'ds-contracts-lineage':null};
+ fs.writeFileSync(path.join(f.source,'request.json'),JSON.stringify(f.request));
+ fs.writeFileSync(path.join(f.source,'result.json'),JSON.stringify({...f.result,requestSha256:sha(canonicalJson(f.request)),profile:{sha256:'b'.repeat(64),conventions:['native-token-lineage']}}));
+ assert.throws(f.prepare,/token-lineage-invalid/);
+ assert.deepEqual(fs.readdirSync(path.join(f.out,'private/source-native-app/operations')),[]);
+});
 test('prepared CLI session pins exact source bytes and refuses corrupt or unchecked inputs before reservation',t=>{
  const f=fixture(t);
  for(const [field,value,reason] of [['check',{status:'not-checked'},'checked-output-required'],['requestSha256','0'.repeat(64),'request-digest-mismatch'],['tarballSha256','0'.repeat(64),'archive-digest-mismatch'],['tarball','../pairing.tgz','archive-name-invalid'],['rootId','test.other','root-mismatch']] as const) {
