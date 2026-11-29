@@ -23,7 +23,7 @@ function TopBar() {
     `topbar__link${pathname === path ? " is-active" : ""}`;
   return (
     <header className="topbar">
-      <Link to="/" className="topbar__brand">
+      <Link to="/" className="topbar__brand" aria-label="Contract Playground home">
         <svg
           viewBox="0 0 437.1666 264.4827"
           className="topbar__glyph"
@@ -44,41 +44,18 @@ function TopBar() {
         </svg>
         <span className="topbar__brand-name">Contract Playground</span>
       </Link>
-      <nav className="topbar__nav">
-        <Link to="/compare" className={navClass("/compare")}>Compare components</Link>
-        <Link to="/start" className={navClass("/start")}>
-          Start here
-        </Link>
-        <Link to="/system" className={navClass("/system")}>
-          The whole loop
-        </Link>
-        <Link to="/sources" className={navClass("/sources")}>
-          Source validation
-        </Link>
-        <Link to="/playground" className={navClass("/playground")}>
-          Playground
-        </Link>
-        <Link to="/examples" className={navClass("/examples")}>
-          Examples
-        </Link>
-        <Link to="/flow" className={navClass("/flow")}>
-          How it flows
-        </Link>
-        <a
-          href={REPO_URL}
-          className="topbar__link"
-          target="_blank"
-          rel="noreferrer"
-        >
-          GitHub
-        </a>
-        <button
-          type="button"
-          className="topbar__link topbar__help"
-          onClick={() => setHelpOpen(true)}
-        >
-          How do I use this?
-        </button>
+      <nav className="topbar__nav" aria-label="Main navigation">
+        <Link to="/compare" className={navClass("/compare")} aria-current={pathname === "/compare" ? "page" : undefined}>Workspace</Link>
+        <Link to="/start" className={navClass("/start")} aria-current={pathname === "/start" ? "page" : undefined}>Guide</Link>
+        <details className="topbar__tools" key={pathname}>
+          <summary className="topbar__link">Tools</summary>
+          <div className="topbar__menu">
+            {[["/sources", "Source validation"], ["/playground", "Contract playground"], ["/examples", "Examples"], ["/system", "The whole loop"], ["/flow", "How it flows"]].map(([path, label]) =>
+              <Link key={path} to={path} className={navClass(path)} aria-current={pathname === path ? "page" : undefined}>{label}</Link>)}
+            <a href={REPO_URL} className="topbar__link" target="_blank" rel="noreferrer">GitHub</a>
+            <button type="button" className="topbar__link topbar__help" onClick={() => setHelpOpen(true)}>How do I use this?</button>
+          </div>
+        </details>
       </nav>
       <HelpDrawer open={helpOpen} onClose={() => setHelpOpen(false)} />
       <button
@@ -156,10 +133,11 @@ export function App() {
   return (
     <ThemeProvider>
       <div className="app">
+        <a href="#main-content" className="workspace-skip">Skip to content</a>
         <TopBar />
         <PivotBanner />
         <ChunkBanner />
-        <main className="app__main">
+        <main className="app__main" id="main-content" tabIndex={-1}>
           <Routes />
         </main>
       </div>
