@@ -7,6 +7,12 @@ import { resolveBundle } from "./model.mjs";
 import { authoredBehavior } from './authored-behavior.mjs';
 export async function runtime(R, figma, read = readNative, patch = patchNative, value = tokenValue) {
   if (figma.fileKey !== R.fileKey) throw Error("wrong target file");
+  if(R.tokenLineage!==undefined&&typeof R.tokenLineage!=='boolean')throw Error('invalid figma.tokenLineage');
+  if(R.tokenLineage)for(const [id,t] of Object.entries(R.bundle.system.tokens)) {
+    const text=v=>typeof v==='string'&&v.length>0&&v.trim()===v,s=t.source;
+    if(!text(R.bundle.system.id)||!text(id)||!['primitive','semantic','component'].includes(t.tier)||!s||
+      Object.keys(s).sort().join()!=='file,path,sha256'||!text(s.file)||!Array.isArray(s.path)||!s.path.length||!s.path.every(text)||typeof s.sha256!=='string'||!/^[a-f0-9]{64}$/.test(s.sha256))throw Error('token-lineage-invalid:'+id);
+  }
   const previousVisibility = figma.skipInvisibleInstanceChildren;
   figma.skipInvisibleInstanceChildren = false;
   try {
@@ -137,6 +143,8 @@ export async function runtime(R, figma, read = readNative, patch = patchNative, 
         v.scopes = t.scopes;
         v.setVariableCodeSyntax("WEB", "var(" + t.css + ")");
         v.description = t.tier + " token; source: " + t.source.file + "#/" + t.source.path.join("/");
+        if(R.tokenLineage)v.setSharedPluginData('ds_contracts','tokenLineageV1',JSON.stringify({version:1,fileKey:R.fileKey,variableId:v.id,
+          lineage:{systemId:B.system.id,tokenId:id,tier:t.tier,source:t.source}}));
         vars[id] = v;
       }
       applyTokens();

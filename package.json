@@ -159,7 +159,6 @@
     "extract:computed:scorecard": "tsx extract/computed/library-scorecard.ts",
     "reconcile": "tsx extract/run.ts reconcile",
     "diagnose": "tsx parity/diagnose.ts",
-    "figma:serve": "node scripts/figma-serve.mjs",
     "anchors:writeback": "node scripts/anchors-writeback.mjs",
     "golden:update": "node scripts/update-golden.mjs",
     "emitters:check": "tsx core/emitters-check.ts",

@@ -1,4 +1,5 @@
 import { capturedStyleLineHeight, sameStyleLineHeight, type StyleLineHeight } from './text-style-line-height.js';
+import { nativeTokenLineage } from './token-lineage.js';
 /**
  * Foreign token sets — the CONTRACTS-BUNDLE `tokenSet` section.
  *
@@ -1162,7 +1163,7 @@ ${extensions ? "    extensions: JSON.parse(collection.getSharedPluginData(NS, 'n
  * historical value, prunes variables, creates text styles or honors overwrite
  * flags. Persist creationIdentity/allocation before requesting independent
  * readback. A creation-object receipt is not a verification result. */
-export function emitNativeTokenContextScript(input: NativeTokenContextInput): {
+export function emitNativeTokenContextScript(input: NativeTokenContextInput, retainLineage=false): {
   preparation: NativeTokenPreparation;
   script: string;
 } {
@@ -1170,11 +1171,12 @@ export function emitNativeTokenContextScript(input: NativeTokenContextInput): {
   if (input?.allocatedValues !== undefined) throw new Error('native-token-write-value-succession-not-creatable');
   if (input?.allocationBase !== undefined) throw new Error('native-token-write-allocation-extension-not-creatable');
   const preparation = scopedTokenPreparation(input);
+  const lineage=retainLineage?nativeTokenLineage(input,preparation):undefined;
   const multiple = preparation.writeProtocol === 'explicit-modes-v1';
   const script = `// GENERATED scoped candidate token creation by the existing token-set writer.
 // Host-owned new collection only. Returned creation objects are NOT independent readback.
 ${nativeTokenReceiptRuntime(preparation)}
-const result = { version: 1, status: 'refused', acceptedContract: null, nativeQualification: 'unqualified',
+${lineage ? `const LINEAGE=${JSON.stringify(lineage)};\n` : ''}const result = { version: 1, status: 'refused', acceptedContract: null, nativeQualification: 'unqualified',
   preparationRevision: PREPARATION.revision, receiptKind: 'creation-objects-only',
   allocation: { collection: null, modes: [], variables: [] }, problems: [] };
 try {
@@ -1244,7 +1246,7 @@ ${multiple ? `  for (const next of PREPARATION.modes.slice(1)) {
     if (typeof variable.setSharedPluginData !== 'function' || typeof variable.setValueForMode !== 'function') refuse('created-variable-capability');
     allocated.set(variable.id, variable);
     variable.setSharedPluginData(NS, OWNERSHIP_KEY, JSON.stringify({ ...OWNERSHIP, tokenPath: expected.tokenPath, collectionId: col.id, collectionKey: col.key }));
-    return variable;
+${lineage ? `    if(Object.hasOwn(LINEAGE,expected.tokenPath))variable.setSharedPluginData(NS,'tokenLineageV1',JSON.stringify({version:1,fileKey:PREPARATION.fileKey,variableId:variable.id,lineage:LINEAGE[expected.tokenPath]}));\n` : ''}    return variable;
   };
   const applyValue = (variable, modeId, modeName, value, created) => {
     fileGuard();

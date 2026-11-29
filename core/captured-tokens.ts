@@ -2,6 +2,7 @@
 import { capturedAliasEntries, capturedVariableConsumers, assertCapturedAliasPaths, CAPTURED_ALIAS_LIMIT } from './captured-aliases.js';
 import { isDumpSet, type DumpNode, type DumpVariableConsumer, type DumpVariable } from '../extract/figma/types.js';
 import { projectRootTextTemplateAliases, type TemplateSourceToken } from './figma-template-aliases.js';
+import { capturedTokenLineage, type TokenLineage } from './token-lineage.js';
 
 export interface CapturedTokenEntry {
   /** Dot-form token path ("bg.brand.default") — what refs resolve through. */
@@ -15,6 +16,7 @@ export interface CapturedTokenEntry {
   /** Verified original source alias; value remains its captured CSS literal. */
   reference?: string;
   source?: { variableId: string; collectionId: string; modeId: string; modeName: string; scope: string; tier: string };
+  lineage?: TokenLineage;
   /** Per-mode CSS-value spellings, keyed by MODE NAME (dump v1.6) — present
    *  only when the variable's collection is multi-mode and the mode value
    *  spells with the entry's own type rule. The §3 channel: a promoted theme
@@ -95,7 +97,8 @@ export function treeFromEntries(entries: CapturedTokenEntry[]): Record<string, u
     let node = tree;
     for (const seg of segs.slice(0, -1)) node = (node[seg] ??= {}) as Record<string, unknown>;
     node[segs[segs.length - 1]] = { $value: e.reference ?? e.value, $type: e.type,
-      ...(e.source ? { $extensions: { 'ds-contracts-source': e.source } } : {}) };
+      ...(e.source ? { $extensions: { 'ds-contracts-source': e.source,
+        ...(e.lineage ? {'ds-contracts-lineage': e.lineage} : {}) } } : {}) };
   }
   return tree;
 }
@@ -107,6 +110,7 @@ export function treeFromEntries(entries: CapturedTokenEntry[]): Record<string, u
  * the degraded fallback, exactly as before.
  */
 export function capturedTokensFromDump(dump: Record<string, unknown>): CapturedTokenLayer | null {
+  const lineage=capturedTokenLineage(dump);
   const rawVars = (dump['_variables'] ?? {}) as Record<string, DumpVariable>;
   if (!rawVars || typeof rawVars !== 'object' || Array.isArray(rawVars)) {
     return null;
@@ -265,6 +269,7 @@ export function capturedTokensFromDump(dump: Record<string, unknown>): CapturedT
   }));
 
   assertCapturedAliasPaths(registrable.map(e => e.path), registrable.filter(e => e.source).map(e => e.path));
+  for(const entry of registrable)if(entry.source&&lineage.has(entry.source.variableId))entry.lineage=lineage.get(entry.source.variableId);
 
   // Per-mode trees (dump v1.6) — the repo tokens/modes/*.tokens.json shape:
   // one tree per mode NAME, carrying the registrable entries that have a
@@ -378,6 +383,7 @@ export function capturedTokensDocument(dump: Record<string, unknown>): CapturedT
       : 'single-mode: no per-mode trees captured)') +
     `; ${layer.skipped.length} skipped by name` +
     (skipNames.length > 0 ? ` (${skipNames.map((n) => `"${n}"`).join(', ')} — see $extensions["ds-contracts"].skipped for each reason)` : '') +
+    (dump._tokenLineage ? `; declared lineage: ${layer.entries.filter(e=>e.lineage).length} joined, ${Object.keys(dump._tokenLineage as object).length-layer.entries.filter(e=>e.lineage).length} observed but unjoined, ${layer.entries.filter(e=>!e.lineage).length} entries unknown` : '') +
     '. LIMIT: ' + CAPTURED_ALIAS_LIMIT;
   return { document, receipt, layer };
 }

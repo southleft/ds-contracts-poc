@@ -812,6 +812,7 @@ const capturedVariables = {};
 // consuming node. Keep the native binding identity, inherited selection and
 // resolved value together. This is evidence, not an alias-graph projection.
 const capturedVariableConsumers = new Map();
+const capturedTokenLineage = {}, seenTokenLineage = new Map();
 // dump v1.6: a variable whose COLLECTION has more than one mode ALSO carries
 // `modes` — mode NAME → resolved value per mode (direct values and one-hop-
 // resolved aliases; deeper alias chains resolve up to depth 5). This is the
@@ -845,6 +846,10 @@ const resolveModeValue = async (raw, modeId, depth) => {
 // Do not call varNameById here: an alias target is not another node binding,
 // and must not populate the global token table as though it were bound.
 const readConsumerVariable = async (variable, consumer) => {
+  let lineage;try{lineage=typeof variable.getSharedPluginData==='function'?variable.getSharedPluginData('ds_contracts','tokenLineageV1'):'';}catch{lineage=null;}
+  if(capturedTokenLineage[variable.id]===null||lineage===null||seenTokenLineage.has(variable.id)&&seenTokenLineage.get(variable.id)!==lineage)capturedTokenLineage[variable.id]=null;
+  else if(lineage)capturedTokenLineage[variable.id]=lineage;
+  seenTokenLineage.set(variable.id,lineage);
   const collection = await figma.variables.getVariableCollectionByIdAsync(variable.variableCollectionId);
   const modes = consumer.resolvedVariableModes;
   const modeId = modes && modes[variable.variableCollectionId];
@@ -2799,7 +2804,7 @@ function dumpPropertyDefinitions(node) {
 // Private component names beginning with _ remain component identities.
 // Only actual metadata slots, unsafe object keys and integer-order keys collide.
 function invalidDumpSetName(name) {
-  return ['_provenance', '_variables', '_degradations', '_imageAssets', '_occurrences', '__proto__', 'constructor', 'prototype'].includes(name) || /^(0|[1-9]\d*)$/.test(name);
+  return ['_provenance', '_variables', '_tokenLineage', '_degradations', '_imageAssets', '_occurrences', '__proto__', 'constructor', 'prototype'].includes(name) || /^(0|[1-9]\d*)$/.test(name);
 }
 
 const nativeInstanceVisibility = [];
@@ -3130,6 +3135,7 @@ if (observedOccurrences) {
   dumps._occurrences = {version:1,requested:[...selectedOccurrences.keys()],roots:observedOccurrences.roots,dependencyInventory:'complete'};
 }
 if (Object.keys(nativeImageAssets).length) dumps._imageAssets = nativeImageAssets;
+if (Object.keys(capturedTokenLineage).length) dumps._tokenLineage = capturedTokenLineage;
 dumps._provenance.nativeInstanceVisibility = nativeInstanceVisibility;
 dumps._provenance.sets = dumpedSets;
 console.log('dump v1.30 (' + scope + '): ' + dumpedSets.length + ' set(s)' + (dumpedSets.length > 0 ? ' — ' + dumpedSets.join(', ') : ' — nothing to dump: this file has no COMPONENT_SET / COMPONENT outside the Slot utility'));

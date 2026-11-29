@@ -39,6 +39,16 @@ one consistent selected mode name; missing or conflicting evidence refuses befor
 allocation. The explicit `--mode` and brand still select values. This preserves
 the label only, not original mode IDs, other modes, token tiers or collection layout.
 
+Set `figma.tokenLineage: true` in a source `roundtrip` profile to stamp its declared
+token tiers and source file/path/hash onto newly created variables. Native captures
+join these records to verified alias identities as `ds-contracts-lineage` DTCG
+extensions. Add `native-token-lineage` to the import profile's conventions to carry
+them onto fresh prepared-native variables. Malformed or misattached records refuse.
+The capture receipt separates joined lineage, observed but unjoined stamps, and
+unknown entries. Unbound alternatives and direct literals outside a verified alias
+graph receive no inferred lineage. Source locations are historical provenance;
+they never authorize file access or writeback, nor recreate original collections.
+
 The `native-checkable-behavior` profile convention retains an authored label-wrapped
 checkbox's input, enum/text properties and toggle callback through native capture.
 It refuses malformed declarations and missing or interactive dependencies. It does
