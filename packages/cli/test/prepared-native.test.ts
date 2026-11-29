@@ -128,6 +128,70 @@ test('prepared command requires explicit selection and rewrites derived reports 
 
 import {createReactLibraryNativePlanPreparer} from '../../../playground/server/react-library-native.js';
 import {nativeProfileFromImport} from '../../../source-reference/prepared-library-native-profile.js';
+import {emitNativeTokenContextReadbackScript} from '../../../core/token-set.js';
+import {verifyNativeTokenContextReceipt} from '../../../core/native-token-context.js';
+import vm from 'node:vm';
+
+test('captured mode labels preserve selected aliases and explicit resolution through the prepared CLI',async t=>{
+ for(const name of ['Dark','light / default brand']){
+  const f=fixture(t),tokens:any=f.request.tokens,option='native-captured-mode-name';
+  const source=(variableId:string)=>({variableId,collectionId:'source-col',modeId:'source-mode',modeName:name,scope:'selected-mode',tier:'unspecified'});
+  tokens.primitives.ink.$extensions={'ds-contracts-source':source('ink')};
+  tokens.semantic.labelInk={$type:'color',$value:'{ink}',$extensions:{'ds-contracts-source':source('label')}};
+  tokens.primitives.unused={$type:'color',$value:'#ffffff',$extensions:{'ds-contracts-source':null}};
+  f.request.contracts[0].anatomy.root.parts.label.tokens.color='{labelInk}';
+  const child=structuredClone(f.request.contracts[0]);child.id='test.child';child.name='Child';child.anatomy.root.parts.label.tokens.color='{ink}';
+  f.request.contracts.push(child);(f.request.contracts[0].anatomy.root.parts as any).child={component:{id:child.id}};
+  const write=(profile?:unknown)=>{fs.writeFileSync(path.join(f.source,'request.json'),JSON.stringify(f.request));fs.writeFileSync(path.join(f.source,'result.json'),JSON.stringify({...f.result,requestSha256:sha(canonicalJson(f.request)),...(profile?{profile}:{})}));};
+  write();const baseline=f.prepare(),oldPlan=JSON.parse(fs.readFileSync(path.join(f.out,'private/source-native-app/operations',baseline.id,'plan.json'),'utf8')).plan;
+  assert.equal(oldPlan.tokenInput.modes[0].nativeModeName,'Selected');
+  const profile={sha256:'b'.repeat(64),conventions:[option]};write(profile);
+  assert.throws(f.prepare,/session-input-changed/);
+  const out=path.join(f.root,'captured-mode'),ready=prepareNativeSession(f.source,out,f.selection);
+  const saved=JSON.parse(fs.readFileSync(path.join(out,'session.json'),'utf8'));
+  assert.deepEqual(saved.request.nativeProfile,profile);
+  const plan=JSON.parse(fs.readFileSync(path.join(out,'private/source-native-app/operations',ready.id,'plan.json'),'utf8')).plan;
+  assert.deepEqual(plan.tokenPreparation.variables,oldPlan.tokenPreparation.variables);
+  assert.equal(plan.tokenInput.modes[0].tokenTreeRevision,oldPlan.tokenInput.modes[0].tokenTreeRevision);
+  assert.deepEqual([plan.tokenInput.modes[0].sourceMode,plan.tokenInput.modes[0].brand,plan.tokenInput.modes[0].nativeModeName],['light','default',name]);
+  assert.equal(prepareNativeSession(f.source,out,f.selection).id,ready.id);
+  const host=nativeFixtureHost();host.figma.fileKey=f.selection.fileKey;
+  Object.getPrototypeOf(host.figma.currentPage).setExplicitVariableModeForCollection=function(c:any,mode:string){this.explicitVariableModes={...this.explicitVariableModes,[c.id]:mode};};
+  let identity:any;
+  for(const phase of ['token-create','token-readback','component-create','component-readback'] as const){
+   const result=await host.run(ready.jobs.dispatch(ready.id,phase));
+   if(phase==='token-create')identity=(result.result as any).creationIdentity;
+   ready.jobs.accept(ready.id,result);
+  }
+  assert.equal(ready.jobs.get(ready.id).phase,'component-structure-observed');
+  host.collections[0].renameMode(identity.modes[0].modeId,'Wrong');
+  const read=JSON.parse(JSON.stringify(await vm.runInNewContext(`(async()=>{${emitNativeTokenContextReadbackScript(plan.tokenInput,identity)}})()`,{figma:host.figma})));
+  assert.equal(verifyNativeTokenContextReceipt({input:plan.tokenInput,expectedIdentity:identity,receipt:read.receipt}).status,'refused');
+  fs.rmSync(f.source,{recursive:true});assert.equal(prepareNativeSession(undefined,out,f.selection).id,ready.id);
+ }
+});
+
+test('captured mode selection refuses missing, malformed and conflicting used provenance before reservation',t=>{
+ const f=fixture(t),tokens:any=f.request.tokens;
+ let index=0;
+ const refuses=(pattern:RegExp)=>{const out=path.join(f.root,'refused-'+index++);assert.throws(()=>prepareNativeSession(f.source,out,f.selection),pattern);
+  const operations=path.join(out,'private/source-native-app/operations');assert.deepEqual(fs.existsSync(operations)?fs.readdirSync(operations):[],[]);};
+ const source={variableId:'ink',collectionId:'source-col',modeId:'mode',modeName:'Dark',scope:'selected-mode',tier:'unspecified'};
+ for(const value of [undefined,null,[],{}, {...source,modeName:' '},{...source,scope:'all-modes'}, {...source,modeId:''}]){
+  tokens.primitives.ink.$extensions=value===undefined?{}:{'ds-contracts-source':value};
+  fs.writeFileSync(path.join(f.source,'request.json'),JSON.stringify(f.request));
+  fs.writeFileSync(path.join(f.source,'result.json'),JSON.stringify({...f.result,requestSha256:sha(canonicalJson(f.request)),profile:{sha256:'b'.repeat(64),conventions:['native-captured-mode-name']}}));
+  refuses(/prepared-native-captured-mode-(invalid|missing)/);
+ }
+ for(const change of [{modeName:'Light'},{modeId:'other'},{variableId:'ink',collectionId:'other-col',modeId:'other'}]){
+  tokens.primitives.ink.$extensions={'ds-contracts-source':source};
+  tokens.semantic.labelInk={$type:'color',$value:'{ink}',$extensions:{'ds-contracts-source':{...source,variableId:'label',...change}}};
+  f.request.contracts[0].anatomy.root.parts.label.tokens.color='{labelInk}';
+  fs.writeFileSync(path.join(f.source,'request.json'),JSON.stringify(f.request));
+  fs.writeFileSync(path.join(f.source,'result.json'),JSON.stringify({...f.result,requestSha256:sha(canonicalJson(f.request)),profile:{sha256:'b'.repeat(64),conventions:['native-captured-mode-name']}}));
+  refuses(/prepared-native-captured-mode-conflict/);
+ }
+});
 
 test('native profile selection is strict, pinned through resume, and isolated in cached plans',t=>{
  const f=fixture(t),option='native-inferred-text-style-as-variables';

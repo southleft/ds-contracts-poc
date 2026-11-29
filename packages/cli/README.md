@@ -33,6 +33,12 @@ profile hash into the native session. Text keeps its variable aliases; authored
 text-style identities retain their existing refusal. A resumed session keeps its
 original profile selection. This does not establish behavior or API equivalence.
 
+Add `native-captured-mode-name` to retain the captured mode label on the prepared
+native collection. The allocated tokens and their alias dependencies must carry
+one consistent selected mode name; missing or conflicting evidence refuses before
+allocation. The explicit `--mode` and brand still select values. This preserves
+the label only, not original mode IDs, other modes, token tiers or collection layout.
+
 The `native-checkable-behavior` profile convention retains an authored label-wrapped
 checkbox's input, enum/text properties and toggle callback through native capture.
 It refuses malformed declarations and missing or interactive dependencies. It does

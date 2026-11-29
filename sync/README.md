@@ -67,10 +67,10 @@ not their own re-serialization.
 | `ds-contracts figma publish` | code→canvas | contractHash per bundled contract at publish time, `pendingApply: true` — the canvas half is pending until a designer applies; cleared by the apply-side record or a confirming `observe --update` |
 | `npm run sync -- record --from-receipt <receipt.json>` | code→canvas | fileKey + setNodeId + v6 from a console-loop generation receipt — the verb the generate loops call after a receipt lands |
 | `npm run sync -- seed` | code→canvas | all committed console-loop receipts (first-party + foreign corpora), provenance `seeded-from-receipts` |
-| `npm run sync:observe -- --update` | (evidence only) | observation baselines for in-sync rows; adopts a post-publish restamp (clearing `pendingApply`, loudly); drops, by name, a baseline under a grammar the mapper no longer speaks on rows it cannot re-baseline |
-| `npm run sync:observe -- --repin id[,id…]` | (code half only) | the contract bytes moved by **bookkeeping** (a schema codemod, an anchor re-point) and the canvas provably did not — the observed stamp equals the ledger's — so `contractHash` is re-pinned to the current bytes and a fresh baseline recorded. **Refuses** any row whose stamp differs, is absent or is incomparable: that row needs `--adopt` or a re-apply, never a quiet re-pin |
-| `npm run sync:observe -- --adopt id[,id…] [--note …] [--evidence …]…` | canvas→code | the canvas is the truth for these rows: current contract hash + observed stamp + fresh baseline, `pendingApply` cleared, provenance `observe`, and a `decision` of kind **adopt** (note + evidence lines, bound to the facts adopted). The after-merge step of a spine PR, and the record for a write nobody ledgered (a plugin apply, a rebuild whose receipt never reached `sync record`). Explicit ids only — never "all" |
-| `npm run sync:observe -- --decide <id> --kind pending-reapply\|pending-restamp\|pending-reconcile --note <why> --command <exact command> [--evidence …]…` | (decision only) | records a **human decision** on a drifted row that automation may not resolve (a Figma write to a non-scratch file; a choice between two truths). The record does not change; the row stops counting as *undecided* (WARN instead of red on the scheduled lane) and is listed in `sync/PENDING.md` with the command. Bound to the facts observed now — if the contract hash, stamp or dump fingerprint moves again the decision is **stale** and the row is undecided again. Refuses an in-sync row and kind `adopt` (that is `--adopt`) |
+| `npm run sync -- observe --update` | (evidence only) | observation baselines for in-sync rows; adopts a post-publish restamp (clearing `pendingApply`, loudly); drops, by name, a baseline under a grammar the mapper no longer speaks on rows it cannot re-baseline |
+| `npm run sync -- observe --repin id[,id…]` | (code half only) | the contract bytes moved by **bookkeeping** (a schema codemod, an anchor re-point) and the canvas provably did not — the observed stamp equals the ledger's — so `contractHash` is re-pinned to the current bytes and a fresh baseline recorded. **Refuses** any row whose stamp differs, is absent or is incomparable: that row needs `--adopt` or a re-apply, never a quiet re-pin |
+| `npm run sync -- observe --adopt id[,id…] [--note …] [--evidence …]…` | canvas→code | the canvas is the truth for these rows: current contract hash + observed stamp + fresh baseline, `pendingApply` cleared, provenance `observe`, and a `decision` of kind **adopt** (note + evidence lines, bound to the facts adopted). The after-merge step of a spine PR, and the record for a write nobody ledgered (a plugin apply, a rebuild whose receipt never reached `sync record`). Explicit ids only — never "all" |
+| `npm run sync -- observe --decide <id> --kind pending-reapply\|pending-restamp\|pending-reconcile --note <why> --command <exact command> [--evidence …]…` | (decision only) | records a **human decision** on a drifted row that automation may not resolve (a Figma write to a non-scratch file; a choice between two truths). The record does not change; the row stops counting as *undecided* (WARN instead of red on the scheduled lane) and is listed in `sync/PENDING.md` with the command. Bound to the facts observed now — if the contract hash, stamp or dump fingerprint moves again the decision is **stale** and the row is undecided again. Refuses an in-sync row and kind `adopt` (that is `--adopt`) |
 | `npm run sync -- pending` | (render only) | regenerates `sync/PENDING.md` from the ledger, offline and byte-stable (`sync:ledger:check` refuses a stale one; every `--adopt` / `--decide` and every spine run regenerates it too) |
 
 The CLI writers are **opt-in**: they record only when `sync/ledger.json`
@@ -91,9 +91,9 @@ replaced.
 ## `sync observe` — the drift arithmetic
 
 ```
-npm run sync:observe                         # live: every fileKey in the ledger (FIGMA_TOKEN, e.g. source .env)
-npm run sync:observe -- --file-key <KEY>     # live, one file
-npm run sync:observe -- --fixture sync/fixtures/canvas.rest.fixture.json \
+npm run sync -- observe                         # live: every fileKey in the ledger (FIGMA_TOKEN, e.g. source .env)
+npm run sync -- observe --file-key <KEY>     # live, one file
+npm run sync -- observe --fixture sync/fixtures/canvas.rest.fixture.json \
                         --ledger sync/fixtures/ledger.fixture.json       # offline, committed fixture
 ```
 
@@ -134,9 +134,9 @@ record — the record IS the set↔contract link.
 ## `sync:spine` — the one-shot drift spine (STEP 2)
 
 ```
-npm run sync:spine                               # live plan (report-only)
-npm run sync:spine -- --only polaris.avatar --open-pr   # ONE real PR (gh CLI auth)
-npm run sync:spine -- --fixture sync/fixtures/canvas.rest.fixture.json \
+npx tsx sync/spine.ts                               # live plan (report-only)
+npx tsx sync/spine.ts --only polaris.avatar --open-pr   # ONE real PR (gh CLI auth)
+npx tsx sync/spine.ts --fixture sync/fixtures/canvas.rest.fixture.json \
                       --ledger sync/fixtures/ledger.fixture.json        # offline twin
 ```
 
@@ -185,7 +185,7 @@ repository secret — the owner
 configures it; when absent the lane **skips by name** and stays green (a
 missing credential must never impersonate drift). Set the repository variable
 `SYNC_SPINE_OPEN_PR=true` to let the scheduled run open PRs (1 per run,
-cursor/branch-deduplicated). `sync:spine` itself is EXCLUDED by name in
+cursor/branch-deduplicated). The live command runs directly through tsx, outside
 `.github/scripts/lane-coverage.ts`; the committed twin is the fixture-mode
 eval below.
 
@@ -210,7 +210,7 @@ eval below.
   fingerprint-marker PR body; in-sync scope → the spine plans nothing;
   already-PR'd cursor → skipped by name (the conflict sibling still pulls);
   code-ahead → the "canvas is behind" row + regenerated bundle.
-- Live observation/pull/spine (`npm run sync -- observe`, `npm run sync -- pull`, `npm run sync:spine`)
+- Live observation/pull/spine (`npm run sync -- observe`, `npm run sync -- pull`, `npx tsx sync/spine.ts`)
   need `FIGMA_TOKEN` and are run by hand or on the scheduled lane — the
   fixture gates above are their committed twins.
 

@@ -49,8 +49,7 @@
 #
 # NOT A PR GATE. This lane is scheduled, needs a secret and the live Figma
 # API, and its red means "the canvas moved", not "this commit is wrong" — so
-# `sync:spine` is EXCLUDED by name in .github/scripts/lane-coverage.ts and the
-# spine is invoked via tsx here. The committed twin that DOES gate every PR
+# the spine is invoked directly via tsx here. The committed twin that DOES gate every PR
 # is the fixture-mode eval `sync-spine-drift` (npm run eval -- --only
 # sync-spine) plus sync:ledger:check in the fast lane.
 name: sync-spine
