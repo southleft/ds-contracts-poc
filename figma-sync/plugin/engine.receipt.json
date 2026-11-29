@@ -1,7 +1,7 @@
 {
   "note": "Engine-bundle release receipt — scripts/build-plugin-zip.mjs --release (the release path) refuses to package when a fresh bundle of figma-sync/plugin/engine/entry.ts (core barrel + baked tokens/contracts/icons) no longer matches this receipt; other builds report the move. Re-recorded at release time only: node scripts/build-plugin-zip.mjs --update-engine-receipt",
-  "inputHash": "22f7388ee139fdf66a18d24ad94408b182bffc4f3eec81b08492dd9f4b8b22c5",
-  "minifiedBytes": 2705678,
+  "inputHash": "c35a6ca8eb5b0d478fc30145570788db74e82cb4393aec6f4a9e5486b046514f",
+  "minifiedBytes": 2705991,
   "inputFiles": 339,
   "esbuild": "0.28.1"
 }

@@ -111,6 +111,49 @@ test('explicit button policies refuse direct, slotted and transitive interactive
   assert.throws(() => settleInteractiveContent([{ setName: 'Action', contract: c, notes: [], childStubs: [passive] }], map), /FIGMA_BUTTON_DEPENDENCY_UNRESOLVED/);
   assert.throws(() => settleInteractiveContent([{ setName: 'Action', contract: c, notes: [] }], new Map()), /FIGMA_BUTTON_DEPENDENCY_UNRESOLVED/);
 });
+
+test('unresolved button dependencies retain skipped capture context without changing admission', async () => {
+  const parent = fixture();
+  const child = ContractSchema.parse({ ...parent, id: 'probe.passive', name: 'PassiveDependency', props: [],
+    semantics: { element: 'span' }, anatomy: { root: { text: 'Passive' } } });
+  parent.anatomy.root = { parts: { label: { text: 'Save' }, dependency: { component: { id: child.id } } } };
+  const map = new Map([[parent.id, parent], [child.id, child]]), { figma, root } = createFigmaMock();
+  const context = vm.createContext({ figma, console: { log() {}, warn() {}, error() {} } });
+  const run = (s: string) => vm.runInContext(`(async()=>{${s}\n})()`, context, { timeout: 20000 });
+  await run(engine.buildComponentScript(child, map)); await run(engine.buildComponentScript(parent, map));
+  const nodes = [parent, child].map(c => root.findOne((n: any) =>
+    n.getSharedPluginData?.('ds_contracts', 'contractId') === c.id && ['COMPONENT_SET', 'COMPONENT'].includes(n.type)));
+  assert(nodes.every(Boolean));
+  const captured = JSON.parse(JSON.stringify(await run(readFileSync('extract/figma/dump.plugin.js', 'utf8')
+    .replace(/^const TARGET_SETS = \[[^\n]*\];$/m, `const TARGET_SETS = ${JSON.stringify(nodes.map(n => n.name))};`))));
+  const dump = Object.fromEntries(nodes.map(n => [n.name, captured[n.name]]));
+  const options = { corpus: tokenCorpusFromJson({ primitives: {}, semantic: {}, light: {}, brandDefault: {} }),
+    contractIdByName: new Map([[child.name, child.id]]), projectionMode: 'exact' as const, mintUnbound: true };
+  const good = proposeBatchFromDump(dump, options);
+  assert.equal(good.proposals.length, 2); assert.deepEqual(good.skipped, []);
+  const message = (d: typeof dump) => {
+    try { proposeBatchFromDump(d, options); } catch (e) { assert(e instanceof Error); return e.message; }
+    assert.fail('Unresolved dependency must refuse');
+  };
+  const missing = { ...dump }; delete missing[nodes[1].name];
+  const original = message(missing);
+  assert.equal(original, `FIGMA_BUTTON_DEPENDENCY_UNRESOLVED:${child.id}`);
+  const malformed = structuredClone(dump); malformed[nodes[1].name].variants = [];
+  const diagnostic = message(malformed);
+  assert.equal(diagnostic.split('\n')[0], original);
+  assert(diagnostic.includes(`Set "${nodes[1].name}" could not be proposed:`));
+  assert.match(diagnostic, /Skipped captured sets \(batch context, not a causal match\):/);
+  assert.equal(message(Object.fromEntries(Object.entries(malformed).reverse())), diagnostic);
+  const unrelated = { ...missing, Other: { setName: 'Other', type: 'COMPONENT', variants: [] },
+    Another: { setName: 'Another', type: 'COMPONENT', variants: [] } };
+  assert(message(unrelated).includes('Set "Other" could not be proposed:'));
+  assert.match(message(unrelated), /batch context, not a causal match/);
+  assert.equal(message(Object.fromEntries(Object.entries(unrelated).reverse())), message(unrelated));
+  const corrupt = structuredClone(unrelated); corrupt[nodes[0].name].semantics = null;
+  assert.match(message(corrupt), /^FIGMA_BUTTON_BEHAVIOR_METADATA_INVALID:/);
+  assert(!message(corrupt).includes('Skipped captured sets'));
+  assert.deepEqual(proposeBatchFromDump(dump, options), good);
+});
 test('native round trip retains the explicit policy and complete aliased input without state promotion', async () => {
   const c = fixture(), live = await native(c), set = await live.dump(), before = structuredClone(set), back = propose(set);
   assert.deepEqual(back.semantics.button, c.semantics.button);
