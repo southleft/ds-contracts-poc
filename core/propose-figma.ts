@@ -1,4 +1,5 @@
 import { readButtonStamp, restoreButtonStamp } from './figma-button-behavior.js';
+import {readCheckableStamp,restoreCheckableStamp,assertCheckableDependencies} from './figma-checkable-behavior.js';
 import { containStrokeFlow } from './fixed-stroke-layout.js';
 import type { resolveButtonProfile } from './figma-button-profile.js';
 import {promoteNestedDrawingInk,nestedDrawingInkTarget,type DrawingInkOwner} from './nested-drawing-ink.js';
@@ -1241,6 +1242,7 @@ export function settleInteractiveContent(
   const nameOf = (c: ContractLike, id: string) => displayName.get(c as object) ?? (typeof c.name === 'string' ? c.name : id);
   for (const p of proposals) {
     const c = p.contract as ContractLike;
+    assertCheckableDependencies(c, contractsById, stubs);
     if (!c.semantics?.button) continue;
     const hit = interactiveContentOf((c.anatomy ?? {}).root, contractsById, child => {
       if (stubs.has(child as object)) throw Error(`FIGMA_BUTTON_DEPENDENCY_UNRESOLVED:${String(child.id)}`);
@@ -17312,6 +17314,7 @@ function stripNonScalarAppliedProps(set: DumpSet, receipts: string[], originalKe
 /** Design → contract for ONE set. The sparse-matrix inference fence is
  *  module state armed inside the proposal; this door saves and restores it so
  *  one set's undrawn combinations can never fence another's inferences. */
+const checkableBatchOptions = new WeakSet<object>();
 export function proposeFromDump(
   set: DumpSet,
   opts: Parameters<typeof proposeFromDumpFenced>[1],
@@ -17533,6 +17536,7 @@ function proposeFromDumpFencedImpl(
     if (!Object.hasOwn(set.variants, index)) throw Error('figma-source-children-incomplete');
     completeSourceChildren(set.variants[index]);
   }
+  const retainedCheckable = readCheckableStamp(set,conventionSet(opts.conventions).has("native-checkable-behavior"));
   const structuralAvailabilitySource=set;
   if(set.detachedSnapshot){
     const s=set.detachedSnapshot;
@@ -17633,7 +17637,7 @@ function proposeFromDumpFencedImpl(
   if (profileButton) proposalInputNames[profileButton.axis.property] = profileButton.axis.propName;
   const nameOptions = { propertyNames: proposalInputNames };
   const retainedButton = profileButton ?? readButtonStamp(set);
-  const typedAxes = [...readCodeValueAxes(set), ...(retainedButton ? [retainedButton.axis] : [])];
+  const typedAxes = [...readCodeValueAxes(set), ...(retainedButton ? [retainedButton.axis] : []), ...(retainedCheckable?.axes ?? [])];
   const retainedApi = set.codeValueAxes && typeof set.codeValueAxes === 'object' && (set.codeValueAxes as { version?: unknown }).version === 2
     ? readFigmaStateApi((set.codeValueAxes as { stateApi?: unknown }).stateApi, set, typedAxes) : undefined;
   const unsetAxes = readUnsetVariantAxes(set);
@@ -19714,6 +19718,7 @@ function proposeFromDumpFencedImpl(
   lowerUnsetProposal(contract, unsetAxes.map(a => ({ ...a, internalValue: camel(a.unsetValue) })));
   restoreCodeValueAxes(contract, typedAxes);
   restoreButtonStamp(contract, retainedButton);
+  restoreCheckableStamp(contract, retainedCheckable, opts.contractsById, checkableBatchOptions.has(opts));
   if (retainedSelection) {
     restoreFigmaSelectionApi(contract, retainedSelection, opts.contractsById);
     ctx.notes.push('retained-selection-api: explicit identities, input aliases and panel relationships recovered from validated non-executable metadata; paint and content come from the capture, not retained source anatomy; native behavior is not certified');
@@ -20609,7 +20614,9 @@ function proposeBatchFromDumpInternal(
     visitingSets.delete(name);scheduledSets.add(name);dependencyOrdered.push([name,value]);
   };
   for(const [name,value]of visibilityFirst)if(isDumpSet(value)&&value.variants.some(v=>v.nodeId&&demandedMains.has(v.nodeId)))schedule(name);
-  // Preserve the preexisting treatment of unrelated sets and cyclic captures.
+  const outputOrder=new Map([...dependencyOrdered,...visibilityFirst.filter(([name])=>!scheduledSets.has(name))].map(([name],i)=>[name,i]));
+  for(const [name,value]of visibilityFirst)if(isDumpSet(value)&&readCheckableStamp(value,conventionSet(opts.conventions).has('native-checkable-behavior')))schedule(name);
+  // Compile declared dependencies first while preserving the caller's output order.
   for(const [name,value]of visibilityFirst)if(!scheduledSets.has(name))dependencyOrdered.push([name,value]);
   for (const [name, value] of dependencyOrdered) {
     if (name === '_provenance' || !isDumpSet(value)) continue;
@@ -20630,6 +20637,7 @@ function proposeBatchFromDumpInternal(
       const retainObservedRootPaint=!!setOpts.stampsObservable && !!opts.fileKey && !!value.key &&
         value.variants.some(v=>v.nodeId && rootPaintDemands.get(value.key!)?.has(v.nodeId));
       const proposalOpts = suppliedVisibilityOwner || value.contractId ? {...setOpts,visibilityDemands:[],shapeFillDemands:[],textColorDemands:[],characterDemands:[],imageDemands:[],textAppearanceDemands:[]} : {...setOpts,retainObservedRootPaint};
+      checkableBatchOptions.add(proposalOpts);
       const proposal = { setName: name, ...(declarations?.has(name)
         ? proposeDeclaredDrawnCandidate(value, proposalOpts, declarations.get(name)).proposal
         : proposeFromDump(value, proposalOpts)) };
@@ -20798,7 +20806,7 @@ function proposeBatchFromDumpInternal(
       proposals.push(proposal);
     } catch (e) {
       if(e instanceof Error&&e.message.startsWith('NATIVE_PUBLIC_NAME_COLLISION:'))throw e;
-      if (e instanceof Error && e.message.startsWith('FIGMA_BUTTON_BEHAVIOR_METADATA_INVALID:')) throw e;
+      if (e instanceof Error && (e.message.startsWith('FIGMA_BUTTON_BEHAVIOR_METADATA_INVALID:') || e.message.startsWith('FIGMA_CHECKABLE_METADATA_INVALID:'))) throw e;
       if (opts.buttonDeclaration && opts.buttonDeclaration.nodeId === value.nodeId) throw e;
       const plain = plainWordsProposalError(e);
       skipped.push({
@@ -20834,7 +20842,7 @@ function proposeBatchFromDumpInternal(
     const set = (dump as Record<string, unknown>)[p.setName];
     if (isDumpSet(set)) settleUaPadding(p, set);
   }
-  return { proposals, skipped, notes };
+  return { proposals: proposals.sort((a,b)=>outputOrder.get(a.setName)!-outputOrder.get(b.setName)!), skipped, notes };
 }
 
 /** Profile convention observed-swap-default-drawn (core/profile-conventions.ts).

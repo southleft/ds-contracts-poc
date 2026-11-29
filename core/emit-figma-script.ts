@@ -42,6 +42,7 @@ import { lowerPaddingBoxBackground } from './figma-background-clip.js';
 import { materializeFlowRows, type GridFlowRows } from './grid-flow-rows.js';
 import { prepareNativeContractComparison, nativeContractComparisonRuntime, type NativeContractComparisonInput, type NativeContractSampleIdentity } from './native-contract-comparison.js';
 import { buttonStamp, buttonRetirementGuard, type ButtonStamp } from './figma-button-behavior.js';
+import {checkableStamp,checkableRetirementGuard} from './figma-checkable-behavior.js';
 import { codeValueAxes, type CodeValueAxes } from './figma-code-values.js';
 import { componentLookupValue } from './code-values.js';
 import { prepareNativePreparedLibraryComponent, type NativePreparedLibrarySource } from './native-prepared-library.js';
@@ -7970,7 +7971,7 @@ function compileComponentDataInner(contract: Contract, byId: Map<string, Contrac
       : contract.anatomy.root.layout?.display === 'grid'
       ? { version: 2 as const, property: slotFigmaProperty(contract.anatomy.root.slot), display: 'grid' as const }
       : { version: 1 as const, property: slotFigmaProperty(contract.anatomy.root.slot), ...(contract.anatomy.root.layout?.display === 'inline-flex' ? { display: 'inline-flex' as const } : {}) } } : {}),
-    ...(codeValueAxes(contract) ? { codeValueAxes: codeValueAxes(contract) } : {}),
+    ...(codeValueAxes(contract) && !(input.conventions?.has("native-checkable-behavior") && checkableStamp(contract, byId)) ? { codeValueAxes: codeValueAxes(contract) } : {}),
     boolProps: boolPropsData,
     textProps: textOnlyProps,
     fontStyles: [...fontStyles],
@@ -7999,6 +8000,7 @@ function compileComponentDataInner(contract: Contract, byId: Map<string, Contrac
       ? {
           semantics: {
             ...buttonStamp(contract),
+            ...(input.conventions?.has("native-checkable-behavior") && checkableStamp(contract, byId) ? {checkable:checkableStamp(contract, byId)} : {}),
             ...(contract.semantics.element ? { element: contract.semantics.element } : {}),
             ...(contract.semantics.role ? { role: contract.semantics.role } : {}),
           },
@@ -11882,7 +11884,7 @@ ${opts.nativeComparisons ? NATIVE_COMPARISONS_RUNTIME : ''}async function syncOn
       key: existing.key,
     };
   }
-${buttonRetirementGuard(datas.some(d => !!d.semantics?.button))}${opts.propertyAmends ? '  return await amendInstanceProperties(existing,C,INSTANCE_PROPERTY_AMENDS.find(p=>p.before.contractId===C.contractId));\n' : ''}  // Retiring/renaming an internal omission option must not leave its retained
+${buttonRetirementGuard(datas.some(d => !!d.semantics?.button))}${checkableRetirementGuard()}${opts.propertyAmends ? '  return await amendInstanceProperties(existing,C,INSTANCE_PROPERTY_AMENDS.find(p=>p.before.contractId===C.contractId));\n' : ''}  // Retiring/renaming an internal omission option must not leave its retained
   // history eligible to become a public enum option. Refuse before ANY writes
   // to this target. A new lineage is required; owner history is never deleted.
   if (existing) {

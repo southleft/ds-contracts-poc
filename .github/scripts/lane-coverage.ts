@@ -168,9 +168,6 @@ const EXCLUDED: Record<string, string> = {
   "root:mint:code:check":
     "Superseded surface kept for the code-side mint path; core/mint-check.ts (mint:check, full lane) " +
     "is the gate the minting invariants are pinned in. Listed here so its absence is visible.",
-  "root:console-loop:evidence:check":
-    "Subsumed: console-loop:all:evidence:check (fast lane) runs this first-party lane plus all six " +
-    "others through the aggregator without short-circuit; the per-lane scripts remain for local triage.",
   "root:fidelity:uui:fresh":
     "Byte-compares renders/fidelity.json against a re-derivation whose kernel runs canvas drawImage " +
     "resampling inside Chromium, so its byte-identity across OSes is UNVERIFIED (catalog-visual keeps " +
