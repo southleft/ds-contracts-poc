@@ -263,6 +263,11 @@ A green check is printed only when every variant passed.
 - **A Chromium for the check:** `npx playwright-core@1.61.1 install chromium` (the version this CLI pins; the command prints the exact line when the browser is missing). On Linux, add `--with-deps` for the system libraries. Without a Chromium the command packages anyway, prints NOT CHECKED and exits 0.
 - **`FIGMA_TOKEN`**, a Figma personal access token with file read access, from the environment only. Required for `--url`. With `--dump`, it lets the check fetch Figma's images.
 
+Use `--pinned` to run the existing consumer check in the source reader's pinned
+Docker browser, including its fractional font-rendering settings. This avoids
+host-dependent hinted text advances. Docker and the Chromium prerequisite above
+are both required; references, scoring and limits are unchanged.
+
 **Known limit:** the reference repo's demo contracts and tokens are bundled with the engine and still inform name linking and nearest-token matching, exactly as they do in the in-repo command. A set named like a demo component can link to it. The generated package ships only the tokens its components reach.
 
 ## React → Figma: `react-to-figma`

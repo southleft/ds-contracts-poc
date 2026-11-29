@@ -91,7 +91,7 @@ if (process.argv[1] && /(^|[\\/])figma-to-react\.(m?[tj]s)$/.test(path.resolve(p
       + '  After packaging, the generated package is checked against the design (design:consumer:check) and each\n'
       + '  variant is reported pass / FAIL / unverified; any FAIL exits 1 unless --allow-failures is given.\n'
       + '  An unknown flag is refused. Outside this repository: npx @ds-contracts/cli figma-to-react (same flags but\n'
-      + '  --expect-request and --pinned).');
+      + '  --expect-request).');
     process.exit(2);
   }
   lib.runFigmaToReact({ dump, url, out: out!, name: flag('--name'), expectRequest: flag('--expect-request'), fonts, nativeStrokes, ...(capture ? { capture } : {}), ...(profile ? { profile } : {}), ...(into ? { into } : {}), pinned: process.argv.includes('--pinned'), allowFailures: process.argv.includes('--allow-failures') },

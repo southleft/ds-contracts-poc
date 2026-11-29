@@ -130,6 +130,8 @@ test('flags: exactly one of --url and --dump, and --out', () => {
     { dump: 'd', out: 'o', name: undefined, profile: 'p.json', into: 'src/components', allowFailures: false });
   assert.throws(() => parseFigmaToReactArgs(['--dump', 'd', '--out', 'o', '--profile']), /--profile needs a value/);
   assert.throws(() => parseFigmaToReactArgs(['--dump', 'd', '--out', 'o', '--into']), /--into needs a value/);
+  assert.deepEqual(parseFigmaToReactArgs(['--dump', 'd', '--out', 'o', '--pinned']),
+    { dump: 'd', out: 'o', name: undefined, pinned: true, allowFailures: false });
 });
 
 test('--profile is read and an unknown convention refused by name before the engine loads or anything is written', async t => {
