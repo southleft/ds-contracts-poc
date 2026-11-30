@@ -6,6 +6,7 @@ import { writeFileSync, mkdirSync, existsSync, unlinkSync, readdirSync } from "n
 import path from "node:path";
 import { canonical, hash, values, sourceComparisons, makePlan } from "./surface.mjs";
 import { gapGeometry } from "./gap-geometry.mjs";
+import { profileInspection } from "./profile-inspection.mjs";
 import { capture } from "./capture.mjs";
 import { emitSystem } from "./figma.mjs";
 import { planWriteback, applyWriteback } from "./writeback.mjs";
@@ -24,9 +25,15 @@ export async function runRoundtrip(
     flags[key] = args[i + 1];
   }
   assert(
-    ["start", "accept", "read", "review", "apply", "refresh", "status", "sync", "discard"].includes(action),
-    "roundtrip action: start | sync | accept | read | review | apply | refresh | status | discard",
+    ["inspect", "start", "accept", "read", "review", "apply", "refresh", "status", "sync", "discard"].includes(action),
+    "roundtrip action: inspect | start | sync | accept | read | review | apply | refresh | status | discard",
   );
+  if (action === "inspect") {
+    assert(flags.profile, "--profile required");
+    assert(Object.keys(flags).every(key => ["profile", "root"].includes(key)), "inspect accepts only --profile and --root");
+    log(profileInspection(json(path.resolve(flags.profile)), flags.root ?? process.cwd()));
+    return 0;
+  }
   const dir = path.resolve(flags.session ?? flags.out ?? "");
   assert(flags.session || flags.out, "--session or --out required");
   const stateFile = path.join(dir, "session.json");

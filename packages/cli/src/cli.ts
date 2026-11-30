@@ -36,6 +36,7 @@ Commands:
   review --prepared <dir> --capture <json>    export a portable component comparison from supplied
           [--fonts <manifest>] --out <json>  inputs; no conversion, network access or new verdict.
           [--source-session <dir>]          attach pinned authored source from its ready session.
+  roundtrip inspect --profile <file>          inspect declarations without executing source.
   roundtrip start --profile <file> --out <dir>  capture a declared React component and begin a
   roundtrip <action> --session <dir>           system-aware, reviewed token round trip.
                                               Actions: sync, accept, read, review, apply, refresh, status, discard.
@@ -172,6 +173,7 @@ ds-contracts <command> --help prints that command's section from this reference.
 const COMMAND_HELP: Record<string, string> = {
   roundtrip: `ds-contracts roundtrip — a declared React component, native Figma and reviewed source edits
 
+  inspect --profile <profile.json> [--root <source root>]
   start --profile <profile.json> --out <session> [--root <source root>]
   sync --session <session> [--port 9232|9231]
   accept --session <session> --snapshot <Figma result.json>
@@ -182,12 +184,14 @@ const COMMAND_HELP: Record<string, string> = {
   status --session <session>
   discard --session <session>
 
+Inspect reads declared files, token aliases and dependencies without running builds,
+source, Docker or Figma. It does not check exports, selectors, rendered styles or behavior.
 Capture uses the source component, stylesheet and supplied font in pinned Chromium (Docker).
 Start, apply and refresh prepare a guarded Figma program. Use sync, then Connect and run
 in the plugin's Advanced tab, to exchange it and verify the result automatically.
 Sync on a ready session reviews canvas changes. Apply requires the reviewed digest.
 Read and accept support a manual JSON handoff. Discard cancels an unapplied review.
-Only declared source-backed color and positive px font-size values and aliases can be
+Only declared source-backed color, positive px font-size and supported gap tokens and aliases can be
 written back. Other canvas edits, unmodeled reflow and missing dependencies are refused.
 Behavior remains in the original React source.
 This opt-in workflow requires an explicit profile. It does not qualify arbitrary components.`,
