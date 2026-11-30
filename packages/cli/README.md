@@ -1,5 +1,8 @@
 # @ds-contracts/cli
 
+New to this repository? Follow [Start with your design system](../../GETTING-STARTED.md)
+for the clone/download, four-package build, matching Figma companion and both entry paths.
+
 To inspect an existing `figma-to-react` output in the component comparison page:
 
 ```sh
@@ -40,9 +43,9 @@ The server binds only to `127.0.0.1`; `--port <number>` selects a port. Generati
 runs locally using the installed toolchain. Keep 50 GB free in the current working
 directory. Temporary packages live there while the server runs and are removed
 when you stop it with Ctrl+C. Download any package you want to keep before stopping.
-Choose **Save contract draft** to download your edits alongside the unchanged
+Choose **Download review draft** to download your edits alongside the unchanged
 baseline, capture, system conventions, dependencies and font notices. Reopening
-that file restores the draft; **Reset to captured contract** explicitly selects
+that file restores the draft; **Restore captured contract** explicitly selects
 the baseline. Temporary React props and state are not saved. These edits do not
 update Figma or source code.
 
@@ -68,6 +71,8 @@ A CLI for inspecting contracts, generating code, and reviewing supported changes
 between React and Figma. This source candidate is unpublished. Browser-backed
 commands use the installed capture dependencies; the commands below use a locally
 built package, not npm's older `next` release.
+
+## Import conventions
 
 Figma imports preserve verified color and numeric variable alias chains in the
 selected native context. Numeric units require a matching variable consumer and
@@ -318,14 +323,17 @@ still undergo the same projection checks. React continues to own interaction beh
 
 ## Figma → React: `figma-to-react`
 
-A Figma component set becomes an installable React package, checked against the design. No clone of the reference repo is needed:
+A Figma component set becomes an installable React package, checked against the design.
+After the [source setup](../../GETTING-STARTED.md#1-install-the-tools-once), run:
 
 ```sh
-FIGMA_TOKEN=<token> npx @ds-contracts/cli@0.5.0-rc.3 figma-to-react --url "<figma component set link>" --out ./out
-npx @ds-contracts/cli@0.5.0-rc.3 figma-to-react --dump ./dump.json --out ./out
+node "$DS_CONTRACTS_CLI" figma-to-react --url "<figma component set link>" \
+  --fonts ./fonts.json --pinned --require-pass --out ./out
 ```
 
-The command is new in `0.5.0-rc.3`. A bare `npx @ds-contracts/cli` installs npm's `latest` tag (0.4.0), which does not have it, so name the version. If that version is not on npm yet (publishing is an owner step), build it from a checkout (see [Release status](#release-status)).
+Set `FIGMA_TOKEN` only in the calling process environment; the start guide shows a
+silent prompt in a subshell. Omit `--fonts` only for a component without fonts.
+Use the checkout or a complete maintainer-supplied kit; an npm tag is not this build.
 
 | Flag | Meaning |
 | --- | --- |
@@ -390,7 +398,7 @@ the plugin dump; include its captured dependencies. For example:
 }
 ```
 
-Run `ds-contracts figma-to-react --dump dump.json --profile profile.json --fonts fonts.json --out out`.
+Run `node "$DS_CONTRACTS_CLI" figma-to-react --dump dump.json --profile profile.json --fonts fonts.json --pinned --require-pass --out out` with `FIGMA_TOKEN` in the process environment.
 The complete label map and default must exactly match the capture. List every
 code value and its Figma label in `prop.bindings.figma.values`. This emits a native
 `type="button"` with `onClick`, disabled suppression and loading `aria-busy`;
@@ -505,17 +513,9 @@ npm --prefix packages/cli run build
 node packages/cli/dist/cli.js --help
 ```
 
-To try `figma-to-react` as a user will get it before it is published, pack the
-build (from the checkout root, after the build above) and install the tarball
-in an empty directory outside the checkout:
-
-```sh
-npm pack ./packages/cli --pack-destination /tmp
-mkdir /tmp/try-cli && cp benchmark/inputs/altitude-badge/dump.json /tmp/try-cli/
-cd /tmp/try-cli && npm init -y >/dev/null
-npm install /tmp/ds-contracts-cli-0.5.0-rc.3.tgz
-npx ds-contracts figma-to-react --dump ./dump.json --out ./out
-```
+For an end-to-end trial before publication, use the complete maintainer-supplied
+kit or the [source start guide](../../GETTING-STARTED.md). A CLI tarball alone is
+not a matching four-package distribution or a Figma companion installation.
 
 See the repository [release process](../../docs/27-release-process.md) for pack
 verification, publication approvals, provenance expectations, and rollback.

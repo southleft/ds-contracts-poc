@@ -89,7 +89,6 @@
     "deploy:pin:check": "node scripts/deploy-pin-check.mjs",
     "release-tag:check": "node scripts/release-tag-check.mjs",
     "verify:catalog": "node scripts/verify-catalog-shards.mjs",
-    "adherence:aggregate": "tsx evals/adherence/aggregate.ts",
     "extract:figma": "tsx extract/figma/propose.ts",
     "extract:figma:roundtrip": "tsx extract/figma/roundtrip.ts",
     "extract:figma:base:check": "tsx extract/figma/base-instance-check.ts",
