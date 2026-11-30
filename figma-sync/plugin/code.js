@@ -995,8 +995,8 @@ const R2F_BASE = 'http://localhost:9232';
 const R2F_DRIVER_SHA256 = '6827b14b001a9f95105a9eebea8078991da4481bd181cea8ccf6da4206b598e6';
 async function runReactToFigma(port) {
   const done = (ok, summary) => post({ type: 'r2f-done', ok, summary });
-  if (port != null && ![9231, 9232].includes(port)) return done(false, 'Unsupported runner port');
-  const base = port === 9231 ? R2F_BASE.replace(':9232', ':9231') : R2F_BASE;
+  if (port != null && ![9231, 9232, 9233].includes(port)) return done(false, 'Unsupported runner port');
+  const base = port == null ? R2F_BASE : R2F_BASE.replace(':9232', ':' + port);
   let driver;
   try {
     const res = await fetch(base + '/driver');
@@ -1007,8 +1007,8 @@ async function runReactToFigma(port) {
   }
   const got = sha256Hex(driver);
   if (got !== R2F_DRIVER_SHA256)
-    return done(false, 'r2f-driver-hash-mismatch: the driver on port 9232 has sha256 ' + got.slice(0, 12) + '…, not this plugin\'s pinned ' +
-      R2F_DRIVER_SHA256.slice(0, 12) + '… — nothing was run. Is another process on 9232, or is the plugin older than the runner?');
+    return done(false, 'r2f-driver-hash-mismatch: the driver on ' + base + ' has sha256 ' + got.slice(0, 12) + '…, not this plugin\'s pinned ' +
+      R2F_DRIVER_SHA256.slice(0, 12) + '… — nothing was run. Is another process on this port, or is the plugin older than the runner?');
   post({ type: 'r2f-log', line: 'Connected to the runner; running its programs in "' + figma.root.name + '" (' + (figma.fileKey || 'no file key') + '). Keep this file in front.' });
   figma.notify('React to Figma: running the runner\'s programs…', { timeout: 3000 });
   try {

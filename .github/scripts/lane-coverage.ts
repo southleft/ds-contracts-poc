@@ -109,8 +109,6 @@ const EXCLUDED: Record<string, string> = {
   // private operation journals, which are never committed. Its offline half,
   // react:native:fidelity:check, recomputes every number from the committed bytes
   // and IS laned (fast).
-  "root:react:native:fidelity:record":
-    "needs the private operation archive (hash-chained journals and source inspections that are never committed); its offline half react:native:fidelity:check is laned (fast)",
   "root:react:native:declared:record":
     "needs explicit private journal/source references and a new output directory; its offline half react:native:declared:check is laned (fast)",
   "root:eval":

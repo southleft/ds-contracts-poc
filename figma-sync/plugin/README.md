@@ -160,7 +160,7 @@ Missing or different file identity refuses the source operation.
   updates reads the standing channel — bundle and proposal deliveries
   answer the plugin's `Origin: null`, and the pairing code / read key is
   the auth), `api.github.com` (ONLY the optional Send PR flow; dry run
-  sends nothing), plus dev-only `localhost:8765/8787/5181/9232`. The plugin talks to
+  sends nothing), plus dev-only `localhost:8765/8787/5181/9232/9231/9233`. The plugin talks to
   nothing else. GitHub tokens live in the window's memory for the session
   and are never persisted; the channel read key is remembered in
   `clientStorage` and can only ever read — a leaked read key can never

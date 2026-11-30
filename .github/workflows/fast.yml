@@ -249,7 +249,7 @@ jobs:
       # measured font residual or a proven trim-threshold artefact), and holds the
       # shrink-only ratchet, every sha256 and the generated REPORT.md. Measured, not
       # graded. Re-recording needs the private operation archive and is a separate
-      # local step (npm run react:native:fidelity:record).
+      # local step (node --import tsx scripts/react-native-fidelity-record.ts).
       - name: Retained runtime identity and React adapter (no native reconstruction)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: npm run runtime:check

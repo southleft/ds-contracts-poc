@@ -3,7 +3,7 @@
  * operation archive. NOT a CI gate: it needs the private journals, which are
  * never committed.
  *
- *   npm run react:native:fidelity:record -- --private <path to .../private>
+ *   node --import tsx scripts/react-native-fidelity-record.ts --private <path to .../private>
  *
  * It reads, authenticates and copies; it never writes to Figma, the network or
  * the private archive. Same input -> byte-identical output (the PNG re-encode
@@ -84,7 +84,7 @@ const argValue = (name: string): string | null => {
   return i > -1 ? (process.argv[i + 1] ?? null) : null;
 };
 
-const privateRoot = path.resolve(argValue("private") ?? refuse("usage", "npm run react:native:fidelity:record -- --private <path to ds-contracts-poc-v1/private>"));
+const privateRoot = path.resolve(argValue("private") ?? refuse("usage", "node --import tsx scripts/react-native-fidelity-record.ts --private <path to ds-contracts-poc-v1/private>"));
 const outDir = path.resolve(argValue("out") ?? path.join(REPO, EVIDENCE));
 const bytesOf = (relative: string, name: string): Buffer => {
   const file = path.join(privateRoot, relative);
