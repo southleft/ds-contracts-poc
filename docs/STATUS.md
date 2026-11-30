@@ -15,4 +15,5 @@ Current step: November 25's signed private property comparison and the owner's s
 - [x] Refresh and independently review the pinned trial kit; the isolated-renderer foundation is excluded.
 - [x] Exercise the published profile-authoring guide with two known components, retaining the failed first Eventz sizing attempt and corrected result; no outside-user claim.
 - [x] Rehearse the short Checkbox quickstart from the refreshed archive and prepare the owner handoff; fresh desktop and outside users remain unverified.
+- [x] Document clone/download setup and separate existing-React and existing-Figma entry paths, with explicit profiles, checked imports and source-write boundaries; own-system onboarding is still a trial.
 - [ ] Complete outside-user evaluation after owner sharing. No general behavior-equivalence claim.

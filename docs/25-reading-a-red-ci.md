@@ -195,7 +195,7 @@ that does not exist.
   "The lanes" and its `EXCLUDED` entry in `lane-coverage.ts`.
 - **`conformance`, `extract:figma:gauntlet:live*`, `extract:figma:visual`,
   `extract:figma:rest`, `extract:figma:mcp`, `roundtrip:code`,
-  `adherence:aggregate`** — capture and replay instruments, not invariants. Each
+  `node --import tsx evals/adherence/aggregate.ts`** — capture and replay instruments, not invariants. Each
   needs a live Figma file, a Figma token, or a banked artifact directory that is
   gitignored.
 - **`seed:verify`, `mint:code:check`** — carried with

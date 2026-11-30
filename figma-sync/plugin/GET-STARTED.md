@@ -1,5 +1,10 @@
 # DS Contracts Sync Runner — get started
 
+**Starting from an existing React or Figma design system?** Use the repository's
+[start guide](../../GETTING-STARTED.md), which builds the matching companion
+and explains source sessions, family/reference exports and the component workspace.
+The contract-bundle instructions below are a separate entry path for authored contracts.
+
 A Figma plugin that builds your component library **from contracts**, deterministically.
 Paste a contract, click Generate in this file — the plugin emits and runs the sync locally, so the
 canvas is a pure, byte-reproducible function of the contract. **No AI is in the
