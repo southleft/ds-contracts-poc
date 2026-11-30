@@ -5,7 +5,6 @@ export function PreparationGuide({ loaded }: { loaded: boolean }) {
   return <details className="component-review__setup" open={!loaded}>
     <summary>Prepare your component / review source changes</summary>
     <p>Already have a .review.json file? Open it above. Otherwise, choose your starting point. These steps run in your terminal and Figma companion; this workspace does not run them or observe their status.</p>
-    <p>Use your installed CLI and its matching companion and distribution instructions. You need supported Node, Chromium, authorized Figma access, and Docker for the pinned checks below. Replace all example paths with your own. Supply required fonts and their notices; a fontless component may omit --fonts. Keep FIGMA_TOKEN in your process environment for read-only content checks.</p>
     <details><summary>React to Figma — start with your code</summary>
       <p>You need an installed React project and a trusted source profile declaring the component, styles/build, states, dependencies, fonts, token files and authorized Figma destination. Its build commands run locally. This guide does not create that profile or inspect an arbitrary repository.</p>
       <ol>
@@ -49,6 +48,9 @@ export function PreparationGuide({ loaded }: { loaded: boolean }) {
       </details>
       <p>These are per-change decisions, not a global source switch. Writable scope is declared source-backed colors, positive px font sizes and supported aliases. Application logic stays in code; a contract spacing experiment is not automatically eligible for source writeback.</p>
       <p>If source changes after review, preserve the files, reconcile the named conflict, discard the stale unapplied plan and review again. Never reuse its digest. If the canvas changes after apply, keep the pending session, reconcile the named canvas conflict and retry that same sync. Do not restart or delete a session to bypass a refusal.</p>
+    </details>
+    <details><summary>CLI setup requirements</summary>
+      <p>Use your installed CLI and its matching companion and distribution instructions. You need supported Node, Chromium, authorized Figma access, and Docker for the pinned checks in this guide. Replace all example paths with your own. Supply required fonts and their notices; a fontless component may omit --fonts. Keep FIGMA_TOKEN in your process environment for read-only content checks.</p>
     </details>
   </details>;
 }
