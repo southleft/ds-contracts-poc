@@ -55,7 +55,7 @@ export function createPreviewSession(launch: Launch, { idleMs = 60_000, maxQueue
       const source = structuredClone(review.authored), generation = stop(), control = controller = new AbortController();
       let target: Driver | undefined;
       try {
-        await Promise.all([...closing]);
+        await Promise.all(closing);
         if (cleanupError) throw Error('Source preview cleanup failed: ' + cleanupError.message);
         if (generation !== epoch || control.signal.aborted) throw stopped();
         beforeLaunch(); const task = launch(control.signal); starting.add(task);
