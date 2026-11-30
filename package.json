@@ -120,7 +120,6 @@
     "extract:figma:mcp": "tsx extract/figma/mcp/cli.ts",
     "extract:figma:mcp:receipt": "tsx extract/figma/mcp/receipt.ts",
     "extract:draft-config": "tsx extract/draft-capture-config.ts",
-    "extract:accept": "tsx extract/accept-candidates.ts",
     "extract:computed": "tsx extract/computed/run.ts",
     "extract:computed:draft": "tsx extract/computed/draft-config.ts",
     "extract:computed:draft:exam": "tsx extract/computed/draft-config.ts --exam",

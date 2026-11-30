@@ -1,5 +1,5 @@
 export async function patchNative(context) {
-  const { R, figma, B, parent, vars, collections, components, stable, rgb, shot, before: initial, tokenValue } = context;
+  const { R, figma, B, parent, vars, collections, components, stable, rgb, shot, before: initial, tokenValue, gapGeometry } = context;
   let before = initial;
   const intended = JSON.parse(JSON.stringify(R.expected)),
     color = (id) =>
@@ -20,6 +20,7 @@ export async function patchNative(context) {
       for (const vector of d.vectors) vector.color = color(d.colorToken);
     }
   }
+  gapGeometry(parent.appearance, R.expected, intended);
   if (stable(before) === stable(intended)) return { status: "unchanged", created: 0, snapshot: before };
   if (stable(before) !== stable(R.expected)) {
     before = await shot(R.expected.tokens);

@@ -139,3 +139,49 @@ test("a reviewed dimension edit uses its typed ownership policy", (t) => {
   assert.throws(() => applyWriteback(wrongType, f.policy, wrongType.digest), /unsupported-token-value/);
   assert.equal(f.read("size.json"), '{ "size": "14.10px" }\n');
 });
+
+test('gap alias writeback predicts exact fill widths and refuses unrelated geometry', async t => {
+  const {seal}=await import('../src/roundtrip/model.mjs');
+  const f=fixture(t), gapText='{"small":{"$value":"8px"},"large":{"$value":"12px"},"gap":{"$value":"{small}"}}\n';
+  f.save('gap.json',gapText);
+  for(const [id,value] of [['small','8px'],['large','12px'],['gap','small']]) f.B.system.tokens[id]={id,type:'dimension',tier:id==='gap'?'semantic':'primitive',css:'--'+id,
+    ...(id==='gap'?{alias:value}:{value}),source:{file:'gap.json',path:[id,'$value'],sha256:hash(gapText)}};
+  const frame=(width,sizing='fixed',layout='row')=>({width,height:36,layout,visible:true,'width-sizing':sizing,'height-sizing':'fixed',gap:0,padding:[0,0,0,0]});
+  const v=f.before.variants[0];v.key='default';v.axes={};
+  Object.assign(v.parts.root.styles,frame(280),{gap:8});v.parts.root.tokens.gap='gap';
+  for(const [id,width,sizing,layout] of [['box',20,'fixed','row'],['content',252,'fill','column'],['label',252,'fill','row'],['description',252,'fill','row']])v.parts[id]={styles:frame(width,sizing,layout),tokens:{}};
+  f.B.components.parent.appearance={variants:[{key:'default',axes:{}}],parts:Object.fromEntries(Object.entries(v.parts).map(([id,p])=>[id,{kind:['label','description'].includes(id)?'text':'frame',parent:id==='root'?null:['label','description'].includes(id)?'content':'root',styles:Object.fromEntries(Object.entries(p.styles).map(([field,value])=>[field,{base:{value,token:p.tokens[field]}}]))}]))};
+  seal(f.B);f.policy.contractSha256=hash(f.B);f.policy.nativeBaselineSha256=hash(f.before);f.policy.guards.push('gap.json');
+  f.policy.tokens.push({id:'gap',file:'gap.json',path:['gap','$value']});
+  const after=structuredClone(f.before);for(const id of ['small','large','gap'])f.before.tokens[id]=after.tokens[id]={id,...(id==='gap'?{alias:'small'}:{value:id==='small'?'8px':'12px'}),codeSyntax:{WEB:'var(--'+id+')'}};
+  after.tokens.gap={...after.tokens.gap,alias:'large'};after.variants[0].parts.root.styles.gap=12;
+  for(const id of ['content','label','description'])after.variants[0].parts[id].styles.width=248;
+  f.policy.nativeBaselineSha256=hash(f.before);
+  const plan=planWriteback(f.B,f.before,after,f.policy);assert.equal(plan.edits.length,1);assert.equal(plan.edits[0].after,'{large}');
+  for(const change of [
+    x=>x.variants[0].parts.label.styles.width++, x=>x.variants[0].parts.box.styles.width++,
+    x=>x.variants[0].parts.root.styles.padding[0]++, x=>x.variants[0].parts.content.styles['width-sizing']='fixed',
+    x=>x.variants[0].parts.box.styles.visible=false, x=>delete x.variants[0].parts.root.tokens.gap,
+    x=>x.variants[0].instances.icon.main='other', x=>x.variants[0].parts.label.styles.height++,
+  ]) {const bad=structuredClone(after);change(bad);assert.throws(()=>planWriteback(f.B,f.before,bad,f.policy),/unsupported-native-edit/);}
+  applyWriteback(plan,f.policy,plan.digest);assert.equal(f.read('gap.json'),gapText.replace('{small}','{large}'));assert.equal(f.read('source.tsx'),'authored behavior');
+});
+
+test('gap geometry supports both axes and reverse changes but refuses ambiguous allocation', async () => {
+  const {gapGeometry}=await import('../src/roundtrip/gap-geometry.mjs');
+  for(const [layout,axis] of [['row','width'],['column','height']]) {
+    const appearance={parts:{root:{kind:'frame',parent:null},a:{kind:'text',parent:'root'},b:{kind:'text',parent:'root'}}};
+    const before={variants:[{key:'v',parts:{root:{tokens:{gap:'g'},styles:{layout,gap:8,[axis]:100,[axis+'-sizing']:'fixed'}},a:{styles:{[axis]:20,[axis+'-sizing']:'fixed'}},b:{styles:{[axis]:72,[axis+'-sizing']:'fill'}}}}]};
+    const expected=structuredClone(before);expected.variants[0].parts.root.styles.gap=12;
+    gapGeometry(appearance,before,expected);assert.equal(expected.variants[0].parts.b.styles[axis],68);
+    const reverse=structuredClone(expected);reverse.variants[0].parts.root.styles.gap=8;
+    assert.deepEqual(gapGeometry(appearance,expected,reverse),before);
+    before.variants[0].parts.a.styles[axis+'-sizing']='fill';
+    assert.throws(()=>gapGeometry(appearance,before,expected),/ambiguous fill allocation/);
+    for(const id of ['a','b'])before.variants[0].parts[id].styles[axis+'-sizing']='fixed';
+    before.variants[0].parts.root.styles[axis+'-sizing']='hug';
+    const hug=structuredClone(before);hug.variants[0].parts.root.styles.gap=12;
+    assert.equal(gapGeometry(appearance,before,hug).variants[0].parts.root.styles[axis],104);
+    appearance.parts.root.parent='outer';assert.throws(()=>gapGeometry(appearance,before,hug),/nested hug/);
+  }
+});

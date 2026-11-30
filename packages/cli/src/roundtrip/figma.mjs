@@ -1,11 +1,12 @@
 import { tokenValue } from "./token-value.mjs";
 import { readNative } from "./figma-read.mjs";
 import { patchNative } from "./figma-patch.mjs";
+import { gapGeometry } from "./gap-geometry.mjs";
 import { canonical } from "./surface.mjs";
 import { makePlan } from "./surface.mjs";
 import { resolveBundle } from "./model.mjs";
 import { authoredBehavior } from './authored-behavior.mjs';
-export async function runtime(R, figma, read = readNative, patch = patchNative, value = tokenValue) {
+export async function runtime(R, figma, read = readNative, patch = patchNative, value = tokenValue, geometry = gapGeometry) {
   if (figma.fileKey !== R.fileKey) throw Error("wrong target file");
   if(R.tokenLineage!==undefined&&typeof R.tokenLineage!=='boolean')throw Error('invalid figma.tokenLineage');
   if(R.tokenLineage)for(const [id,t] of Object.entries(R.bundle.system.tokens)) {
@@ -101,7 +102,7 @@ export async function runtime(R, figma, read = readNative, patch = patchNative, 
         return { status: "unchanged", created: 0, snapshot: before };
       }
       if (R.action === "patch")
-        return patch({ R, figma, B, parent, vars, collections, components, stable, rgb, shot, before, tokenValue: value });
+        return patch({ R, figma, B, parent, vars, collections, components, stable, rgb, shot, before, tokenValue: value, gapGeometry: geometry });
       if (stable(before) !== stable(R.expected)) throw Error("native revision conflict");
       return { status: "unchanged", created: 0, snapshot: before };
     }
@@ -201,6 +202,7 @@ export async function runtime(R, figma, read = readNative, patch = patchNative, 
           } else {
             n.layoutMode = s.layout === "row" ? "HORIZONTAL" : "VERTICAL";
             n.itemSpacing = s.gap;
+            if (p.tokens.gap) n.setBoundVariable("itemSpacing", vars[p.tokens.gap]);
             [n.paddingTop, n.paddingRight, n.paddingBottom, n.paddingLeft] = s.padding;
             n.primaryAxisAlignItems = s["align-main"] === "center" ? "CENTER" : "MIN";
             n.counterAxisAlignItems = s["align-cross"] === "center" ? "CENTER" : "MIN";
@@ -304,5 +306,5 @@ export function emitSystem(bundle, options) {
   const plan = resolveBundle(bundle),
     parent = bundle.components[bundle.root];
   if (!options?.fileKey || !options?.page || !options?.prefix) throw Error("missing Figma target");
-  return `return (${runtime.toString()})(${canonical({ action: "create", bundle, plan, appearance: plan.status === "ready" ? makePlan(parent.appearance) : null, ...options, authored: plan.status === 'ready' ? authoredBehavior(parent) : undefined })},figma,(${readNative.toString()}),(${patchNative.toString()}),(${tokenValue.toString()}));\n`;
+  return `return (${runtime.toString()})(${canonical({ action: "create", bundle, plan, appearance: plan.status === "ready" ? makePlan(parent.appearance) : null, ...options, authored: plan.status === 'ready' ? authoredBehavior(parent) : undefined })},figma,(${readNative.toString()}),(${patchNative.toString()}),(${tokenValue.toString()}),(${gapGeometry.toString()}));\n`;
 }

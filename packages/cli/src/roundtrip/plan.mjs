@@ -6,6 +6,7 @@ import path from "node:path";
 import { parseTree, findNodeAtLocation } from "jsonc-parser";
 import { canonical, hash } from "./surface.mjs";
 import { resolveBundle, resolved, patchJSON } from "./model.mjs";
+import { gapGeometry } from "./gap-geometry.mjs";
 
 const read = (p) => readFileSync(p, "utf8");
 export const fail = (code, detail) => {
@@ -95,6 +96,7 @@ export function planWriteback(bundle, before, after, policy) {
         if ("color" in vector) vector.color = resolved(next, d.colorToken);
       }
   }
+  gapGeometry(bundle.components[bundle.root].appearance, before, expected);
   equal(expected, after, "unsupported-native-edit: only bound token values and aliases may change");
   const guards = [
     ...policy.inputs,

@@ -5,7 +5,45 @@ import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
 import { hash } from "../src/roundtrip/surface.mjs";
 import { runRoundtrip } from "../src/roundtrip/index.mjs";
-import { fixture, sessionFixture } from "./roundtrip-fixture.mjs";
+import { fixture, sessionFixture, authoredFixture } from "./roundtrip-fixture.mjs";
+import { inspectProfile } from '../src/roundtrip/profile.mjs';
+import { seal } from '../src/roundtrip/model.mjs';
+import { makePlan } from '../src/roundtrip/surface.mjs';
+import { policy } from '../src/roundtrip/session.mjs';
+import { planWriteback } from '../src/roundtrip/plan.mjs';
+
+test('apply and refresh recapture gap geometry and roll back unrelated source changes', async t => {
+  for(const action of ['apply','refresh']) {
+    const f=authoredFixture(t), original='{"$type":"dimension","gap":{"$value":"8px"}}\n';
+    f.save('gap.json',original);f.P.tokens={gap:{file:'gap.json',tier:'semantic'}};
+    f.P.figma={fileKey:'fixture',page:'Page 1',prefix:'Gap fixture'};
+    const parts=f.P.appearance.parts;
+    for(const p of Object.values(parts))p.styles=structuredClone(p.styles);
+    parts.root.bindings={gap:'gap'};parts.root.styles.gap.base={value:8,token:'gap'};parts.root.styles.width.base.value=100;
+    parts.caption.styles.width.base.value=76;parts.caption.styles['width-sizing'].base.value='fill';
+    const B=inspectProfile(f.P,f.dir);B.components[B.root].appearance=f.P.appearance;seal(B);
+    const before={tokens:{gap:{id:'gap',value:'8px'}},variants:makePlan(f.P.appearance).variants};
+    const after=structuredClone(before);after.tokens.gap.value='12px';
+    for(const v of after.variants){v.parts.root.styles.gap=12;v.parts.caption.styles.width=72;}
+    const ownership=policy(f.P,B,before,f.dir),plan=planWriteback(B,before,after,ownership);
+    const state={version:1,root:f.dir,profile:f.P,bundle:B,stage:action==='apply'?'reviewed':'ready',native:before,reviewed:after,policy:ownership,inputs:[]};
+    f.save('session.json',state);f.save('bundle.json',B);f.save('plan.json',plan);
+    if(action==='refresh')f.save('gap.json',original.replace('8px','12px'));
+    const sourceBefore=f.read('gap.json'),sessionBefore=f.read('session.json');let wrong=true;
+    const captureSource=async (_p,_r,out)=>{
+      const next=structuredClone(B);next.system.tokens.gap.value='12px';
+      const p=next.components[next.root].appearance.parts;p.root.styles.gap.base.value=12;p.caption.styles.width.base.value=wrong?71:72;
+      seal(next);mkdirSync(out,{recursive:true});writeFileSync(join(out,'source-inputs.json'),'[]');return next;
+    };
+    const args=[action,'--session',f.dir,...(action==='apply'?['--digest',plan.digest]:[])];
+    await assert.rejects(runRoundtrip(args,{reader:{},captureSource,log(){}}),/unsupported source style change: caption.width/);
+    assert.equal(f.read('gap.json'),sourceBefore);assert.equal(f.read('session.json'),sessionBefore);
+    wrong=false;assert.equal(await runRoundtrip(args,{reader:{},captureSource,log(){}}),0);
+    const saved=JSON.parse(f.read('session.json'));assert.equal(saved.stage,'awaiting-figma');
+    assert.equal(saved.bundle.components[B.root].appearance.parts.caption.styles.width.base.value,72);
+    assert.equal(f.read('gap.json'),original.replace('8px','12px'));assert.equal(f.read('source.tsx'),'authored behavior');
+  }
+});
 
 test("failed session review is recoverable and leaves ready state intact", async (t) => {
   const f = fixture(t),

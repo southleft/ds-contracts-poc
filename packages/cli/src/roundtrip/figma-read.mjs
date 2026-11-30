@@ -133,6 +133,12 @@ export async function readNative(context) {
       if (n.type !== "TEXT") {
         tokens.fill = tokenFor(paints(n)[0]?.boundVariables?.color);
         tokens.stroke = tokenFor(n.strokes[0]?.boundVariables?.color);
+        const gap = n.boundVariables?.itemSpacing;
+        if (gap !== undefined) {
+          const id = !Array.isArray(gap) && gap?.type === "VARIABLE_ALIAS" ? tokenFor(gap) : null;
+          if (!id || B.system.tokens[id]?.type !== "dimension") throw Error("unsupported native gap binding");
+          tokens.gap = id;
+        }
       }
       parts[part] = {
         id: n.id,
