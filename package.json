@@ -25,7 +25,6 @@
     "typecheck:worker": "npm --prefix workers/assist run typecheck",
     "typecheck:playground": "tsc --noEmit -p playground/tsconfig.json",
     "typecheck:dashboard": "tsc --noEmit -p dashboard/tsconfig.json",
-    "typecheck:site": "tsc --noEmit -p site/tsconfig.json",
     "tokens": "node scripts/build-tokens.mjs",
     "tokens:snapshot:check": "tsx parity/tokens-snapshot-check.ts",
     "schema": "tsx scripts/emit-schema.ts",

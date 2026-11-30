@@ -208,7 +208,7 @@ jobs:
 
       - name: typecheck site
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: npm run typecheck:site
+        run: node node_modules/typescript/bin/tsc --noEmit -p site/tsconfig.json
 
       - name: test Worker
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
