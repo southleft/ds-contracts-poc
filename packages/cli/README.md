@@ -120,9 +120,9 @@ prepared native creation still requires a passing consumer check.
 ## Reviewed React ↔ Figma edits: `roundtrip`
 
 This opt-in workflow captures an existing React component with its real stylesheet,
-creates native Figma variants and variables, and writes reviewed color and declared
-pixel font-size token edits back to the original JSON. It preserves aliases and SVG
-dependencies; application behavior stays in React. Layout edits, arbitrary CSS, responsive states and new
+creates native Figma variants and variables, and writes reviewed color, declared
+pixel font-size and supported gap token edits back to the original JSON. It preserves aliases and SVG
+dependencies; application behavior stays in React. Other layout edits, arbitrary CSS, responsive states and new
 application behavior are not supported by this workflow. It is not a benchmark result.
 
 For a label-wrapped native checkbox, `component.behaviorContract` may point to an
@@ -144,9 +144,13 @@ Capture does not establish a behavior-test result or equivalence; run the compon
 interaction and accessibility checks after an edit. A changed source invalidates
 an outstanding review and must be captured again.
 
-Captured input inventories are saved in file-path order. Existing sessions created
-with an older CLI may change inventory order once on refresh; file hashes and
-ownership checks are preserved. New sessions retain identical baseline bytes
+Capture resolves build paths against the declared source root, independently of
+the caller's working directory. Captured input inventories are saved in file-path
+order, including imported files outside that root. Older sessions may change
+preview fingerprints and input order once on explicit `refresh`; complete the
+pending Figma update and regenerate source reviews afterward. Existing pinned
+attachments are not rewritten. File hashes and ownership checks are preserved.
+New sessions retain identical baseline bytes
 when the same source and native state are restored.
 
 Run the CLI and Figma Desktop on the same machine; the runner connects over localhost.
