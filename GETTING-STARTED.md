@@ -3,8 +3,7 @@
 Ask your assistant to send a React component to Figma and bring a reviewed edit back.
 AI coordinates; deterministic tools manage conversion, captures and return files.
 
-Use a reviewed source profile, a source test branch and a Figma file you may edit.
-Existing unrelated Figma sets are not automatically linked.
+Use a reviewed source profile, a test branch and an editable Figma file; unrelated sets are not automatically linked.
 
 ## Set up once
 
@@ -27,8 +26,7 @@ Have it prepare and review a profile with actual props, parts, sizing and token 
 using the [profile guide](packages/cli/README.md#prepare-a-profile-for-your-component).
 Review its local build commands. The Checkbox example must be adapted to your component.
 
-Register one MCP server in your host. For Codex, add this entry to its MCP settings
-(`~/.codex/config.toml`), replacing the four paths. Use absolute paths throughout:
+For Codex, register one server in `~/.codex/config.toml`, replacing the absolute paths:
 
 ```toml
 [mcp_servers.component]
@@ -74,4 +72,3 @@ directory; remove that lease only after verifying no host or operation still run
 
 For **Figma-only imports**, generated packages, the workspace and manual recovery,
 use the [CLI reference](packages/cli/README.md); MCP returns edits to registered source.
-Share your revision, refusal, diff and screenshots, excluding credentials/private data.

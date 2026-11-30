@@ -26,7 +26,10 @@ export async function figmaBackend(file) {
     const data = JSON.parse(result.content.find(c => c.type === 'text')?.text ?? 'null');
     if (!data?.success || data.result?.fileKey !== op.fileKey || !data.result.value) throw Error('figma-result-invalid-or-uncertain');
     return data.result;
-  }, cancel: () => active?.abort(), close: () => closed ??= client.close() };
+  }, cancel: () => active?.abort(), close: () => closed ??= (async () => {
+    try { if (transport.pid) process.kill(transport.pid, 'SIGTERM'); } catch (error) { if (error.code !== 'ESRCH') throw error; }
+    await client.close();
+  })() };
 }
 export function createWorkflow(config, backend) {
   let epoch = 0;
