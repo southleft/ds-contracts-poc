@@ -18,6 +18,14 @@ including failures; it is not a new verification. Matching root IDs do not estab
 capture freshness. The app rebuilds from the contract using the installed engine and pinned React
 19.3.1 runtime; it does not execute the original checked archive.
 
+Optional `--source-session ./source-session` attaches the original `capture/preview.html`
+from a ready source roundtrip, with its byte digest and declared variant props.
+Source inputs and profile must still match; the capture must belong to the exact
+source-session Figma root and variant IDs. A later returned root is refused.
+Old sessions without a pinned preview must be recaptured; old reviews remain valid.
+This attachment is preserved in saved drafts. Interactive authored display is not
+implemented yet; the current app continues to show generated React only.
+
 The server binds only to `127.0.0.1`; `--port <number>` selects a port. Generation
 runs locally using the installed toolchain. Keep 50 GB free in the current working
 directory. Temporary packages live there while the server runs and are removed

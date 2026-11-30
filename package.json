@@ -84,7 +84,6 @@
     "catalog": "tsx scripts/generate-catalog.ts",
     "judge": "tsx parity/judge.ts",
     "dashboard": "vite --config dashboard/vite.config.ts",
-    "build:dashboard": "vite build --config dashboard/vite.config.ts",
     "playground": "vite --config playground/vite.config.ts",
     "build:playground": "vite build --config playground/vite.config.ts",
     "playground:flow-check": "tsx playground/scripts/flow-check.ts",

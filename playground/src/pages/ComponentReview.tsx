@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { parseLibraryRequest } from '../../server/react-library-input';
 import { ContractEditor } from '../components/ContractEditor';
 import { previewControlsFor } from '../components/PreviewControls';
-import { capturedProps, parseComponentReview, serializeReviewDraft, type Review } from './component-review-input';
+import { capturedProps, parseComponentReview, verifyAuthoredPreview, serializeReviewDraft, type Review } from './component-review-input';
 import type { PreviewPropOverrides } from '../engine/preview';
 import './component-review.css';
 
@@ -32,7 +32,7 @@ export function ComponentReview() {
       const loaded: Review[] = [];
       for (const file of Array.from(files)) {
         if (file.size > 5 * 1024 * 1024) throw Error('A review file exceeds 5 MB.');
-        const row: Review = JSON.parse(await file.text()); parseComponentReview(row);
+        const row: Review = JSON.parse(await file.text()); parseComponentReview(row); await verifyAuthoredPreview(row);
         for (const v of row.capture.variants) {
           const image = new Image(); image.src = `data:image/png;base64,${v.box.png}`; await image.decode();
           if (image.naturalWidth !== Math.ceil(v.box.bounds.width) || image.naturalHeight !== Math.ceil(v.box.bounds.height)) throw Error('Captured image dimensions do not match its bounds.');

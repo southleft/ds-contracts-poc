@@ -7,8 +7,13 @@ interface Capture {
   variants: Array<{ nodeId: string; name: string; box: { png: string; bounds: { width: number; height: number } } }>;
   fonts: Array<{ family: string; weight: number; available: boolean; style: string }>;
 }
+export interface AuthoredPreview {
+  kind: 'source-session-preview'; html: string; sha256: string; profileSha256: string; bindingSha256: string;
+  fileKey: string; nodeId: string; contractSha256: string; nativeSha256: string;
+  variants: Array<{nodeId: string; key: string; axes: Record<string,string>; props: Record<string,unknown>}>;
+}
 export interface Review {
-  request: Request; draft?: Request; capture: Capture;
+  request: Request; draft?: Request; capture: Capture; authored?: AuthoredPreview;
   fonts: Array<{ family: string; weight: string; style: string; dataBase64: string; license?: { dataBase64: string } }>;
   source?: { kind: string; checkStatus: string; requestSha256: string; archiveSha256: string; captureSha256: string; resultSha256: string;
     fonts: Array<{ family: string; weight: string; style: string; sha256: string }>; fontLinkage: string;
@@ -38,10 +43,35 @@ export function parseComponentReview(value: Review) {
   for (const v of capture.variants) if (!atob(v.box.png).startsWith('\x89PNG\r\n\x1a\n')) throw Error('A captured variant is not a PNG.');
   if (!Array.isArray(capture.fonts) || !Array.isArray(value.fonts)) throw Error('Supply the capture’s font inventory and font inputs.');
   for (const v of capture.variants) capturedProps(input.root, v.name);
+  const authored = value.authored;
+  if (authored !== undefined) {
+    const hashes = ['sha256', 'profileSha256', 'contractSha256', 'nativeSha256', 'bindingSha256'] as const;
+    if (!authored || authored.kind !== 'source-session-preview' || typeof authored.html !== 'string' ||
+        hashes.some(key => !/^[a-f0-9]{64}$/.test(authored[key])) || authored.fileKey !== capture.fileKey || authored.nodeId !== capture.nodeId ||
+        !Array.isArray(authored.variants) || authored.variants.length !== capture.variants.length ||
+        authored.variants.some(v => !v || typeof v.nodeId !== 'string' || !v.axes || typeof v.axes !== 'object' || Array.isArray(v.axes) || Object.values(v.axes).some(x => typeof x !== 'string')) ||
+        new Set(authored.variants.map(v => v.nodeId)).size !== capture.variants.length) throw Error('source-preview-identity-mismatch');
+    for (const shot of capture.variants) {
+      const variant = authored.variants.find(v => v.nodeId === shot.nodeId);
+      const axisName = (name: string) => name.split(',').map(s => s.trim()).sort().join(',');
+      if (!variant || typeof variant.key !== 'string' || !variant.axes || !variant.props || Array.isArray(variant.props) ||
+          typeof variant.props !== 'object' || (Object.keys(variant.axes).length && axisName(shot.name) !==
+          axisName(Object.entries(variant.axes).map(([k,v]) => `${k}=${v}`).join(',')))) throw Error('source-preview-variant-mismatch');
+    }
+  }
   for (const font of capture.fonts) if (typeof font.style !== 'string' || !font.available || !value.fonts?.some(f => f.family === font.family &&
       Number(f.weight.split(' ')[0]) <= font.weight && Number(f.weight.split(' ').at(-1)) >= font.weight && f.style === (/italic|oblique/i.test(font.style) ? 'italic' : 'normal')))
     throw Error(`Supply the captured font: ${font.family} ${font.weight}.`);
   return input;
+}
+
+/** Byte linkage is checked before any authored payload is used or retained. */
+export async function verifyAuthoredPreview(review: Review): Promise<void> {
+  if (!review.authored) return;
+  const {bindingSha256, ...content} = review.authored;
+  const sha = async (text: string) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))), b => b.toString(16).padStart(2, '0')).join('');
+  if (await sha(content.html) !== content.sha256) throw Error('source-preview-bytes-changed');
+  if (await sha(canonicalJson(content)) !== bindingSha256) throw Error('source-preview-binding-changed');
 }
 
 export function serializeReviewDraft(review: Review, text: string): string {

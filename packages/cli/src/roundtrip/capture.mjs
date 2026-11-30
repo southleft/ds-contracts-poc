@@ -265,6 +265,7 @@ export async function capture(P, root, out, reader, { onGenerated = () => {} } =
       kind: "code-capture",
       path: "capture.json",
       sha256: hash(capture),
+      previewSha256: hash(html),
       pairing: { path: "profile.json", sha256: hash(P) },
       storybook: { url: P.story, indexSha256: fileHash(path.resolve(root, P.story)) },
     });
