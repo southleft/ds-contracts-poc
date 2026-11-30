@@ -10,7 +10,7 @@
 .component-review__open{max-width:370px;min-width:0}
 .component-review__open>label{display:block;font-weight:600;margin-bottom:8px}
 .component-review__note,.component-review__panes header p,.component-review__panes footer p{font-size:.85rem;color:var(--pg-muted)}
-.component-review__start{max-width:800px;padding-top:32px}
+.component-review__setup{margin-top:24px}
 .component-review details{border-bottom:1px solid var(--pg-border);padding:14px 0}
 .component-review summary{cursor:pointer;font-weight:600;padding:4px 0;min-height:32px}
 .component-review details>p{color:var(--pg-muted)}
@@ -32,6 +32,8 @@
 .component-review__section-heading h2{margin:0}
 .component-review [role=status]{font-size:.85rem;color:var(--pg-muted)}
 .component-review__panes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin:20px 0 8px}
+.component-review__panes--authored{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:1100px){.component-review__panes--authored{grid-template-columns:1fr}}
 .component-review__panes article{min-width:0;border:1px solid var(--pg-border);display:flex;flex-direction:column}
 .component-review__panes header,.component-review__panes footer{padding:16px 20px;background:var(--pg-surface-2)}
 .component-review__panes header{border-bottom:1px solid var(--pg-border)}

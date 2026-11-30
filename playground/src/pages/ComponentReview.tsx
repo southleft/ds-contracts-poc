@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import { parseLibraryRequest } from '../../server/react-library-input';
 import { ContractEditor } from '../components/ContractEditor';
+import { AuthoredReact } from './AuthoredReact';
+import { PreparationGuide } from './PreparationGuide';
 import { previewControlsFor } from '../components/PreviewControls';
 import { capturedProps, parseComponentReview, verifyAuthoredPreview, serializeReviewDraft, type Review } from './component-review-input';
 import type { PreviewPropOverrides } from '../engine/preview';
@@ -13,9 +15,11 @@ export function ComponentReview() {
   const [reviews, setReviews] = useState<Review[]>([]), [selected, setSelected] = useState(0);
   const [draft, setDraft] = useState(''), [variant, setVariant] = useState(0), [values, setValues] = useState<PreviewPropOverrides>({});
   const [downloadNotice, setDownloadNotice] = useState('');
+  const [reviewEpoch, setReviewEpoch] = useState(0);
   const [preview, setPreview] = useState<Preview | null>(null), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const frame = useRef<HTMLIFrameElement>(null), generation = useRef(0);
   const review = reviews[selected];
+  const names = reviews.map(row => parseLibraryRequest(row.request).root.name);
   let input: ReturnType<typeof parseLibraryRequest> | null = null;
   try { if (review) input = parseLibraryRequest(JSON.parse(draft)); } catch { /* A draft may be incomplete while typing. */ }
   const changed = review && draft !== json(review.request), shot = review?.capture.variants[variant];
@@ -23,7 +27,7 @@ export function ComponentReview() {
   const send = (next: PreviewPropOverrides, reset = false) => frame.current?.contentWindow?.postMessage({ type: 'component-preview-props', values: next, reset }, '*');
   function choose(index: number, rows = reviews, reset = false) {
     const request = reset ? rows[index].request : rows[index].draft ?? rows[index].request;
-    generation.current++; setBusy(false); setDownloadNotice(''); setSelected(index); setDraft(json(request));
+    generation.current++; setReviewEpoch(epoch => epoch + 1); setBusy(false); setDownloadNotice(''); setSelected(index); setDraft(json(request));
     setVariant(0); setValues(capturedProps(parseLibraryRequest(request).root, rows[index].capture.variants[0].name)); setPreview(null); setError('');
   }
   async function load(files: FileList | null) {
@@ -80,17 +84,10 @@ export function ComponentReview() {
         <p id="component-review-help" className="component-review__note">{review ? ".review.json files · adds to this workspace" : "Choose exported .review.json files with contracts, captured images, and fonts."}</p></div>
     </header>
     {error && <div role="alert" className="component-review__error"><strong>Unable to complete this action.</strong><p>{error}</p><p>Check the supplied inputs, then try again. {review ? "Your loaded review is still available." : "Choose a valid exported review file to begin."}</p></div>}
-    {!review && <div className="component-review__start">
-      <h2>Bring your starting point into a review</h2>
-      <p>Capture and conversion use the CLI and Figma companion. This workspace opens their exported reviews.</p>
-      <details><summary>Start from React — code to canvas</summary><p>Prepare the styled component with its dependencies, fonts, and supported states in an authenticated source session. Use the CLI and companion to create editable Figma, then export a review. Original authored React is not displayed here.</p></details>
-      <details><summary>Start from Figma — canvas to code</summary><p>Capture the component with the Figma companion, including variables and component dependencies. Supply its fonts and behavior declarations, then prepare and export a review. Build the generated React preview here before downloading it.</p></details>
-      <details><summary>Review changes — code and design</summary><p>Open an existing review to compare a captured design with generated output. To use code or design as the source, recapture and prepare that source through the CLI and companion. Downloads here do not update source files or Figma layers.</p></details>
-    </div>}
     {review && <>
       <div className="component-review__tools">
-        <label>Component <select value={selected} onChange={event => choose(Number(event.target.value))}>{reviews.map((row, index) => <option value={index} key={index}>{parseLibraryRequest(row.request).root.name} · {row.capture.nodeId}</option>)}</select></label>
-        <label>Captured variant <select value={variant} onChange={event => selectVariant(Number(event.target.value))}>{review.capture.variants.map((row, index) => <option value={index} key={row.nodeId}>{row.name}</option>)}</select></label>
+        <label>Component <select aria-label="Component" value={selected} onChange={event => choose(Number(event.target.value))}>{reviews.map((row, index) => <option value={index} key={index}>{names[index]}{names.filter(name => name === names[index]).length > 1 ? ` · ${row.capture.nodeId} · Review ${index + 1}` : ''}</option>)}</select></label>
+        <label>Captured variant <select aria-label="Captured variant" value={variant} onChange={event => selectVariant(Number(event.target.value))}>{review.capture.variants.map((row, index) => <option value={index} key={row.nodeId}>{row.name}</option>)}</select></label>
       </div>
       {changed && <p className="component-review__warning">Download your review draft before switching components, opening more files, or leaving. Edits are not autosaved.</p>}
       <dl className="component-review__evidence">
@@ -103,22 +100,24 @@ export function ComponentReview() {
           <button className={preview ? '' : 'component-review__primary'} onClick={() => void build()} disabled={busy || !input}>{busy ? 'Building React…' : 'Build React preview'}</button></div>
         <p role="status">{busy ? 'Generating React preview… ' : preview ? 'React preview ready. This preview has not been checked. ' : ''}{changed ? 'Contract draft differs from the captured baseline. Figma has not changed.' : propsChanged ? 'React props differ from the captured variant. Figma has not changed.' : 'Showing the supplied baseline contract and variant.'}</p>
         {!input && <p className="component-review__error" role="alert">Fix the contract JSON in Contract and tokens to preview or download this draft, or restore the captured contract.</p>}
-        <div className="component-review__panes">
+        {!review.authored && <p className="component-review__note">No original React is attached. To include it, export with the matching ready source session; see Prepare your component below.</p>}
+        <div className={`component-review__panes${review.authored ? ' component-review__panes--authored' : ''}`}>
           <article><header><h3>Captured Figma image</h3><p>Snapshot · not interactive</p></header>
             <div className="component-review__surface" tabIndex={0} role="region" aria-label="Captured Figma image canvas">{shot && <img src={`data:image/png;base64,${shot.box.png}`} width={shot.box.bounds.width} height={shot.box.bounds.height} alt={`${parseLibraryRequest(review.request).root.name}: ${shot.name}`} />}</div>
             <footer><a target="_blank" rel="noreferrer" href={`https://www.figma.com/design/${encodeURIComponent(review.capture.fileKey)}?node-id=${encodeURIComponent(shot?.nodeId ?? review.capture.nodeId)}`}>Open this variant in Figma ↗</a><p>Capture time was not supplied. Recapture to review a newer design.</p></footer></article>
+          {review.authored && <AuthoredReact source={review.authored} variant={shot?.nodeId ?? ''} reviewEpoch={reviewEpoch} />}
           <article><header><h3>Generated React</h3><p>Interactive · generated from this contract</p></header>
             {preview ? <iframe ref={frame} sandbox="allow-scripts" srcDoc={preview.preview} title="Generated React interactive preview" onLoad={() => send(values)} /> : <div className="component-review__placeholder"><p>{busy ? 'Building your preview…' : 'Build the preview to try this component.'}</p></div>}
-            <footer>{preview && <a href={preview.downloadUrl}>Download React package ↓</a>}<p>Current engine · light theme · default brand. Original authored React is not shown. This preview does not issue a fidelity pass.</p></footer></article>
+            <footer>{preview && <a href={preview.downloadUrl}>Download React package ↓</a>}<p>Current engine · light theme · default brand. This preview does not issue a fidelity pass.</p></footer></article>
         </div>
-        <details><summary>Try properties — preview only</summary>
+        <details><summary>Try generated React properties</summary>
           {input && <div className="component-review__tools" role="group" aria-label="React props">{previewControlsFor(input.root).map(c => <label key={c.name}>
             {c.name}{c.kind === 'code-only' ? <span>Structured value; edit the contract.</span> : <>
               <span><input type="checkbox" checked={Object.hasOwn(values, c.name)} aria-label={`Send ${c.name}`} onChange={e => update(c.name, e.target.checked ? c.fallback : undefined)} /> Pass this prop</span>
               {c.kind === 'enum' || c.kind === 'boolean' ? <select aria-label={c.name} disabled={!Object.hasOwn(values, c.name)} value={String(values[c.name] ?? c.fallback)} onChange={e => update(c.name, c.kind === 'boolean' ? e.target.value === 'true' : e.target.value)}>
                 {(c.values ?? ['false', 'true']).map(v => <option key={v}>{v}</option>)}</select> : <input aria-label={c.name} disabled={!Object.hasOwn(values, c.name)} type={c.kind === 'number' ? 'number' : 'text'} value={String(values[c.name] ?? c.fallback)} onChange={e => update(c.name, c.kind === 'number' ? Number(e.target.value) : e.target.value)} />}
             </>}</label>)}</div>}
-          <p className="component-review__note">These props affect only the preview. Uncheck a prop to let the component use its own value. Restart after changing ownership; your chosen props are kept. Callback counts come from the running package.</p>
+          <p className="component-review__note">These props affect only generated React. Uncheck a prop to let the component use its own value. Restart after changing ownership; your chosen props are kept. Callback counts come from the running package.</p>
           <button disabled={!preview} onClick={() => send(values, true)}>Restart interaction</button>
         </details>
       </section>
@@ -135,9 +134,6 @@ export function ComponentReview() {
           <ul>{review.fonts.map((font, index) => <li key={index}>{font.family} · {font.weight} · {font.style}{font.license && <> · <a download={`${font.family}-NOTICE.txt`} href={`data:text/plain;base64,${font.license.dataBase64}`}>Download {font.family} font notice</a></>}</li>)}</ul><pre tabIndex={0} role="region" aria-label="Supplied input fingerprints"><code>{json(review.source ?? { checkStatus: 'unavailable' })}</code></pre></details>
       </section>
     </>}
-    <details className="component-review__setup"><summary>Create a review file</summary>
-      <p>From the CLI, supply the prepared output, its matching Figma capture, and font inputs. Replace these example paths with your own.</p>
-      <pre tabIndex={0} role="region" aria-label="Review export command"><code>ds-contracts review --prepared ./output --capture ./capture.json --fonts ./fonts.json --out ./component.review.json</code></pre>
-    </details>
+    <PreparationGuide loaded={!!review} />
   </section>;
 }

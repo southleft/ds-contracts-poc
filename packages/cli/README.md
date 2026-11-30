@@ -23,8 +23,15 @@ from a ready source roundtrip, with its byte digest and declared variant props.
 Source inputs and profile must still match; the capture must belong to the exact
 source-session Figma root and variant IDs. A later returned root is refused.
 Old sessions without a pinned preview must be recaptured; old reviews remain valid.
-This attachment is preserved in saved drafts. Interactive authored display is not
-implemented yet; the current app continues to show generated React only.
+This attachment is preserved in saved drafts. The workspace shows captured Figma,
+authored React and generated React separately. Authored code runs only after **Run
+authored component**; opening or selecting a review resets that consent. Variant
+changes and Restart remount with the original captured props. Generated props and
+contract drafts do not change the authored source. Only run source you trust:
+attached JavaScript executes, and sandbox/CSP restrictions do not provide complete
+network isolation (including WebRTC). Hashes establish linkage, not trusted authorship.
+The persistent preparation guide explains the real CLI/companion handoffs and
+per-change discard, apply and refresh decisions; it does not execute those commands.
 
 The server binds only to `127.0.0.1`; `--port <number>` selects a port. Generation
 runs locally using the installed toolchain. Keep 50 GB free in the current working
@@ -153,6 +160,7 @@ files; run these commands from this source checkout's root after `npm ci`:
 npm run prep:core
 npm --prefix packages/cli run build
 mkdir -p private/roundtrip-install
+(cd private/roundtrip-install && npm init -y)
 npm pack ./packages/cli --pack-destination private/roundtrip-install
 npm install --prefix private/roundtrip-install ./private/roundtrip-install/ds-contracts-cli-0.5.0-rc.3.tgz
 npm run plugin:zip
@@ -326,7 +334,7 @@ The check installs the package in a clean Vite app, mounts every Figma variant a
 
 - **PASS**: within the 5% image limit on white and on black, and every text and icon Figma draws is rendered.
 - **FAIL**, with the reasons. Any FAIL exits 1 unless `--allow-failures`. The package is written either way.
-- **UNVERIFIED**: nothing failed, but something could not be measured. Without `FIGMA_TOKEN` there are no Figma images, so every variant of a `--dump` run is UNVERIFIED. Never shown as a pass.
+- **UNVERIFIED**: nothing failed, but something could not be measured. Supplied `--capture` PNGs can support image comparison without `FIGMA_TOKEN`; content checks still remain unverified without it. Without supplied captures or a token, Figma images are unavailable too. Never shown as a pass. Keep `--require-pass` when complete verification is required.
 
 A green check is printed only when every variant passed.
 
@@ -335,7 +343,7 @@ A green check is printed only when every variant passed.
 - **Node 20.19+ in the 20.x series, or 22.12+** (the check builds with Vite 7), on **macOS or Linux**. Windows is refused by name in this release.
 - **npm and network access to the registry.** npx installs the CLI with `esbuild`, `typescript`, `@types/react` and `playwright-core`; the check installs `react`, `react-dom` and `vite` into its temporary app.
 - **A Chromium for the check:** `npx playwright-core@1.61.1 install chromium` (the version this CLI pins; the command prints the exact line when the browser is missing). On Linux, add `--with-deps` for the system libraries. Without a Chromium the command packages anyway, prints NOT CHECKED and exits 0.
-- **`FIGMA_TOKEN`**, a Figma personal access token with file read access, from the environment only. Required for `--url`. With `--dump`, it lets the check fetch Figma's images.
+- **`FIGMA_TOKEN`**, a Figma personal access token with file read access, from the environment only. Required for `--url` and content checks. With `--dump`, it also lets the check fetch Figma's images when no matching capture was supplied.
 
 Use `--pinned` to run the existing consumer check in the source reader's pinned
 Docker browser, including its fractional font-rendering settings. This avoids
