@@ -4,6 +4,9 @@ import { inspectProfile } from "../src/roundtrip/profile.mjs";
 import { fixture, authoredFixture } from "./roundtrip-fixture.mjs";
 import { resolveBundle, seal } from '../src/roundtrip/model.mjs';
 import { policy } from '../src/roundtrip/session.mjs';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { runRoundtrip } from '../src/roundtrip/index.mjs';
 
 function profile(t) {
   const f = fixture(t);
@@ -31,6 +34,52 @@ function profile(t) {
   };
   return { ...f, P };
 }
+
+test('profile inspection checks references without executing builds or creating a session', async t => {
+  const f = profile(t), P = f.P;
+  P.story = 'story.tsx'; P.stylesheet = 'style.css';
+  f.save(P.story, 'story input'); f.save(P.stylesheet, 'style input');
+  P.appearance.parts = { root: { kind: 'frame', selector: '#subject > button', parent: null, order: 0, binds: {} } };
+  P.capture.build = [{ command: process.execPath, args: ['-e', "require('node:fs').writeFileSync('built','executed')"] }];
+  P.capture.styles = ['$OUT/built.css', 'extra.css'];
+  P.capture.status = 'passed'; P.figma.status = 'connected';
+  f.save('profile.json', P);
+  const before = Object.fromEntries(readdirSync(f.dir).map(file => [file, f.read(file)])), reports = [];
+  const options = { captureSource() { assert.fail('capture must not run'); },
+    reader: new Proxy({}, { get() { assert.fail('reader must not run'); } }), log: value => reports.push(value) };
+  const args = ['inspect', '--profile', join(f.dir, 'profile.json'), '--root', f.dir];
+  assert.equal(await runRoundtrip(args, options), 0);
+  assert.equal(await runRoundtrip(args, options), 0);
+  assert.deepEqual(reports[0], reports[1]);
+  const report = reports[0], token = report.tokens.find(token => token.id === 'component');
+  assert.equal(report.status, 'declarations-valid');
+  assert.deepEqual(token.chain, ['component', 'semantic', 'primitive']);
+  assert.equal(token.terminalValue, '#123456');
+  assert.deepEqual(token.source.path, ['component', 'value']);
+  assert.equal(report.dependencies.find(c => c.id === 'parent').requires[0].id, 'glyph');
+  assert.equal(report.inputs.scope, 'declared-only'); assert.equal(report.inputs.files.length, 5);
+  assert.equal(report.capture.status, 'not-run'); assert.equal(report.figma.status, 'not-contacted');
+  assert(report.unchecked.some(value => value.includes('transitive imports')));
+  assert(report.unchecked.some(value => value.includes('font availability')));
+  assert(report.unchecked.some(value => value.includes('injected styles')));
+  assert(report.unchecked.some(value => value.includes('behavior')));
+  assert.deepEqual(Object.fromEntries(readdirSync(f.dir).map(file => [file, f.read(file)])), before);
+  await assert.rejects(runRoundtrip([...args, '--out', join(f.dir, 'session')], options), /inspect accepts only/);
+  for (const [change, error] of [
+    [p => { p.source = 'missing-source.tsx'; }, /missing-source\.tsx/],
+    [p => { p.story = 'missing-story.tsx'; }, /missing-story\.tsx/],
+    [p => { p.capture.inputs = ['extra.css']; }, /extra\.css/],
+    [p => { delete p.story; }, /missing profile field: story/],
+    [p => { p.capture.font.file = 'missing.woff2'; }, /missing font: Test Font/],
+    [p => { delete p.tokens.primitive; }, /missing-token.*primitive/],
+    [p => { delete p.dependencies.glyph; }, /missing-component-contract: glyph/],
+  ]) {
+    const changed = structuredClone(P); change(changed); f.save('profile.json', changed);
+    await assert.rejects(runRoundtrip(args, options), error);
+    assert.deepEqual(readdirSync(f.dir).sort(), Object.keys(before).sort());
+  }
+  assert.equal(reports.length, 2);
+});
 
 test('authored behavior pins declarations and refuses misleading public inputs', t => {
   const f = authoredFixture(t), B = inspectProfile(f.P, f.dir);

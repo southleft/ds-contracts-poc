@@ -191,6 +191,63 @@ selectors and build commands; it does not infer missing tiers. For another
 library, supply a profile for that library's actual sources and stylesheet.
 Only use profiles you trust: `capture.build` runs their declared local commands.
 
+### Prepare a profile for your component
+
+Start from the installed `@ds-contracts/cli/examples/roundtrip-checkbox.json`.
+Save a copy as `component.profile.json` and replace its declarations using your
+component's source, stories, stylesheet and token files. The example is a complete
+profile for its two checked Checkbox sizes; its token names and selectors belong
+to that component. A profile is authored input, not an inferred design-system map.
+
+| Fields | What to supply |
+| --- | --- |
+| `version`, `system`, `architecture` | Profile version `1`, your system ID/version/mode, and an optional description of its actual token roles. File names do not determine token tiers. |
+| `component`, `source`, `story`, `stylesheet` | A stable component ID/name, its named React `export`, and the real source/story/style paths. `component.behaviorContract` optionally names an authored behavior contract; `codeOnly` describes responsibilities retained in React. |
+| `tokens` | Each key is the token's dot-separated JSON path. Supply its file, actual `primitive`, `semantic` or `component` tier, optional CSS variable name (`css`) and Figma `scopes`. The value field defaults to `$value`; set `field` for another format. Include every alias target and alternatives you intend to select. Color and positive-pixel dimension tokens are supported. |
+| `dependencies` | Name each required SVG component, its source and the selector for its rendered SVG. Optional `export`/`props` inject an exported SVG into those React props. Inline SVGs need no export. Every declared dependency must be observed during capture. |
+| `instances` | Map an appearance part to its dependency's `component` ID and `colorToken`; declare `paint` (`fills` or `strokes`), width and height. Use `replaceable: false` for fixed internal glyphs. |
+| `appearance.component`, `axes`, `props` | Give the design-facing component identity; map each variant axis's Figma name to a React prop and its explicit values/default. Map editable text names to React text props/defaults. Use empty arrays when absent. |
+| `appearance.variants` | List unique keys, Figma axis assignments and the React `props` to render for each case. Put authored defaults first. These explicit cases define the captured set. |
+| `appearance.parts` | Declare `root` and its children: `kind` (`frame`/`text`), parent, order, HTML element and a selector resolving to one element. `sizing` is `[width, height]`, each `fixed`, `fill` or `hug`. `binds` maps content such as `text` to an appearance prop; `bindings` maps supported style fields such as `fill`, `color`, `font-size` or frame `gap` to token IDs. Use `{}` for no content bindings. |
+| Conditional parts | `presentWhen` lists axis conditions for an optional part. `bindingVariants` supplies conditional style bindings for a part that stays present. Each condition must match a declared variant; capture checks actual presence and values. |
+| Direct text / SVG wrappers | For a parent's single direct text node, use a text part with `textNode: true`, the parent's selector, and `sizing: ["hug", "hug"]`; the parent must use `white-space: nowrap`. Hug width with fixed text height does not survive native projection and fails acceptance. For a fixed wrapper containing exactly one SVG, `assetContainer: true` permits that wrapper without flex layout; it must match the SVG's bounds and have no padding or stroke. |
+| `capture.font`, `width`, `props` | Supply the real local font file/family and a weight-to-Figma-style mapping when needed, the capture width, and base React props. Install the matching font in Figma. Font-file readability alone does not establish matching metrics. |
+| `capture.build`, `styles`, `inputs`, `generated` | Declare required commands as `{command, args}`. `$OUT` in arguments/styles names the capture directory. `styles` lists generated CSS to inject; `inputs` lists additional build inputs to hash; `generated` lists source-tree files the build may rewrite so failure can restore them. |
+| `capture.contextCSS` | Optional CSS for required story context, such as the font setup in Storybook's preview document. Record its source file in `capture.inputs`; this is explicit capture context, not inferred component styling. |
+| `figma` | Supply the writable file key, existing page name, unique component prefix and placement coordinates. Set `tokenLineage: true` to preserve declared token roles and source provenance on new variables. |
+
+Resolve profile file paths relative to `--root`; absolute font or dependency paths
+are also supported. The `--profile` path itself is relative to the calling directory.
+`stylesheet` pins provenance; it does not load CSS. CSS must be imported by your
+source or listed in `capture.styles`. Add existing extra style files and build
+scripts/configuration to `capture.inputs` to include them in inspection. Generated
+`$OUT` styles and other build outputs are checked only when `start` runs the build.
+Read the component's actual DOM and CSS to choose selectors and token bindings.
+For example, the sample's `gap: var(--space-gap-sm)` corresponds to
+`root.bindings.gap: "space.gap.sm"`. Its token JSON supplies the alias target and
+value; the profile supplies the tier. Do not add a tier the system does not have.
+
+Inspect before running the component:
+
+```sh
+node "$DS_CONTRACTS_CLI" roundtrip inspect \
+  --profile ./component.profile.json --root /absolute/path/to/library
+```
+
+The deterministic JSON report lists declared file hashes, token alias chains and
+terminal values, component dependencies, variants, selectors, build commands and
+the intended Figma target. Missing declared input files, alias targets and dependency contracts
+are refused by name. `declarations-valid` means these declared references passed;
+the report's `unchecked` list still applies. This command creates no session and
+does not run commands, import your component, start Docker, or contact Figma.
+Only declared inputs are hashed here; capture discovers transitive imports later.
+
+After reviewing the report, run `start` with the **same profile and source root**,
+then `sync` as below. Capture verifies actual exports, rendered selectors, token
+values and styles. Native synchronization verifies the Figma projection. Run your
+component's interaction tests after edits; none of these steps infer application
+behavior or establish arbitrary-component support.
+
 The sample declares `font.control.size.sm → font.size.200 → 14px` and binds both
 text parts to that semantic token. The primitive is in `tokens/primitives.tokens.json`;
 the semantic alias is in `tokens/semantic.tokens.json`. Each tier is declared in the
@@ -216,6 +273,7 @@ a root hug container without such children. It predicts the resulting dimensions
 and refuses unrelated geometry, text reflow or ambiguous nested layout changes.
 
 ```sh
+node "$DS_CONTRACTS_CLI" roundtrip inspect --profile private/roundtrip-profile.json
 node "$DS_CONTRACTS_CLI" roundtrip start --profile private/roundtrip-profile.json --out private/roundtrip-session
 node "$DS_CONTRACTS_CLI" roundtrip sync --session private/roundtrip-session
 # In the plugin: Advanced → React to Figma runner → Connect and run.

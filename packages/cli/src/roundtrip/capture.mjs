@@ -1,4 +1,4 @@
-import { fileHash } from "./files.mjs";
+import { fileHash, declaredInputs } from "./files.mjs";
 import { inspectProfile } from "./profile.mjs";
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
@@ -174,20 +174,7 @@ export async function capture(P, root, out, reader, { onGenerated = () => {} } =
   const B = inspectProfile(P, root),
     read = (p) => readFileSync(path.resolve(root, p), "utf8");
   mkdirSync(out, { recursive: true });
-  const inputs = [
-    ...new Set(
-      [
-        P.source,
-        P.component.behaviorContract,
-        P.story,
-        P.stylesheet,
-        P.capture.font.file,
-        ...Object.values(P.tokens).map((t) => t.file),
-        ...Object.values(P.dependencies).map((d) => d.source),
-        ...(P.capture.inputs ?? []),
-      ].filter(Boolean),
-    ),
-  ].map((file) => ({ file: path.resolve(root, file), sha256: fileHash(path.resolve(root, file)) }));
+  const inputs = declaredInputs(P, root);
   for (const step of P.capture.build ?? []) {
     const args = step.args.map((a) => a.replaceAll("$OUT", out));
     execFileSync(step.command, args, { cwd: root, stdio: "pipe" });
