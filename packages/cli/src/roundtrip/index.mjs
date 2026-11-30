@@ -4,7 +4,8 @@ import { same, snapshot, verifyProjection, identity } from "./projection.mjs";
 import assert from "node:assert/strict";
 import { writeFileSync, mkdirSync, existsSync, unlinkSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { canonical, hash, values, sourceComparisons } from "./surface.mjs";
+import { canonical, hash, values, sourceComparisons, makePlan } from "./surface.mjs";
+import { gapGeometry } from "./gap-geometry.mjs";
 import { capture } from "./capture.mjs";
 import { emitSystem } from "./figma.mjs";
 import { planWriteback, applyWriteback } from "./writeback.mjs";
@@ -225,11 +226,19 @@ export async function runRoundtrip(
           after = B.components[B.root].appearance;
         same(before.axes, after.axes, "unsupported axes change");
         same(before.props, after.props, "unsupported props change");
+        let expected;
+        if (before.variants.some(v => Object.values(before.parts).some(p => values(p, v.axes).gap?.token))) {
+          const prior = makePlan(before); expected = structuredClone(prior);
+          for (const v of expected.variants)
+            for (const [id, p] of Object.entries(v.parts))
+              for (const field of Object.keys(p.tokens)) p.styles[field] = values(after.parts[id], v.axes)[field].value;
+          gapGeometry(before, prior, expected);
+        }
         for (const v of before.variants)
           for (const [id, p] of Object.entries(before.parts))
             for (const [field, c] of Object.entries(values(p, v.axes))) {
               const next = values(after.parts[id], v.axes)[field];
-              if (!c.token) same(c.value, next.value, "unsupported source style change: " + id + "." + field);
+              if (!c.token) same(expected ? expected.variants.find(p => p.key === v.key).parts[id].styles[field] : c.value, next.value, "unsupported source style change: " + id + "." + field);
               same(c.token, next.token, "source binding changed");
             }
       }

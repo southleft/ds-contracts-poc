@@ -6,6 +6,9 @@
   "component": {"id": "checkbox-checked", "name": "Checkbox — three tiers", "export": "Checkbox"},
   "architecture": {"roles": ["primitive", "semantic", "component"], "declaration": "Brand accent selection is semantic; component color tokens are stored in semantic.light.tokens.json."},
   "tokens": {
+    "space.100": {"file": "tokens/primitives.tokens.json", "tier": "primitive", "scopes": ["GAP"]},
+    "space.150": {"file": "tokens/primitives.tokens.json", "tier": "primitive", "scopes": ["GAP"]},
+    "space.gap.sm": {"file": "tokens/semantic.tokens.json", "tier": "semantic", "scopes": ["GAP"]},
     "font.size.200": {"file": "tokens/primitives.tokens.json", "tier": "primitive", "scopes": ["FONT_SIZE"]},
     "font.control.size.sm": {"file": "tokens/semantic.tokens.json", "tier": "semantic", "scopes": ["FONT_SIZE"]},
     "color.blue.600": {"file": "tokens/primitives.tokens.json", "tier": "primitive"},
@@ -30,7 +33,7 @@
     "props": [{"name": "Label", "figma": "Label", "prop": "label", "type": "text", "default": "Checkbox label"}, {"name": "Description", "figma": "Description", "prop": "description", "type": "text", "default": "Supporting detail for this option."}],
     "variants": [{"key": "sm", "axes": {"Size": "sm"}, "props": {"size": "sm", "value": "checked"}}, {"key": "md", "axes": {"Size": "md"}, "props": {"size": "md", "value": "checked"}}],
     "parts": {
-      "root": {"kind": "frame", "parent": null, "order": 0, "element": "label", "selector": "#subject > label", "binds": {}, "sizing": ["fixed", "hug"]},
+      "root": {"kind": "frame", "parent": null, "order": 0, "element": "label", "selector": "#subject > label", "binds": {}, "sizing": ["fixed", "hug"], "bindings": {"gap": "space.gap.sm"}},
       "box": {"kind": "frame", "parent": "root", "order": 0, "element": "div", "selector": "#subject > label > span", "binds": {}, "sizing": ["fixed", "fixed"], "bindings": {"fill": "color.checkbox.checked.background", "stroke": "color.checkbox.checked.border"}},
       "glyph": {"kind": "frame", "parent": "box", "order": 0, "element": "div", "selector": "#subject > label > span > span", "binds": {}, "sizing": ["fixed", "fixed"]},
       "textCol": {"kind": "frame", "parent": "root", "order": 1, "element": "div", "selector": "#subject > label > div", "binds": {}, "sizing": ["fill", "hug"]},

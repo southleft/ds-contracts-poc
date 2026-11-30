@@ -372,3 +372,41 @@ test("decimal and spelling-only source patches replay and protect adjacent nativ
   await assert.rejects(f.run({ action: "patch", expected }), /concurrent edit/);
   assert.equal(v.valuesByMode.m, concurrent);
 });
+
+test('serialized gap binding retains aliases and native identity through patch rollback and retry', async t => {
+  const f=authoredFixture(t);
+  f.save('gap.json',{$type:'dimension',small:{$value:'8px'},large:{$value:'12px'},semantic:{$value:'{small}'},gap:{$value:'{semantic}'}});
+  f.P.tokens=Object.fromEntries(['small','large','semantic','gap'].map(id=>[id,{file:'gap.json',tier:id==='gap'?'component':id==='semantic'?'semantic':'primitive',scopes:['GAP']}]));
+  f.P.appearance.parts.root.bindings={gap:'gap'};
+  f.P.appearance.parts.root.styles=structuredClone(f.P.appearance.parts.root.styles);
+  f.P.appearance.parts.root.styles.gap.base={value:8,token:'gap'};
+  f.P.appearance.parts.root.styles['width-sizing'].base.value='hug';
+  const B=inspectProfile(f.P,f.dir);B.components[B.root].appearance=f.P.appearance;seal(B);
+  const {figma,root}=createFigmaMock({fileKey:'fixture',consumerVariableModes:true});
+  const createCollection=figma.variables.createVariableCollection;
+  figma.variables.createVariableCollection=name=>{const c=createCollection(name);c.defaultModeId=c.modes[0].modeId;return c;};
+  figma.currentPage.loadAsync=async()=>{};figma.listAvailableFontsAsync=async()=>[{fontName:{family:'Inter',style:'Regular'}}];
+  const run=code=>vm.runInNewContext('(async()=>{'+code+'\n})()',{figma,console:{log(){}}});
+  const options={fileKey:'fixture',page:'Page 1',prefix:'Gap fixture',x:0,y:0};
+  const program=emitSystem(B,options), created=await run(program);assert.equal(program,emitSystem(B,options));
+  const set=root.findOne(n=>n.id===created.snapshot.parent.id), variables=await figma.variables.getLocalVariablesAsync();
+  for(const collection of await figma.variables.getLocalVariableCollectionsAsync())collection.variableIds=variables.filter(v=>v.variableCollectionId===collection.id).map(v=>v.id);
+  const byId=new Map(variables.map(v=>[v.id,v]));
+  // The mock reflects bound numbers on bind only; live Figma resolves them after variable edits too.
+  for(const node of set.children){let raw=node.itemSpacing;Object.defineProperty(node,'itemSpacing',{get(){return byId.get(this.boundVariables.itemSpacing?.id)?.resolveForConsumer(this).value??raw;},set(value){raw=value;}});}
+  const read=()=>run(emitSystem(B,{...options,action:'read',expected:created.snapshot}));
+  const initial=await read();
+  for(const variant of initial.variants){assert.equal(variant.parts.root.tokens.gap,'gap');assert.equal(variant.parts.root.styles.gap,8);}
+  assert.equal(initial.tokens.gap.alias,'semantic');assert.equal(initial.tokens.semantic.alias,'small');
+  const next=structuredClone(B);next.system.tokens.semantic.alias='large';next.components[next.root].appearance.parts.root.styles.gap.base.value=12;seal(next);
+  const patch=emitSystem(next,{...options,action:'patch',expected:initial});
+  const variable=variables.find(v=>v.name==='semantic'),setter=variable.setValueForMode;let fail=true;
+  variable.setValueForMode=function(...args){setter.apply(this,args);if(fail){fail=false;throw Error('injected gap setter failure');}};
+  await assert.rejects(run(patch),/injected gap setter failure/);assert.equal(JSON.stringify(await read()),JSON.stringify(initial));
+  const result=await run(patch);assert.equal(result.status,'patched');assert.equal(result.after.tokens.semantic.alias,'large');
+  for(const [i,variant] of result.after.variants.entries()){assert.equal(variant.parts.root.styles.gap,12);assert.equal(variant.parts.root.id,initial.variants[i].parts.root.id);assert.equal(variant.parts.root.tokens.gap,'gap');}
+  assert.equal((await run(patch)).status,'unchanged');
+  const binding=set.children[0].boundVariables.itemSpacing;set.children[0].boundVariables.itemSpacing={type:'VARIABLE_ALIAS',id:'outside'};
+  await assert.rejects(run(patch),/unsupported native gap binding/);set.children[0].boundVariables.itemSpacing=binding;
+  set.children[0].paddingLeft+=1;await assert.rejects(run(patch),/native revision conflict/);
+});

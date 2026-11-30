@@ -1,8 +1,8 @@
 /**
  * Bulk candidate acceptance — refusal-triage for the static extract (G14).
  *
- *   npm run extract:accept -- --accept exact [config]
- *   npm run extract:accept -- --accept path/to/acceptances.json [config]
+ *   npx tsx extract/accept-candidates.ts --accept exact [config]
+ *   npx tsx extract/accept-candidates.ts --accept path/to/acceptances.json [config]
  *   ds-contracts extract --accept-candidates exact
  *
  * The extract report lists every RAW VALUE (a literal the source styles with

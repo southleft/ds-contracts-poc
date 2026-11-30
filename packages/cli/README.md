@@ -200,11 +200,22 @@ Then set that variable back to alias `font/size/200` in the sample's primitive
 collection and repeat the review/apply/sync steps. This exercises alias
 identity without changing text geometry. Run the component's behavior tests afterward.
 
+The sample's frame also declares `bindings: { "gap": "space.gap.sm" }`; that token
+actually supplies its CSS gap. Declare the alias and primitive inputs in the
+profile's token table with dimension values in positive `px`; use `GAP` scopes.
+Switch the sample's semantic `space/gap/sm` alias from primitive `space/100` (8)
+to `space/150` (12), then review, apply and sync using the same commands below.
+Restore the alias to `space/100` and repeat those steps to return to the baseline.
+Gap edits preserve the alias chain. The return path supports one changed gap per
+variant: a fixed/fill container with at most one child filling its main axis, or
+a root hug container without such children. It predicts the resulting dimensions
+and refuses unrelated geometry, text reflow or ambiguous nested layout changes.
+
 ```sh
 node "$DS_CONTRACTS_CLI" roundtrip start --profile private/roundtrip-profile.json --out private/roundtrip-session
 node "$DS_CONTRACTS_CLI" roundtrip sync --session private/roundtrip-session
 # In the plugin: Advanced → React to Figma runner → Connect and run.
-# Edit a declared color or font-size variable (or its alias) in Figma, then:
+# Edit a declared color, font-size or gap variable (or its alias) in Figma, then:
 node "$DS_CONTRACTS_CLI" roundtrip sync --session private/roundtrip-session
 # Connect and run again; review the exact JSON edits and digest printed by the CLI.
 node "$DS_CONTRACTS_CLI" roundtrip apply --session private/roundtrip-session --digest <printed-digest>

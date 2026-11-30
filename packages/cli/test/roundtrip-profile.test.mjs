@@ -182,3 +182,16 @@ test("declared dimensions preserve spelling and cannot enter paint channels", (t
   P.instances.icon.colorToken = "label";
   assert.throws(() => inspectProfile(P, policy.root), /token-binding-type-mismatch/);
 });
+
+test('frame gaps accept only explicit positive-px dimension chains', t => {
+  const {P,policy,save} = profile(t);
+  save('gap.json', {$type:'dimension', small:{$value:'8px'}, gap:{$value:'{small}'}});
+  P.tokens.small={tier:'primitive',file:'gap.json'}; P.tokens.gap={tier:'semantic',file:'gap.json'};
+  P.appearance.parts={root:{kind:'frame',parent:null,bindings:{gap:'gap'}}};
+  assert.equal(inspectProfile(P,policy.root).system.tokens.gap.alias,'small');
+  P.appearance.parts.root.kind='text'; assert.throws(()=>inspectProfile(P,policy.root),/unsupported token binding/);
+  P.appearance.parts.root.kind='frame'; P.appearance.parts.root.bindings.gap='component';
+  assert.throws(()=>inspectProfile(P,policy.root),/unsupported token binding/);
+  P.appearance.parts.root.bindings.gap='gap';
+  for(const value of ['0px','-1px','1rem']) {save('gap.json',{$type:'dimension',small:{$value:value},gap:{$value:'{small}'}});assert.throws(()=>inspectProfile(P,policy.root),/unsupported-token-value/);}
+});
