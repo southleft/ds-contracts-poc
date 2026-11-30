@@ -1,0 +1,3 @@
+.isolated-preview-surface { height: 268px; overflow: auto; background: white; }
+.component-review .isolated-preview-surface iframe { width: 400px; min-width: 400px; height: 160px; }
+.isolated-preview-surface:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

@@ -120,7 +120,8 @@ export function dockerLauncher({ image, rendererPath, playwrightDir, timeoutMs =
 
 const exec = promisify(execFile);
 export async function resolvePreviewRuntime(moduleURL = import.meta.url) {
-  const directory = dirname(fileURLToPath(moduleURL)), source = join(directory, 'storybook-reader-image');
+  const directory = dirname(fileURLToPath(moduleURL)), inSource = moduleURL.endsWith('.mjs');
+  const source = inSource ? join(directory, '../../../scripts/storybook-reader-image') : join(directory, 'storybook-reader-image');
   let playwrightDir;
   try { playwrightDir = dirname(createRequire(moduleURL).resolve('playwright-core/package.json')); }
   catch { throw Error('source-preview-playwright-unavailable: install the CLI optional dependencies'); }
@@ -139,5 +140,5 @@ export async function resolvePreviewRuntime(moduleURL = import.meta.url) {
     catch { throw Error('source-preview-image-unavailable: start Docker and prepare the pinned browser image'); }
   }
   if (!/^sha256:[a-f0-9]{64}$/.test(image)) throw Error('source-preview-image-identity-invalid');
-  return { image, imageSourceSHA256, playwrightDir, rendererPath: join(directory, 'source-preview-renderer.js') };
+  return { image, imageSourceSHA256, playwrightDir, rendererPath: join(directory, inSource ? 'source-preview-renderer.mjs' : 'source-preview-renderer.js') };
 }

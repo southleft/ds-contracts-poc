@@ -204,7 +204,7 @@ jobs:
 
       - name: typecheck dashboard
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: npm run typecheck:dashboard
+        run: node node_modules/typescript/bin/tsc --noEmit -p dashboard/tsconfig.json
 
       - name: typecheck site
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
