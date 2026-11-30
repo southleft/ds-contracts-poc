@@ -170,6 +170,7 @@ export function observe({ P, variant }) {
 }
 
 export async function capture(P, root, out, reader, { onGenerated = () => {} } = {}) {
+  root = path.resolve(root);
   const B = inspectProfile(P, root),
     read = (p) => readFileSync(path.resolve(root, p), "utf8");
   mkdirSync(out, { recursive: true });
@@ -204,6 +205,7 @@ export async function capture(P, root, out, reader, { onGenerated = () => {} } =
     .join(",");
   const entry = `import React from 'react';import {createRoot} from 'react-dom/client';import {${P.component.export} as Component} from ${JSON.stringify(path.resolve(root, P.source))};${imports}const root=createRoot(document.getElementById('subject'));let key=0;window.render=(p={})=>root.render(React.createElement(Component,{key:++key,...${JSON.stringify(P.capture.props ?? {})},${props}${props ? "," : ""}...p}));window.render();`;
   const built = await build({
+    absWorkingDir: root,
     stdin: { contents: entry, resolveDir: root, loader: "tsx" },
     bundle: true,
     write: false,
@@ -216,7 +218,7 @@ export async function capture(P, root, out, reader, { onGenerated = () => {} } =
     metafile: true,
   });
   for (const file of Object.keys(built.metafile.inputs).filter((f) => f !== "<stdin>")) {
-    const full = path.resolve(file);
+    const full = path.resolve(root, file);
     if (!inputs.some((g) => g.file === full)) inputs.push({ file: full, sha256: fileHash(full) });
   }
   inputs.sort((a, b) => a.file < b.file ? -1 : a.file > b.file ? 1 : 0);
