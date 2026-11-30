@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildPluginZip } from "../scripts/build-plugin-zip.mjs";
+import { sourcePreviewPlugin } from "./server/source-preview.js";
 import { createReferenceService } from "../source-reference/service.js";
 import { createReactLibraryService } from "./server/react-library.js";
 import { createRetainedOccurrenceStore } from "./server/caller-occurrence.js";
@@ -49,7 +50,7 @@ const pluginZip: PluginOption = {
 
 export default defineConfig({
   root: playgroundRoot,
-  plugins: [react(), pluginZip, sourceReferences],
+  plugins: [react(), pluginZip, sourceReferences, sourcePreviewPlugin(repoRoot)],
   resolve: {
     // Vite does not read tsconfig `paths`: pin the published-package
     // specifiers to their in-repo SOURCE so the engine graph (core/index.ts →

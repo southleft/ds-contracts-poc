@@ -105,7 +105,7 @@ export function ComponentReview() {
           <article><header><h3>Captured Figma image</h3><p>Snapshot · not interactive</p></header>
             <div className="component-review__surface" tabIndex={0} role="region" aria-label="Captured Figma image canvas">{shot && <img src={`data:image/png;base64,${shot.box.png}`} width={shot.box.bounds.width} height={shot.box.bounds.height} alt={`${parseLibraryRequest(review.request).root.name}: ${shot.name}`} />}</div>
             <footer><a target="_blank" rel="noreferrer" href={`https://www.figma.com/design/${encodeURIComponent(review.capture.fileKey)}?node-id=${encodeURIComponent(shot?.nodeId ?? review.capture.nodeId)}`}>Open this variant in Figma ↗</a><p>Capture time was not supplied. Recapture to review a newer design.</p></footer></article>
-          {review.authored && <AuthoredReact source={review.authored} variant={shot?.nodeId ?? ''} reviewEpoch={reviewEpoch} />}
+          {review.authored && <AuthoredReact review={review} source={review.authored} variant={shot?.nodeId ?? ''} reviewEpoch={reviewEpoch} />}
           <article><header><h3>Generated React</h3><p>Interactive · generated from this contract</p></header>
             {preview ? <iframe ref={frame} sandbox="allow-scripts" srcDoc={preview.preview} title="Generated React interactive preview" onLoad={() => send(values)} /> : <div className="component-review__placeholder"><p>{busy ? 'Building your preview…' : 'Build the preview to try this component.'}</p></div>}
             <footer>{preview && <a href={preview.downloadUrl}>Download React package ↓</a>}<p>Current engine · light theme · default brand. This preview does not issue a fidelity pass.</p></footer></article>

@@ -65,7 +65,7 @@ export function reviewCommand(argv: string[]): number | Promise<number> {
     if (Buffer.byteLength(bytes) > MAX_BYTES) fail('exceeds-5mb-viewer-limit');
     fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
     fs.writeFileSync(out, bytes, { flag: 'wx', mode: 0o600 });
-    if (review.authored) console.log('Pinned authored source attached. Run it explicitly in the workspace only if you trust its JavaScript.');
+    if (review.authored) console.log('Pinned authored source attached. Run it explicitly in the workspace; the isolated renderer requires Docker.');
     console.log(`Review: ${out}\nRun ds-contracts review serve and load this file. Supplied check: ${review.source!.checkStatus}; not reverified. Capture freshness is not established.`);
     return 0;
   };

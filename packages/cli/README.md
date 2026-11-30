@@ -27,9 +27,12 @@ This attachment is preserved in saved drafts. The workspace shows captured Figma
 authored React and generated React separately. Authored code runs only after **Run
 authored component**; opening or selecting a review resets that consent. Variant
 changes and Restart remount with the original captured props. Generated props and
-contract drafts do not change the authored source. Only run source you trust:
-attached JavaScript executes, and sandbox/CSP restrictions do not provide complete
-network isolation (including WebRTC). Hashes establish linkage, not trusted authorship.
+contract drafts do not change the authored source. Running it requires Docker and the
+CLI optional browser dependency. The pinned container runs with networking disabled;
+the browser displays sanitized markup and forwards supported keyboard and pointer input.
+Image setup may download the pinned image before source execution. Arbitrary text editing,
+dragging, shadow DOM and canvas interaction are not qualified by this preview.
+Hashes establish linkage, not trusted authorship.
 The persistent preparation guide explains the real CLI/companion handoffs and
 per-change discard, apply and refresh decisions; it does not execute those commands.
 

@@ -146,5 +146,9 @@ await build({
   define: { 'process.env.NODE_ENV': '"production"' },
 });
 
+cpSync(path.join(here, 'src', 'source-preview-frame.js'), path.join(here, 'dist', 'source-preview-frame.js'));
+await build({ stdin: { contents: "import purify from 'dompurify';globalThis.DOMPurify=purify;", resolveDir: path.join(here, '..', '..') },
+  outfile: path.join(here, 'dist', 'source-preview-purify.js'), bundle: true, format: 'iife', target: 'es2022', minify: true });
+
 chmodSync(path.join(here, 'dist', 'cli.js'), 0o755);
 console.log('✔ @ds-contracts/cli built → dist/cli.js (+ lazy dist/computed.js, react-to-figma steps)');
