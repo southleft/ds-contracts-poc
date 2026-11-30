@@ -132,6 +132,9 @@ for (const step of ['storybook-local', 'storybook-reader', 'storybook-contracts'
 }
 rmSync(path.join(here, 'dist', 'storybook-reader-image'), { recursive: true, force: true });
 cpSync(path.join(here, '..', '..', 'scripts', 'storybook-reader-image'), path.join(here, 'dist', 'storybook-reader-image'), { recursive: true });
+// Isolated source execution stays off the main CLI startup path.
+await build({ ...shared, entryPoints: [path.join(here, 'src', 'source-preview-runtime.mjs')], outfile: path.join(here, 'dist', 'source-preview-runtime.js') });
+cpSync(path.join(here, 'src', 'source-preview-renderer.mjs'), path.join(here, 'dist', 'source-preview-renderer.js'));
 // The plugin runs only the driver whose sha256 it pins (figma-sync/plugin/code.js): --write serves these exact bytes.
 cpSync(path.join(here, '..', '..', 'scripts', 'react-to-figma-driver.js'), path.join(here, 'dist', 'react-to-figma-driver.js'));
 

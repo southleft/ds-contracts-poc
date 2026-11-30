@@ -203,6 +203,8 @@ const PACKAGES = [
       "dist/roundtrip.js",
       "dist/review.js",
       "dist/review.css",
+      "dist/source-preview-runtime.js",
+      "dist/source-preview-renderer.js",
       "dist/storybook-contracts.js",
       "dist/storybook-local.js",
       "dist/storybook-reader-image/Dockerfile",

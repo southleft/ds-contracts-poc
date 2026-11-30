@@ -682,7 +682,7 @@ You do not have to write the config from a blank file.
 
 ```bash
 npx tsx extract/run.ts code            # static pass first — the draft is generated FROM it
-npm run extract:draft-config    # → <out>/capture-config.draft.json
+node --import tsx extract/draft-capture-config.ts # → <out>/capture-config.draft.json
 # or, from your own repo:
 npx @ds-contracts/cli extract --draft-capture-config
 ```
