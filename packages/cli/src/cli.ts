@@ -36,6 +36,8 @@ Commands:
   review --prepared <dir> --capture <json>    export a portable component comparison from supplied
           [--fonts <manifest>] --out <json>  inputs; no conversion, network access or new verdict.
           [--source-session <dir>]          attach pinned authored source from its ready session.
+  mcp --profile <file> --root <dir> --session <dir> --figma-server <file>
+                                            serve the one-component MCP workflow over stdio.
   roundtrip inspect --profile <file>          inspect declarations without executing source.
   roundtrip start --profile <file> --out <dir>  capture a declared React component and begin a
   roundtrip <action> --session <dir>           system-aware, reviewed token round trip.
@@ -171,6 +173,17 @@ ds-contracts <command> --help prints that command's section from this reference.
 `;
 
 const COMMAND_HELP: Record<string, string> = {
+  mcp: `ds-contracts mcp — one registered component through MCP stdio
+
+  --profile <source-profile.json> --root <source directory>
+  --session <private session directory> --figma-server <figma-console-mcp/dist/local.js>
+
+Requires figma-console-mcp 2.5.0 with @modelcontextprotocol/sdk 1.32.2 installed
+alongside it, and Desktop Bridge open in the registered Figma file.
+Tools inspect, prepare, read changes, apply a reviewed digest, report status and
+discard unapplied changes. Intermediate programs and captures stay inside the tool.
+See GETTING-STARTED.md for setup, supported edits and recovery limits.
+`,
   roundtrip: `ds-contracts roundtrip — a declared React component, native Figma and reviewed source edits
 
   inspect --profile <profile.json> [--root <source root>]
@@ -413,6 +426,7 @@ async function main(): Promise<number> {
     case 'figma':
     case 'diff':
     case 'propose-pr':
+    case 'mcp':
     case 'migrate':
     case 'figma-to-react':
     case 'react-to-figma':
@@ -447,6 +461,10 @@ async function main(): Promise<number> {
       return diffCommand(rest);
     case 'propose-pr':
       return proposePrCommand(rest);
+    case 'mcp': {
+      const { runMcp } = await import(new URL('./mcp.js', import.meta.url).href);
+      return runMcp(rest);
+    }
     case 'migrate':
       return migrateCommand(rest);
     case 'figma-to-react':

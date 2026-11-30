@@ -79,7 +79,6 @@
     "static:empty-content:check": "tsx core/static-empty-content-check.ts",
     "static:html-security:check": "tsx core/static-html-security-check.ts",
     "catalog": "tsx scripts/generate-catalog.ts",
-    "judge": "tsx parity/judge.ts",
     "dashboard": "vite --config dashboard/vite.config.ts",
     "playground": "vite --config playground/vite.config.ts",
     "build:playground": "vite build --config playground/vite.config.ts",
