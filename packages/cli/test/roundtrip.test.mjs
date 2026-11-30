@@ -426,3 +426,14 @@ test('source review attachment requires pinned bytes, ready source identity and 
   const legacy=args('legacy.json');legacy.splice(legacy.indexOf('--source-session'),2);assert.equal(reviewCommand(legacy),0);
   assert.equal(JSON.parse(f.read('legacy.json')).authored,undefined);assert(!existsSync(join(f.dir,'bad.json')));
 });
+
+test('unsupported sync ports preserve the saved session and program', async t => {
+  const f = fixture(t), state = { version: 1, root: f.dir, profile: { figma: {} }, stage: 'ready' };
+  f.save('session.json', state); f.save('figma.js', 'prior program');
+  const before = f.read('session.json');
+  for (const port of ['9234', '0', 'NaN']) {
+    await assert.rejects(runRoundtrip(['sync', '--session', f.dir, '--port', port]), /supported runner ports: 9231, 9232, 9233/);
+    assert.equal(f.read('session.json'), before); assert.equal(f.read('figma.js'), 'prior program');
+    assert.equal(existsSync(join(f.dir, '.lock')), false);
+  }
+});

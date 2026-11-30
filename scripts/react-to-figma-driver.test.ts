@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { runInNewContext } from 'node:vm';
 
 const code = readFileSync(new URL('../figma-sync/plugin/code.js', import.meta.url), 'utf8');
 const driver = readFileSync(new URL('./react-to-figma-driver.js', import.meta.url), 'utf8');
@@ -70,7 +71,7 @@ test('a driver whose bytes differ from the pin is refused by name and never run:
   const { posted, results } = await run({ claim: { session: 's1' }, steps: [{ id: 'tokens:A', program: 'return 1;' }], tamper: true });
   assert.equal(results.length, 0);
   assert.equal(posted.length, 1);
-  assert.match(posted[0]!.summary!, /^r2f-driver-hash-mismatch: the driver on port 9232 has sha256 [0-9a-f]{12}…, not this plugin's pinned [0-9a-f]{12}… — nothing was run\./);
+  assert.match(posted[0]!.summary!, /^r2f-driver-hash-mismatch: the driver on http:\/\/127\.0\.0\.1:\d+ has sha256 [0-9a-f]{12}…, not this plugin's pinned [0-9a-f]{12}… — nothing was run\./);
 });
 
 test('the installed CLI\'s close carries its own summary, and the plugin shows it as it stands', async () => {
@@ -88,4 +89,27 @@ test('with no runner serving, the plugin says so by name and runs nothing', asyn
   assert.equal(posted[0]!.ok, false);
   assert.match(posted[0]!.summary!, /^React to Figma: /);
   assert(posted[0]!.summary!.endsWith(` — is the CLI serving on http://127.0.0.1:${port}?`));
+});
+
+// Use the real driver and pin. The VM confines its fetch to a recording transport.
+test('explicit fallback ports run the pinned protocol; invalid ports and changed drivers run nothing', async () => {
+  const body = `${lift('function sha256Hex(str) {', '\n}\n')}\n}\n${lift('function runScript(code, opts) {', '\n// Put the node on screen')}\n${lift("const R2F_BASE = 'http://localhost:9232';", '\n// DRIFT ROUND')}`;
+  for (const port of [9231, 9232, 9233, 9234]) for (const tamper of [false, true]) {
+    const routes: string[] = [], posted: any[] = [], results: any[] = [];
+    let next = 0;
+    const context = { port, setTimeout, post: (value: any) => posted.push(value), figma: { root: { name: 'Trial' }, fileKey: 'trial', notify() {} },
+      fetch: async (url: string, options?: { body: string }) => {
+        assert.equal(new URL(url).origin, `http://localhost:${port}`);
+        const route = new URL(url).pathname; routes.push(route);
+        const value = route === '/driver' ? { driver: driver + (tamper ? '\nthrow Error("changed");' : '') }
+          : route === '/claim' ? { session: 'trial' }
+          : route === '/next' ? (next++ ? { done: true, ok: true, summary: 'completed' } : { id: 'component:trial', program: 'return { fileKey: figma.fileKey };' })
+          : (results.push(JSON.parse(options!.body)), { ok: true });
+        return { json: async () => value };
+      } };
+    await runInNewContext(`${body}\nrunReactToFigma(port)`, context);
+    if (port === 9234) { assert.deepEqual(routes, []); assert.equal(posted[0].summary, 'Unsupported runner port'); }
+    else if (tamper) { assert.deepEqual(routes, ['/driver']); assert.match(posted[0].summary, /r2f-driver-hash-mismatch/); }
+    else { assert.deepEqual(routes, ['/driver', '/claim', '/next', '/result', '/next']); assert.equal(results[0].value.fileKey, 'trial'); assert.equal(posted.at(-1).ok, true); }
+  }
 });

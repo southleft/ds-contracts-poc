@@ -292,7 +292,9 @@ For code-led token changes, run `refresh`, then `sync`. Use `status` to inspect 
 session and `discard` to cancel an unapplied review. If `start` fails before its
 session is committed, correct the issue and repeat it. If the error says
 **session committed**, retry `sync`. If port 9232 is occupied, add
-`--port 9231` to `sync` and select 9231 in the plugin. Unsupported canvas edits and
+`--port 9231` to `sync` and select 9231 in the plugin. If both ports are occupied
+(for example, by Figma Console MCP), use `--port 9233` and select 9233 instead.
+Keep existing services running. Unsupported canvas edits and
 missing dependencies are refused; undo the unsupported edit and retry. A source
 revision conflict requires restoring or reconciling the changed input before retrying.
 If a connection drops, press Ctrl-C in the CLI, then repeat `sync` and **Connect and run**; an already completed

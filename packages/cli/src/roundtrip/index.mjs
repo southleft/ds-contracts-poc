@@ -82,7 +82,7 @@ export async function runRoundtrip(
     if (action === "sync") {
       assert(["ready", "awaiting-figma"].includes(state.stage), "session is not ready to sync");
       const port = Number(flags.port ?? 9232);
-      assert([9231, 9232].includes(port), "supported runner ports: 9231, 9232");
+      assert([9231, 9232, 9233].includes(port), "supported runner ports: 9231, 9232, 9233");
       const program = writeProgram(
           bundle(),
           state.stage === "ready"

@@ -175,7 +175,7 @@ const COMMAND_HELP: Record<string, string> = {
 
   inspect --profile <profile.json> [--root <source root>]
   start --profile <profile.json> --out <session> [--root <source root>]
-  sync --session <session> [--port 9232|9231]
+  sync --session <session> [--port 9232|9231|9233]
   accept --session <session> --snapshot <Figma result.json>
   read --session <session>
   review --session <session> --snapshot <Figma result.json>
