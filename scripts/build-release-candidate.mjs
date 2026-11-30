@@ -204,6 +204,7 @@ const PACKAGES = [
       "dist/review.js",
       "dist/review.css",
       "dist/source-preview-runtime.js",
+      "dist/source-preview-service.js",
       "dist/source-preview-renderer.js",
       "dist/storybook-contracts.js",
       "dist/storybook-local.js",
@@ -287,7 +288,7 @@ const GATES = [
     name: "typecheck-dashboard",
     command: ["npm", "run", "typecheck:dashboard"],
   },
-  { name: "typecheck-site", command: ["npm", "run", "typecheck:site"] },
+  { name: "typecheck-site", command: ["node", "node_modules/typescript/bin/tsc", "--noEmit", "-p", "site/tsconfig.json"] },
   {
     name: "test-cli",
     command: ["npm", "--prefix", "packages/cli", "run", "test"],

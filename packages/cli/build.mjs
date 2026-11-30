@@ -132,6 +132,7 @@ for (const step of ['storybook-local', 'storybook-reader', 'storybook-contracts'
 }
 rmSync(path.join(here, 'dist', 'storybook-reader-image'), { recursive: true, force: true });
 cpSync(path.join(here, '..', '..', 'scripts', 'storybook-reader-image'), path.join(here, 'dist', 'storybook-reader-image'), { recursive: true });
+await build({ ...shared, mainFields: ['module', 'main'], entryPoints: [path.join(here, 'src', 'source-preview-service.ts')], outfile: path.join(here, 'dist', 'source-preview-service.js') });
 // Isolated source execution stays off the main CLI startup path.
 await build({ ...shared, entryPoints: [path.join(here, 'src', 'source-preview-runtime.mjs')], outfile: path.join(here, 'dist', 'source-preview-runtime.js') });
 cpSync(path.join(here, 'src', 'source-preview-renderer.mjs'), path.join(here, 'dist', 'source-preview-renderer.js'));
