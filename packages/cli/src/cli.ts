@@ -180,9 +180,7 @@ const COMMAND_HELP: Record<string, string> = {
 
 Requires figma-console-mcp 2.5.0 with @modelcontextprotocol/sdk 1.32.2 installed
 alongside it, and Desktop Bridge open in the registered Figma file.
-Tools inspect, prepare, read changes, apply a reviewed digest, report status and
-discard unapplied changes. Intermediate programs and captures stay inside the tool.
-See GETTING-STARTED.md for setup, supported edits and recovery limits.
+See GETTING-STARTED.md for the six tools, setup and recovery limits.
 `,
   roundtrip: `ds-contracts roundtrip — a declared React component, native Figma and reviewed source edits
 
@@ -481,23 +479,27 @@ async function main(): Promise<number> {
   }
 }
 
+async function exit(code: number): Promise<never> {
+  await new Promise<void>(resolve => process.stdout.write('', () => process.stderr.write('', () => resolve())));
+  return process.exit(code);
+}
 try {
-  process.exit(await main());
+  await exit(await main());
 } catch (err) {
   if (err instanceof CliUsageError) {
     console.error(`✘ ${err.message}`);
-    process.exit(2);
+    await exit(2);
   }
   if (err instanceof ContractViolationError) {
     // Same wording as the repo generator shell — named refusals, exit 1.
     console.error(err.header);
     for (const e of err.violations) console.error(`  - ${e}`);
-    process.exit(1);
+    await exit(1);
   }
   console.error(`✘ ${String(err instanceof Error ? err.message : err)}`);
   // An unexpected throw is a defect in this tool, not a refusal: the stack is
   // the receipt. Opt in with DS_CONTRACTS_STACK=1 so the default output stays
   // one line for adopters.
   if (process.env.DS_CONTRACTS_STACK && err instanceof Error && err.stack) console.error(err.stack);
-  process.exit(1);
+  await exit(1);
 }

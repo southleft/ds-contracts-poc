@@ -1,19 +1,15 @@
 # One component, through MCP
 
-Start with an existing React component and a Figma test page. Ask your assistant to
-send the component to Figma, show a design change, then apply the reviewed change
-back to its source. The tools manage captures, programs and return files internally.
-AI coordinates the work; the existing deterministic engine performs every conversion.
+Ask your assistant to send a React component to Figma and bring a reviewed edit back.
+AI coordinates; deterministic tools manage conversion, captures and return files.
 
-This is a one-component workflow with a reviewed source profile, not automatic
-pairing of arbitrary libraries. Keep your source on a test branch and use a Figma
-file you may edit. An existing unrelated Figma set is not automatically linked.
+Use a reviewed source profile, a source test branch and a Figma file you may edit.
+Existing unrelated Figma sets are not automatically linked.
 
 ## Set up once
 
-You need Node **20.19.4**, Docker running, Figma Desktop, the component's exact fonts,
-its installed project dependencies, and at least **50 GB free**. The live rehearsal
-uses macOS. A fresh desktop and an outside user's own component remain trials.
+On macOS, use Node **20.19.4**, Docker, Figma Desktop, the component's exact fonts,
+its installed dependencies and **50 GB free**. Fresh desktops/own components remain trials.
 
 Download or clone [this repository](https://github.com/southleft/ds-contracts-poc), then run this setup in its folder:
 
@@ -26,12 +22,10 @@ mkdir -p private/mcp-tools
 npm --prefix private/mcp-tools install --no-save figma-console-mcp@2.5.0 @modelcontextprotocol/sdk@1.32.2
 ```
 
-Have your assistant prepare and review a profile using the
-[component profile guide](packages/cli/README.md#prepare-a-profile-for-your-component).
-Give it the source directory, component/story, real tokens, font files and the URL
-of an editable Figma test file. It must declare actual variant props, parts, sizing
-and writable token bindings. Build commands execute locally: review those too.
-The supplied Checkbox profile is an example, not a profile for every component.
+Give your assistant the source directory, component/story, tokens, fonts and Figma URL.
+Have it prepare and review a profile with actual props, parts, sizing and token bindings
+using the [profile guide](packages/cli/README.md#prepare-a-profile-for-your-component).
+Review its local build commands. The Checkbox example must be adapted to your component.
 
 Register one MCP server in your host. For Codex, add this entry to its MCP settings
 (`~/.codex/config.toml`), replacing the four paths. Use absolute paths throughout:
@@ -44,12 +38,10 @@ startup_timeout_sec = 60
 tool_timeout_sec = 300
 ```
 
-The server starts its own pinned Figma Console MCP backend. In Figma Desktop,
-import `~/.figma-console-mcp/plugin/manifest.json` as a development plugin after the
-MCP server starts. Open **Figma Desktop Bridge** in the registered file and create
-the blank page named in your profile. Keep the bridge open during the workflow.
-Do not register the same session in two running hosts. See
-[Codex MCP settings](https://developers.openai.com/codex/mcp/) and the
+The server starts its pinned Figma backend. After it starts, import
+`~/.figma-console-mcp/plugin/manifest.json` in Figma Desktop. Open **Figma Desktop Bridge**
+in the registered file and create the profile's blank page. Keep the bridge open.
+Use one host per session. See [Codex setup](https://developers.openai.com/codex/mcp/) and
 [Desktop Bridge setup](https://github.com/southleft/figma-console-mcp#-desktop-bridge-plugin-recommended-connection).
 
 ## Use it in conversation
@@ -66,11 +58,9 @@ Do not register the same session in two running hosts. See
 4. **“Show the current status.”** `component_status` reports the saved session.
    To reject an unapplied proposal, ask to discard it. Discard does not undo Figma.
 
-No JSON copying, repeated terminal commands or manual Connect clicks are needed
-between these steps. To restore, reverse the alias in Figma and repeat review/apply.
-Source behavior stays in React; inspect it in your own app and run its own tests.
-Supported edits are declared colors, positive-pixel font sizes and constrained gaps.
-A synchronized result is not a blanket fidelity pass: unobserved fields stay explicit.
+No JSON, terminal commands or Connect clicks between steps. Reverse the alias and
+repeat review/apply to restore; test behavior in your app. Edits cover declared colors,
+positive-pixel font sizes and constrained gaps. Unobserved fields are never passes.
 
 ## If a step stops
 
@@ -82,8 +72,6 @@ other source/profile changes need deliberate re-registration. Cancellation does
 not roll back committed edits. A forced stop may leave a sibling `.mcp-lock`
 directory; remove that lease only after verifying no host or operation still runs.
 
-For **Figma-only imports**, generated packages, the comparison workspace and manual
-CLI recovery, use the [CLI reference](packages/cli/README.md). Those are separate
-paths; this MCP slice returns supported edits to the registered original source.
-Share the tool revision, named refusal, source diff and before/after images with
-feedback. Remove credentials and private source/design data before sharing.
+For **Figma-only imports**, generated packages, the workspace and manual recovery,
+use the [CLI reference](packages/cli/README.md); MCP returns edits to registered source.
+Share your revision, refusal, diff and screenshots, excluding credentials/private data.
