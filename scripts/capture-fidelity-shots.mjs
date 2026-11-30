@@ -18,8 +18,8 @@
  * `radio/item/a` which holds `radio/hit`. Depth-first order means the fallback
  * takes the first item's control, which is the one the variant is named for.
  *
- *   npm run recipe:fidelity:capture
- *   npm run recipe:fidelity:capture -- --label switch/mui
+ *   node scripts/capture-fidelity-shots.mjs
+ *   node scripts/capture-fidelity-shots.mjs --label switch/mui
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
