@@ -7,6 +7,7 @@ import { policy } from '../src/roundtrip/session.mjs';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { runRoundtrip } from '../src/roundtrip/index.mjs';
+import { spawn } from 'node:child_process';
 
 function profile(t) {
   const f = fixture(t);
@@ -34,6 +35,18 @@ function profile(t) {
   };
   return { ...f, P };
 }
+
+test('built CLI drains a large inspection report before exiting its pipe', async t => {
+  const f = profile(t); f.P.story = 'story.tsx'; f.P.stylesheet = 'style.css';
+  f.P.architecture = { declaration: 'Reviewed source declaration. '.repeat(6000) };
+  f.save('story.tsx', 'story'); f.save('style.css', ''); f.save('profile.json', f.P);
+  const args = ['inspect', '--profile', join(f.dir, 'profile.json'), '--root', f.dir]; let expected, stdout = '', stderr = '';
+  await runRoundtrip(args, { log: value => { expected = value; } });
+  const child = spawn(process.execPath, [new URL('../dist/cli.js', import.meta.url).pathname, 'roundtrip', ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
+  child.stdout.on('data', value => { stdout += value; }); child.stderr.on('data', value => { stderr += value; });
+  const code = await new Promise((resolve, reject) => { child.on('close', resolve); child.on('error', reject); });
+  assert.equal(code, 0); assert.equal(stderr, ''); assert(stdout.length > 131072); assert.deepEqual(JSON.parse(stdout), JSON.parse(JSON.stringify(expected)));
+});
 
 test('profile inspection checks references without executing builds or creating a session', async t => {
   const f = profile(t), P = f.P;

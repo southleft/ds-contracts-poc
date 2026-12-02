@@ -1,0 +1,122 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { PassThrough } from 'node:stream';
+import { serve } from '../src/mcp/server.mjs';
+import { acquireSession } from '../src/mcp/index.mjs';
+import { createAdapter } from '../src/mcp/adapter.mjs';
+import { createWorkflow } from '../src/mcp/workflow.mjs';
+import { sessionFixture } from './roundtrip-fixture.mjs';
+const sha = value => createHash('sha256').update(value).digest('hex');
+const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
+async function until(check) {
+  const deadline = Date.now() + 8000;
+  while (!check()) { if (Date.now() > deadline) throw Error('fixture timed out'); await new Promise(resolve => setTimeout(resolve, 20)); }
+}
+const native = { parent: { component: 'fixture' }, tokens: {}, variants: [], tag: 'current' }, changed = { ...native, tag: 'changed' };
+function setup(t, control = {}, stage = 'awaiting-figma') {
+  const f = sessionFixture(t), root = f.dir, session = path.join(root, 'session'), profile = path.join(root, 'profile.json');
+  fs.mkdirSync(session); f.save('input.txt', 'before'); f.save('control.json', control); f.save('profile.json', f.state.profile);
+  const state = { version: 1, root, profile: f.state.profile, bundle: f.B, inputs: [{ file: path.join(root, 'input.txt'), sha256: sha('before') }], stage };
+  if (stage === 'ready') { state.native = native; state.policy = { fixture: true }; }
+  f.save('template.json', state); f.save('session/session.json', state);
+  const config = { root, session, profile, cli: new URL('./mcp-child-fixture.mjs', import.meta.url).pathname };
+  return { ...f, state, config, adapter: createAdapter(config), returned: value => ({ fileKey: state.profile.figma.fileKey, value }) };
+}
+const complete = (f, op, value) => f.adapter.call('complete_figma_operation', { operationId: op.operationId, result: f.returned(value) });
+
+test('capture retry, fixed arguments and binary input guards', async t => {
+  const f = setup(t, { startFailOnce: true }, 'starting');
+  await assert.rejects(f.adapter.call('prepare_component'), /first-capture-failed/);
+  const op = (await f.adapter.call('prepare_component')).operation; assert(op.code.includes('figma.fileKey'));
+  await assert.rejects(f.adapter.call('inspect_component', { root: '/elsewhere' }), /invalid-tool-arguments/);
+  await complete(f, op, native);
+  fs.writeFileSync(path.join(f.dir, 'binary'), Buffer.from([0xff, 0, 0xfd]));
+  const state = read(path.join(f.config.session, 'session.json')); state.inputs.push({ file: path.join(f.dir, 'binary'), sha256: sha(Buffer.from([0xff, 0, 0xfd])) }); f.save('session/session.json', state);
+  assert.equal((await f.adapter.call('read_component_changes')).operation.action, 'review');
+  await f.adapter.call('discard_component_changes'); fs.writeFileSync(path.join(f.dir, 'binary'), Buffer.from([0xff, 1, 0xfd]));
+  await assert.rejects(f.adapter.call('read_component_changes'), /captured-source-changed/);
+});
+
+test('committed accept and apply recover without replay; partial source edits refuse', async t => {
+  for (const action of ['accept', 'apply', 'partial']) {
+    const f = setup(t, action === 'partial' ? { applyPartialFail: true } : { failAfterOnce: action }, action === 'accept' ? 'awaiting-figma' : 'ready');
+    let op;
+    if (action === 'accept') op = (await f.adapter.call('prepare_component')).operation;
+    else { await complete(f, (await f.adapter.call('read_component_changes')).operation, changed); op = (await f.adapter.call('apply_component_changes', { digest: 'a'.repeat(64) })).operation; }
+    await assert.rejects(complete(f, op, action === 'accept' ? native : changed), /failed/);
+    const restarted = createAdapter(f.config);
+    if (action === 'partial') await assert.rejects(restarted.call('prepare_component'), /interrupted-source-write/);
+    else { const result = await restarted.call('prepare_component'); assert.equal(action === 'accept' ? result.status : result.operation.action, action === 'accept' ? 'recovered-session-ready' : 'accept'); }
+    const calls = fs.readFileSync(path.join(f.dir, 'calls.jsonl'), 'utf8').trim().split('\n').map(JSON.parse); assert.equal(calls.filter(c => c.action === (action === 'partial' ? 'apply' : action)).length, 1);
+  }
+});
+
+test('compact workflow retains uncertain writes and resumes saved responses', async t => {
+  const f = setup(t), backend = { execute: async () => { throw Error('lost response'); }, close: async () => {} };
+  await assert.rejects(createWorkflow(f.config, backend).call('prepare_component', {}), /lost response/);
+  await assert.rejects(createWorkflow(f.config, backend).call('prepare_component', {}), /outcome-unknown/);
+  const file = path.join(f.config.session, 'mcp-dispatch.json'), dispatch = read(file); f.save('session/mcp-dispatch.json', { ...dispatch, result: f.returned(native) });
+  const w = createWorkflow(f.config, backend); assert.equal((await w.call('prepare_component', {})).status, 'synchronized'); assert(JSON.stringify(await w.call('component_status', {})).length < 1000);
+  await assert.rejects(w.call('complete_figma_operation', {}), /unknown-workflow-tool/);
+});
+
+test('late preapply response cannot apply after cancellation; discard permits fresh review', async t => {
+  const f = setup(t, {}, 'ready'); let started, release, calls = 0;
+  const waiting = new Promise(resolve => { started = resolve; }), held = new Promise(resolve => { release = resolve; });
+  const w = createWorkflow(f.config, { execute: async () => { if (++calls === 2) { started(); await held; } return f.returned(changed); }, close: async () => {} });
+  await w.call('read_component_changes', {}); const applied = w.call('apply_component_changes', { digest: 'a'.repeat(64) }); await waiting; await w.cancel(); release();
+  await assert.rejects(applied, /operation-cancelled/); assert.equal(f.read('input.txt'), 'before'); assert.equal(calls, 2);
+  await assert.rejects(w.call('prepare_component', {}), /cancelled-apply/); await w.call('discard_component_changes', {}); assert.equal((await w.call('read_component_changes', {})).status, 'review');
+});
+
+test('cancelled CLI apply stays cancelled across reconnect until an explicit new review', async t => {
+  const f = setup(t, { holdAction: 'apply' }, 'ready'), backend = { execute: async () => f.returned(changed), close: async () => {} };
+  const w = createWorkflow(f.config, backend); await w.call('read_component_changes', {});
+  const result = w.call('apply_component_changes', { digest: 'a'.repeat(64) }); result.catch(() => {});
+  await until(() => fs.existsSync(path.join(f.dir, 'child.pid'))); await w.cancel(); await assert.rejects(result);
+  f.save('control.json', {}); await assert.rejects(createWorkflow(f.config, backend).call('prepare_component', {}), /cancelled-apply/);
+  assert.equal(f.read('input.txt'), 'before'); await w.call('discard_component_changes', {});
+  await w.call('read_component_changes', {}); await w.call('apply_component_changes', { digest: 'a'.repeat(64) }); assert.equal(f.read('input.txt'), 'after');
+});
+
+test('MCP wire validates requests and drains the owned CLI on EOF, SIGTERM and broken output', async t => {
+  for (const ending of ['eof', 'sigterm', 'output']) await t.test(ending, async t => {
+    const f = setup(t, { holdAction: 'start' }, 'starting');
+    const child = spawn(process.execPath, ['--import', 'tsx', new URL('./mcp-server-fixture.mjs', import.meta.url).pathname, JSON.stringify(f.config)], { stdio: ['pipe', 'pipe', 'pipe'] });
+    let stdout = '', stderr = '', closed = false, code;
+    child.stdout.on('data', x => { stdout += x; }); child.stderr.on('data', x => { stderr += x; }); child.stdin.on('error', () => {});
+    child.once('close', value => { closed = true; code = value; });
+    t.after(async () => { if (!closed) { child.kill('SIGTERM'); await until(() => closed); } });
+    const send = x => child.stdin.write(JSON.stringify({ jsonrpc: '2.0', ...x }) + '\n');
+    const responses = () => stdout.trim().split('\n').filter(Boolean).map(JSON.parse);
+    send({ id: 1, method: 'tools/list' }); await until(() => responses().some(x => x.id === 1)); assert.equal(responses()[0].error.code, -32000);
+    send({ id: 2, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'fixture', version: '1' } } });
+    await until(() => responses().some(x => x.id === 2)); assert.equal(responses().find(x => x.id === 2).result.protocolVersion, '2025-06-18');
+    send({ method: 'notifications/initialized' }); send({ id: 3, method: 'tools/call', params: { name: 'prepare_component', arguments: {} } });
+    await until(() => fs.existsSync(path.join(f.dir, 'child.pid')));
+    send({ id: 4, method: 'tools/call', params: { name: 'inspect_component', arguments: {} } }); await until(() => responses().some(x => x.id === 4));
+    assert.equal(responses().find(x => x.id === 4).error.code, -32000);
+    if (ending === 'eof') child.stdin.end(); else if (ending === 'sigterm') child.kill('SIGTERM'); else { child.stdout.destroy(); send({ id: 5, method: 'ping' }); }
+    await until(() => closed); assert.equal(stderr, ''); assert.equal(code, ending === 'sigterm' ? 143 : 0);
+    assert(fs.existsSync(path.join(f.dir, 'drained'))); assert(!fs.existsSync(path.join(f.config.session, '.lock')));
+    assert.throws(() => process.kill(Number(f.read('child.pid')), 0), { code: 'ESRCH' });
+  });
+});
+
+test('shutdown failures still close the backend and settle the server', async () => {
+  const input = new PassThrough(), output = new PassThrough(); let closed = false;
+  const result = serve({ cancel: async () => { throw Error('cancel failed'); }, close: async () => { closed = true; } }, input, output);
+  input.end(); await assert.rejects(result, /cancel failed/); assert(closed); assert(input.destroyed);
+});
+
+test('one MCP host owns a session until cleanup finishes; journals survive lease refusal', t => {
+  const f = setup(t), release = acquireSession(f.config.session);
+  f.save('session/mcp-dispatch.json', { phase: 'dispatching' });
+  assert.throws(() => acquireSession(f.config.session), /mcp-session-in-use/);
+  assert.deepEqual(read(path.join(f.config.session, 'mcp-dispatch.json')), { phase: 'dispatching' });
+  release(); release(); acquireSession(f.config.session)();
+});

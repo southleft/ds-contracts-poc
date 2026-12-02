@@ -36,6 +36,8 @@ Commands:
   review --prepared <dir> --capture <json>    export a portable component comparison from supplied
           [--fonts <manifest>] --out <json>  inputs; no conversion, network access or new verdict.
           [--source-session <dir>]          attach pinned authored source from its ready session.
+  mcp --profile <file> --root <dir> --session <dir> --figma-server <file>
+                                            serve the one-component MCP workflow over stdio.
   roundtrip inspect --profile <file>          inspect declarations without executing source.
   roundtrip start --profile <file> --out <dir>  capture a declared React component and begin a
   roundtrip <action> --session <dir>           system-aware, reviewed token round trip.
@@ -171,6 +173,15 @@ ds-contracts <command> --help prints that command's section from this reference.
 `;
 
 const COMMAND_HELP: Record<string, string> = {
+  mcp: `ds-contracts mcp — one registered component through MCP stdio
+
+  --profile <source-profile.json> --root <source directory>
+  --session <private session directory> --figma-server <figma-console-mcp/dist/local.js>
+
+Requires figma-console-mcp 2.5.0 with @modelcontextprotocol/sdk 1.32.2 installed
+alongside it, and Desktop Bridge open in the registered Figma file.
+See GETTING-STARTED.md for the six tools, setup and recovery limits.
+`,
   roundtrip: `ds-contracts roundtrip — a declared React component, native Figma and reviewed source edits
 
   inspect --profile <profile.json> [--root <source root>]
@@ -413,6 +424,7 @@ async function main(): Promise<number> {
     case 'figma':
     case 'diff':
     case 'propose-pr':
+    case 'mcp':
     case 'migrate':
     case 'figma-to-react':
     case 'react-to-figma':
@@ -447,6 +459,10 @@ async function main(): Promise<number> {
       return diffCommand(rest);
     case 'propose-pr':
       return proposePrCommand(rest);
+    case 'mcp': {
+      const { runMcp } = await import(new URL('./mcp.js', import.meta.url).href);
+      return runMcp(rest);
+    }
     case 'migrate':
       return migrateCommand(rest);
     case 'figma-to-react':
@@ -463,23 +479,27 @@ async function main(): Promise<number> {
   }
 }
 
+async function exit(code: number): Promise<never> {
+  await new Promise<void>(resolve => process.stdout.write('', () => process.stderr.write('', () => resolve())));
+  return process.exit(code);
+}
 try {
-  process.exit(await main());
+  await exit(await main());
 } catch (err) {
   if (err instanceof CliUsageError) {
     console.error(`✘ ${err.message}`);
-    process.exit(2);
+    await exit(2);
   }
   if (err instanceof ContractViolationError) {
     // Same wording as the repo generator shell — named refusals, exit 1.
     console.error(err.header);
     for (const e of err.violations) console.error(`  - ${e}`);
-    process.exit(1);
+    await exit(1);
   }
   console.error(`✘ ${String(err instanceof Error ? err.message : err)}`);
   // An unexpected throw is a defect in this tool, not a refusal: the stack is
   // the receipt. Opt in with DS_CONTRACTS_STACK=1 so the default output stays
   // one line for adopters.
   if (process.env.DS_CONTRACTS_STACK && err instanceof Error && err.stack) console.error(err.stack);
-  process.exit(1);
+  await exit(1);
 }

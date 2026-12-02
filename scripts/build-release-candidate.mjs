@@ -197,6 +197,7 @@ const PACKAGES = [
     expected: [
       "README.md",
       "dist/cli.js",
+      "dist/mcp.js",
       "dist/computed.js",
       "dist/react-to-figma-driver.js",
       "dist/react-to-figma.js",
