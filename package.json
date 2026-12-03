@@ -41,7 +41,6 @@
     "verify:published": "node scripts/verify-published-packages.mjs",
     "publish:check": "node scripts/publish-check.mjs",
     "audit:dependencies": "node scripts/audit-dependencies.mjs",
-    "audit:production": "node scripts/audit-dependencies.mjs --production",
     "v1:definition:check": "node scripts/v1-definition-check.mjs",
     "v1:readiness": "tsx scripts/v1-readiness.ts",
     "exam:screenshots:check": "tsx scripts/exam-screenshots-check.ts",

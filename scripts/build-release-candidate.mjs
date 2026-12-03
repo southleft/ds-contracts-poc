@@ -327,7 +327,7 @@ const GATES = [
   },
   {
     name: "audit-production",
-    command: ["npm", "run", "audit:production"],
+    command: ["npm", "run", "audit:dependencies", "--", "--production"],
   },
   {
     name: "audit-all-dependencies",
