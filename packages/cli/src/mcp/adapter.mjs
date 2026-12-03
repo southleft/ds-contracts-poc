@@ -102,6 +102,13 @@ export function createAdapter({ profile, root, session, cli }) {
       if (syncing) { assert(existsSync(stateFile) && state().native, 'prepare-and-accept-component-first'); name = 'prepare_component'; }
       if (name === 'inspect_component') return run('inspect');
       let op = pending();
+      if (name === 'discard_component_changes' && op?.phase === 'completing' && op.action === 'review') {
+        if (op.stateSha256 === stateHash()) {
+          assert(state().stage === 'ready' && inputsMatch(state()), 'captured-source-changed');
+          return finish(op, { status: 'ready', discarded: 'pending review' });
+        }
+        await recover(op); op = pending();
+      }
       if (op?.phase === 'completing' && ['prepare_component', 'complete_figma_operation'].includes(name)) {
         if (name === 'complete_figma_operation') { assert(args.operationId === op.operationId, 'operation-id-mismatch'); assert(object(args.result) && args.result.fileKey === op.fileKey && canonical(snapshot(args.result.value ?? {})) === canonical(op.native), 'completion-result-changed'); }
         return recover(op);

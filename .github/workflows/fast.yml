@@ -712,7 +712,7 @@ jobs:
         run: npm run canvas:usable:check
       - name: canvas:usable self-test (frozen children, a dead axis value, nothing bound, an in-flow child positioned ABSOLUTE, and a healed pin all go red by name)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: npm run canvas:usable:self-test
+        run: npx tsx scripts/canvas-usable-check.ts --self-test
       # The reverse direction on the two designer kits: committed REST
       # fixtures → propose → generate React+WC, twice, in memory. Holds
       # SILENT = 0 (every canvas fact carried or named), byte-idempotence,

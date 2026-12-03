@@ -5,14 +5,16 @@ const control=read(path.join(root,'control.json')), log=path.join(root,'calls.js
 const count=records.filter(x=>x.action===action).length+1; fs.appendFileSync(log,JSON.stringify({action,count,pid:process.pid})+'\n');
 const session=flags.session??flags.out??path.join(root,'session'), stateFile=path.join(session,'session.json'); fs.mkdirSync(session,{recursive:true});
 if(control.holdAction===action){
- fs.writeFileSync(path.join(root,'child.pid'),String(process.pid)); fs.writeFileSync(path.join(session,'.lock'),'held'); const timer=setInterval(()=>{},1000);
+ fs.writeFileSync(path.join(session,'.lock'),'held'); const timer=setInterval(()=>{},1000);
  process.on('SIGINT',()=>{fs.writeFileSync(path.join(root,'interrupt-seen'),'yes');setTimeout(()=>{fs.rmSync(path.join(session,'.lock'),{force:true});fs.writeFileSync(path.join(root,'drained'),'yes');clearInterval(timer);process.exit(130);},200)});
+ fs.writeFileSync(path.join(root,'child.pid'),String(process.pid));
 }else{
  const s=fs.existsSync(stateFile)?read(stateFile):read(path.join(root,'template.json')); let result;
  if(action==='inspect') result={status:'declarations-valid'};
  else if(action==='status') result={stage:s.stage};
  else if(action==='start') { s.stage=control.startFailOnce&&count===1?'starting':'awaiting-figma';save(stateFile,s); if(s.stage==='starting'){console.error('first-capture-failed');process.exit(1)} result={status:'awaiting-figma'}; }
  else if(action==='read') { if(s.stage!=='ready')throw Error('not-ready');result={program:'unused'}; }
+ else if(action==='review'&&control.reviewBeforeFail) {console.error('unsupported-native-edit');process.exit(1)}
  else if(action==='discard'&&s.stage==='ready'&&fs.existsSync(path.join(session,'source-review.json'))) {fs.unlinkSync(path.join(session,'source-review.json'));result={status:'ready',discarded:'source proposal'};}
  else if(action==='discard') {if(s.stage!=='reviewed')throw Error('not-reviewed');s.stage='ready';delete s.reviewed;save(stateFile,s);result={status:'ready'};}
  else if(action==='refresh') {s.stage='awaiting-figma';s.inputs=[{file:path.join(root,'input.txt'),sha256:sha(fs.readFileSync(path.join(root,'input.txt')))}];delete s.captureDirectory;save(stateFile,s);result={status:'awaiting-figma'};}
