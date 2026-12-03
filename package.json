@@ -61,7 +61,6 @@
     "eval:record:check": "node scripts/eval-record-check.mjs",
     "eval:carried:check": "node scripts/eval-carried-check.mjs",
     "schema:fresh": "tsx scripts/schema-fresh-check.ts && node --import tsx --test site/src/introspect.test.ts",
-    "contracts:migrate": "tsx packages/cli/src/cli.ts migrate . --quiet",
     "contracts:migrate:check": "tsx packages/cli/src/cli.ts migrate . --check --quiet",
     "visual-truth:run": "tsx scripts/visual-truth-run.mjs",
     "visual-truth:report": "node scripts/visual-truth-report.mjs",

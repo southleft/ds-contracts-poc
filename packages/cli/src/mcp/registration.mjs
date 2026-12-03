@@ -1,3 +1,4 @@
+import {generationEntry,generationTool} from './generation.mjs';
 import {figmaBackend} from './workflow.mjs';
 import {diagnoseComponent} from './diagnostics.mjs';
 import { existsSync, realpathSync, readFileSync, writeFileSync, mkdtempSync, renameSync, rmSync, openSync, closeSync, fstatSync, statSync, constants } from 'node:fs';
@@ -22,12 +23,12 @@ export const registrationTools = [
   { name: 'review_component_registration', description: 'Validate a proposed profile without running it. Explain the returned source files, variants, build commands, Figma target and limits before registering its digest.', inputSchema: { type: 'object', properties: { profile: { type: 'object', properties: { version: { const: 1 }, ...Object.fromEntries(Object.entries(fields).map(([k, description]) => [k, { description }])) }, required: ['version', ...Object.keys(fields).filter(k => k !== 'architecture')] } }, required: ['profile'], additionalProperties: false } },
   { name: 'register_component', description: 'Save the exact reviewed registration digest and recheck its declared files. This enables capture; it does not execute source or write Figma. Registration is immutable; use a new session for a different component/profile.', inputSchema: { type: 'object', properties: { digest: { type: 'string', pattern: '^[a-f0-9]{64}$' } }, required: ['digest'], additionalProperties: false } },
   { name: 'diagnose_component', description: 'Check declared files, Docker availability and the registered Figma file/page/fonts without executing source or writing Figma. Reports scoped checks and recovery instructions.', inputSchema: {type:'object',properties:{},additionalProperties:false} },
-  ...workflowTools,
+  generationTool, ...workflowTools,
 ];
 export function createRegisteredWorkflow(config, connect = figmaBackend) {
   config = { ...config, root: realpathSync(config.root), session: existsSync(config.session)?realpathSync(config.session):path.join(realpathSync(path.dirname(path.resolve(config.session))),path.basename(config.session)) };
   const directory = config.session + '.registration', profileFile = path.join(directory, 'profile.json');
-  let draft, workflow, connecting, startup, closed=false, epoch=0, approvedProfileHash;
+  let draft, workflow, generation, connecting, startup, closed=false, epoch=0, approvedProfileHash;
   if (existsSync(directory)) {
     assert(!config.profile, 'registration-already-saved: omit --profile to resume it');
     const saved = JSON.parse(read(path.join(directory, 'registration.json')));
@@ -52,8 +53,8 @@ export function createRegisteredWorkflow(config, connect = figmaBackend) {
     return {...profileInspection(profile, config.root),registrationFiles,futureStyles};
   };
   return {
-    cancel: async () => { epoch++;startup?.abort();if (workflow) await workflow.cancel(); else if (connecting) await connecting.then(b=>b.cancel?.()).catch(()=>{}); },
-    close: async () => { epoch++;closed=true;startup?.abort();if (workflow) await workflow.close(); else if (connecting) await connecting.then(b=>b.close()).catch(()=>{}); },
+    cancel: async () => { epoch++;startup?.abort();try{await generation?.cancel();}finally{if (workflow) await workflow.cancel(); else if (connecting) await connecting.then(b=>b.cancel?.()).catch(()=>{});} },
+    close: async () => { epoch++;closed=true;startup?.abort();try{await generation?.cancel();}finally{if (workflow) await workflow.close(); else if (connecting) await connecting.then(b=>b.close()).catch(()=>{});} },
     async call(name, args = {}) {
       assert(!closed,'registration-host-closed');profileGuard();const started=epoch,guard=()=>{assert(!closed&&epoch===started,'operation-cancelled');profileGuard();};
       const tool = registrationTools.find(t => t.name === name);
@@ -81,6 +82,7 @@ export function createRegisteredWorkflow(config, connect = figmaBackend) {
         config.profile = profileFile; approvedProfileHash=hash(read(profileFile)); draft = undefined;
         return { status: 'registered', profile: profileFile, root: config.root, session: config.session, next: 'inspect_component, then prepare_component when ready to execute reviewed build commands and write the authorized Figma destination.' };
       }
+      if(name===generationTool.name){generation=generationEntry(config,args,{ready:async key=>{const b=await backend();guard();await b.ready(key);guard();},execute:async op=>{const b=await backend();guard();return b.execute(op);},cancel:()=>{connecting?.then(b=>b.cancel?.()).catch(()=>{});}});return generation.call({retry:args.retry??false},guard);}
       if (name === 'component_status' && !config.profile) return { stage: 'registration-required', next: 'registration_requirements' };
       if (name === 'diagnose_component') { assert(config.profile,'registration-required: call registration_requirements');const profile=JSON.parse(read(config.profile));return diagnoseComponent(config,profile,inspect(profile),backend,undefined,guard); }
       const result=await active().call(name, args); profileGuard(); return result;

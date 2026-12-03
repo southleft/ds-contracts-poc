@@ -1,6 +1,6 @@
 # One component, through MCP
 
-Ask your assistant to send a React component to Figma and bring a reviewed edit back.
+Ask your assistant to generate React from a Figma component, or link existing React to Figma.
 AI coordinates; deterministic tools manage conversion, captures and return files.
 
 Use a test branch and an editable Figma file. Register one component with your assistant; unrelated sets are not automatically linked.
@@ -21,7 +21,8 @@ mkdir -p private/mcp-tools
 npm --prefix private/mcp-tools install --no-save figma-console-mcp@2.5.0 @modelcontextprotocol/sdk@1.32.2
 ```
 
-Give your assistant the actual source directory, component/story, tokens, fonts and Figma URL.
+Give your assistant the project directory, Figma component URL and exact font/license files.
+For existing React, also supply the component/story and token files.
 It will collect declarations through MCP; you do not need to write a profile JSON file.
 The [profile reference](packages/cli/README.md#prepare-a-profile-for-your-component) explains
 the required props, parts, sizing and token bindings. Review any local build commands.
@@ -31,19 +32,43 @@ For Codex, register one server in `~/.codex/config.toml`, replacing the absolute
 ```toml
 [mcp_servers.component]
 command = "/absolute/path/to/node"
-args = ["/absolute/path/to/ds-contracts-poc/packages/cli/dist/cli.js", "mcp", "--root", "/absolute/path/to/design-system", "--session", "/absolute/path/to/private/component-session", "--figma-server", "/absolute/path/to/ds-contracts-poc/private/mcp-tools/node_modules/figma-console-mcp/dist/local.js"]
+args = ["/absolute/path/to/ds-contracts-poc/packages/cli/dist/cli.js", "mcp", "--root", "/absolute/path/to/design-system", "--session", "/absolute/path/to/design-system/.ds-contracts/component-session", "--figma-server", "/absolute/path/to/ds-contracts-poc/private/mcp-tools/node_modules/figma-console-mcp/dist/local.js"]
 startup_timeout_sec = 60
 tool_timeout_sec = 300
 ```
 
-The server connects its pinned Figma backend when needed. After registration, the first
-`diagnose_component` call starts that backend and prepares its plugin files. Then import
+For a Figma-first loop, keep `--session` inside `--root`, as above, so returned source
+files can be registered in the same project. Keep the session directory out of Git.
+
+The server connects its pinned Figma backend when needed. A first generation or
+registered `diagnose_component` call starts it and prepares its plugin files. Then import
 `~/.figma-console-mcp/plugin/manifest.json` in Figma Desktop. Open **Figma Desktop Bridge**
 in the intended file and create the blank page named during registration. Keep the bridge open.
 Use one host per session. See [Codex setup](https://developers.openai.com/codex/mcp/) and
 [Desktop Bridge setup](https://github.com/southleft/figma-console-mcp#-desktop-bridge-plugin-recommended-connection).
 
-## Use it in conversation
+## Start from Figma
+
+Ask **“Generate a checked React package from this component for my project.”**
+The assistant calls `generate_component_from_figma` with the component URL's file/node,
+a new operation name, package name, reviewed import conventions and exact font/license
+files and hashes inside the configured project. This needs no source registration.
+Configure `FIGMA_TOKEN` deliberately in the MCP host environment for content checks;
+the tool never searches dotenv files. Docker and the open Bridge are also required.
+
+The result gives the new React source directory, package and check receipt. Only passing
+checks copy the source. Mount it in your app and test the interactions you actually need;
+visual checks do not establish equivalence to an original React implementation.
+Use a new operation name to capture later canvas edits. Reusing the same name checks and
+returns saved work; an explicit retry reuses the saved capture after a failed attempt.
+Keep failed attempts for diagnosis. Changed declarations or saved outputs refuse.
+
+To send that React back, register its actual generated files, declared variants, parts
+and token bindings using the steps below. The first return creates a **new linked Figma
+set** on your test page; it does not replace the original import. Subsequent supported
+updates preserve the new linked set's identities.
+
+## Start from React, then repeat the loop
 
 Start with **“Register this component for our Figma test page.”** The assistant calls
 `registration_requirements`, prepares a declaration from the real inputs, and calls
@@ -94,5 +119,9 @@ changes still need deliberate re-registration. Cancellation does
 not roll back committed edits. A forced stop may leave a sibling `.mcp-lock`
 directory; remove that lease only after verifying no host or operation still runs.
 
-For **Figma-only imports**, generated packages, the workspace and manual recovery,
-use the [CLI reference](packages/cli/README.md); MCP returns edits to registered source.
+Generation cancellation waits for its owned converter and recorded Docker resources to
+drain. A forced stop or uncertain resource creation can require reconciliation; it never
+stops unrelated services or assumes an interrupted run passed.
+
+For package installation, the workspace and manual recovery, use the
+[CLI reference](packages/cli/README.md).

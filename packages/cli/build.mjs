@@ -109,6 +109,9 @@ await build({
 
 await build({ ...shared, mainFields: ['module', 'main'], entryPoints: [path.join(here, 'src', 'mcp', 'index.mjs')], outfile: path.join(here, 'dist', 'mcp.js'), external: ['esbuild', 'playwright-core'] });
 
+for(const name of ['dump','capture'])cpSync(path.join(here,'../../extract/figma',name+'.plugin.js'),path.join(here,'dist','figma-'+name+'.plugin.js'));
+cpSync(path.join(here,'src/mcp/generation-resources.mjs'),path.join(here,'dist/generation-resources.mjs'));
+
 const nativeCommand = path.join(here, 'src', 'commands', 'react-to-figma.ts');
 await build({ ...shared, plugins: [...shared.plugins, onlyEntryIsMain(nativeCommand)],
   entryPoints: [nativeCommand], outfile: path.join(here, 'dist', 'react-to-figma.js'),
