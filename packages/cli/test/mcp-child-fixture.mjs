@@ -15,6 +15,7 @@ if(control.holdAction===action){
  else if(action==='read') { if(s.stage!=='ready')throw Error('not-ready');result={program:'unused'}; }
  else if(action==='discard'&&s.stage==='ready'&&fs.existsSync(path.join(session,'source-review.json'))) {fs.unlinkSync(path.join(session,'source-review.json'));result={status:'ready',discarded:'source proposal'};}
  else if(action==='discard') {if(s.stage!=='reviewed')throw Error('not-reviewed');s.stage='ready';delete s.reviewed;save(stateFile,s);result={status:'ready'};}
+ else if(action==='refresh') {s.stage='awaiting-figma';s.inputs=[{file:path.join(root,'input.txt'),sha256:sha(fs.readFileSync(path.join(root,'input.txt')))}];delete s.captureDirectory;save(stateFile,s);result={status:'awaiting-figma'};}
  else if(action==='review-source') {save(path.join(session,'source-review.json'),{digest:'b'.repeat(64)});result={status:'source-review',digest:'b'.repeat(64),edits:[{field:'radius',before:6,after:10}]};}
  else if(action==='apply-source') {if(flags.digest!==read(path.join(session,'source-review.json')).digest)throw Error('source review digest mismatch');s.stage='awaiting-figma';s.sourceUpdate=[{variant:'default',part:'root',field:'radius',before:6,after:10}];s.captureDirectory='source-review-a';save(stateFile,s);result={status:'awaiting-figma'};}
  else if(action==='accept') {delete s.sourceUpdate;s.stage='ready';s.native=read(flags.snapshot);s.policy={version:1,fixture:true};save(stateFile,s);result={status:'synchronized'};}

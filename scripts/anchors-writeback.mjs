@@ -8,7 +8,7 @@
  * scripts/figma-serve.mjs) and updates each contract's bindings.figma.anchors from the
  * per-component results the batch scripts return ({ name, nodeId, key }).
  *
- *   npm run anchors:writeback
+ *   node scripts/anchors-writeback.mjs
  *
  * Matching is contractId-first. Older runner results without contractId may
  * use a unique component name; duplicate legacy names are refused rather than

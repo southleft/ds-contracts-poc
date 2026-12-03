@@ -1,5 +1,10 @@
 # @ds-contracts/cli
 
+MCP can collect and save reviewed component declarations without a hand-written profile file.
+Start with `registration_requirements`; use `diagnose_component` for the owned host,
+Bridge/file/page/fonts and Docker checks. `sync_component_from_code` sends declared
+code token edits to the same already-linked component using refresh and verified readback.
+
 New to this repository? Follow [Start with your design system](../../GETTING-STARTED.md)
 for the clone/download, four-package build, matching Figma companion and both entry paths.
 
@@ -338,15 +343,14 @@ still undergo the same projection checks. React continues to own interaction beh
 ## Figma → React: `figma-to-react`
 
 A Figma component set becomes an installable React package, checked against the design.
-After the [source setup](../../GETTING-STARTED.md#1-install-the-tools-once), run:
+After the [source setup](../../GETTING-STARTED.md#set-up-once), run:
 
 ```sh
 node "$DS_CONTRACTS_CLI" figma-to-react --url "<figma component set link>" \
   --fonts ./fonts.json --pinned --require-pass --out ./out
 ```
 
-Set `FIGMA_TOKEN` only in the calling process environment; the start guide shows a
-silent prompt in a subshell. Omit `--fonts` only for a component without fonts.
+Load `FIGMA_TOKEN` in a subshell and export it only to the command; do not print it. Omit `--fonts` only for a component without fonts.
 Use the checkout or a complete maintainer-supplied kit; an npm tag is not this build.
 
 | Flag | Meaning |
