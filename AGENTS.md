@@ -74,9 +74,9 @@ are only the non-obvious things.
 - **`packages/schema/dist` is gitignored and must be built.** Anything importing
   `@ds-contracts/schema` (root `npm run typecheck`, the CLI package, `extract/*`)
   fails with `Cannot find module '@ds-contracts/schema'` until you run
-  `npm run prep:schema` (compiles `packages/schema` → `dist`). The startup update
+  `npm --prefix packages/schema run build` (compiles `packages/schema` → `dist`). The startup update
   script builds it; if you re-clone or wipe `packages/schema/dist`, re-run
-  `npm run prep:schema`.
+  `npm --prefix packages/schema run build`.
 - **Playground startup needs schema and core builds.** Run `npm run prep:core`
   after `npm ci` on a fresh checkout; it builds both in order. Schema alone leaves
   Vite’s server config unable to resolve `@ds-contracts/core`. The client aliases

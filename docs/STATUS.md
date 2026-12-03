@@ -1,20 +1,18 @@
-1. 2026-12-03 — Broken: a refused native review leaves MCP discard blocked; fresh-virtual-desktop return/restart acceptance and outside-user outcomes remain pending. PRs #643–646 merged reviewed radius updates, guided MCP workflows and supported Bridge ports. Fresh macOS Figma sign-in, exact fonts and an independent Linux engine now created the six-state Checkbox family; all six generated variants passed the clean-consumer check after installing missing Chromium dependencies. The bounded recovery repair and setup instructions are under validation. Existing sealed kits remain pinned.
-2. Outside users: zero participants in this evaluation; the historical project-wide total was not reverified. This run uses fresh vendor macOS/Linux VMs, fresh interactive Figma login, deliberately forwarded FIGMA_TOKEN and host-provided Rosetta. It tests a virtual remote-development configuration, not macOS Docker Desktop installation or unassisted tester completion. No arbitrary behavior-equivalence claim.
-3. Coverage / in-grammar first pass / raw first pass / font-blocked: no held-out reading in either direction. Prepared practice components, property comparisons and installation checks are regression evidence, not accuracy progress. Missing observations remain separate from matches.
+1. 2026-12-03 — Broken: unassisted outside-user completion and arbitrary component behavior remain unverified. PR #647 merged refused-review discard recovery. A same-Mac new-tester rehearsal found setup gaps in MCP font containment, GUI Node PATH, Bridge version/port selection and Docker readiness; documentation repairs are under review. The public two-size Checkbox completed code → native Figma → checked React, supported token edits in both directions and exact source restoration.
+2. Outside users: zero participants in this rehearsal; the historical project-wide total was not reverified. Fresh project registration/session, pinned MCP install, Chromium cache and ephemeral Codex threads reused this checkout, installed Node/Figma/Docker and existing credentials. No model turns, new OS or independent human tester were involved. Original and generated React remain distinct; the empty import profile does not reconstruct Checkbox behavior.
+3. Coverage / in-grammar first pass / raw first pass / font-blocked: no held-out reading in either direction. The two declared checked sizes passed the frozen image/content/font check after an HTTP 403 credential refusal was resolved. These prepared-example checks and 224 source/native property matches are regression evidence, not accuracy progress.
 4. Spend against cap: provider spend is unavailable here; totals against the $2,400 project cap and $400 weekly limit remain owner-supplied.
-5. Top three named misses: discard after a refused native read; outside-user completion without assistance; unsupported CSS/topology and undeclared application behavior. A gap edit with derived child widths refused without source writes. The frozen checker, converters and grammar remain unchanged.
+5. Top three named misses: outside-user onboarding; original behavior absent from an undeclared generated profile; stylesheet review with capture build commands remains unsupported. The included token-building profile explicitly skips that optional step. Frozen checker, converters and grammar are unchanged.
 
-Current step: November 25's signed one-component approach and the owner's subsequent MCP/private-beta work. The owner requested a fresh install rehearsal and repairs before tester handoff. GOAL.md is unchanged; no held-out material was accessed.
+Current step: November 25's signed one-component approach and the owner's subsequent MCP/private-beta work. The owner requested a new-tester rehearsal on this Mac and repairs before handoff. GOAL.md is unchanged; no held-out material was accessed.
 
-- [x] Merge reviewed literal-radius source updates on the same linked component.
-- [x] Merge guided registration, connection diagnostics and one code-led token sync action.
-- [x] Merge checked component generation and interruption/retry handling.
-- [x] Complete the installed component journey, exact restoration and illustrated tester guide with independent review.
-- [x] Run documented npm installation and package builds with empty dependencies/output directories; reproduce the prior candidate archives.
-- [x] Install those packages and component dependencies separately; register, diagnose and prepare through Codex's actual MCP host without a model turn or copied session.
-- [x] Merge the independently reviewed supported-port repair after exact installed proof and required gates.
-- [x] Complete checked generation from the fresh runtime through Codex with deliberate token forwarding; preserve the missing-token refusal and successful recovery.
-- [x] Seal PR #646 restart evidence and its updated tester handoff.
-- [x] Create a native family and generate checked React through fresh virtual desktops.
-- [ ] Validate safe discard after refused/cancelled review, installed edit return and VM restart.
-- [ ] Complete independent virtual-desktop acceptance; outside-user evaluation remains separate.
+- [x] Reinstall dependencies and run the documented package/browser/MCP setup in this checkout.
+- [x] Use a new source registration, session, Figma page and explicit MCP configuration without replacing existing Codex settings.
+- [x] Recover stalled Docker startup; require a real hello-world container before capture.
+- [x] Capture the public Checkbox example and create its two editable checked variants.
+- [x] Apply and reverse a Figma alias edit; sync and reverse a code token edit on the same native set.
+- [x] Restore all eight tracked source/build/token inputs byte-for-byte.
+- [x] Generate checked React through MCP, then recover the identical package from a restarted host.
+- [x] Inspect captured Figma, original source and generated React together in the workspace.
+- [ ] Land the onboarding repairs after independent review and CI-invoked gates.
+- [ ] Obtain outside-user feedback; this rehearsal is not independent usability evidence.

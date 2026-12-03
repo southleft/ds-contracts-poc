@@ -59,7 +59,7 @@ the eval suite gains one red that the named-red ledger does not carry (`paste-do
 `Cannot find module …/packages/cli/dist/cli.js`), and `publish:check` refuses with
 `packages/core/dist is not built`. `npm run prep:core` builds schema and core for
 the local Playground. The CLI and Web Components emitter builds are still required
-for the gates. `npm run prep:schema` builds only schema and is insufficient even
+for the gates. `npm --prefix packages/schema run build` builds only schema and is insufficient even
 for Playground startup on a fresh clone. Use the Node version in `.nvmrc`, which
 is the version CI pins.
 
