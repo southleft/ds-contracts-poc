@@ -313,7 +313,7 @@ npm run playground
 
 Use `npm ci`, as CI does: it installs exactly what `package-lock.json` records. `npm install` under npm 10.8.2 rewrites that tracked lockfile (it drops the `libc` fields); `git restore package-lock.json` discards the change.
 
-`npm run prep:core` builds both schema and core for the local server. If startup reports `Failed to resolve entry for package "@ds-contracts/core"`, run this command; `npm run prep:schema` alone does not prepare a fresh checkout.
+`npm run prep:core` builds both schema and core for the local server. If startup reports `Failed to resolve entry for package "@ds-contracts/core"`, run this command; `npm --prefix packages/schema run build` alone does not prepare a fresh checkout.
 
 The Chromium install is required for **Validate React sources**, **Trace React structure** and browser comparisons. It downloads the revision pinned by this checkout. If capture reports that the browser executable is missing after a dependency update, rerun `npx playwright-core install chromium`. On Linux, missing browser system libraries require the platform setup described by `npx playwright-core install --help` (`--with-deps` installs them and may require administrator access). Static code import and fixture exploration can run without Chromium.
 

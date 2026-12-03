@@ -244,7 +244,10 @@ to that component. A profile is authored input, not an inferred design-system ma
 | `figma` | Supply the writable file key, existing page name, unique component prefix and placement coordinates. Set `tokenLineage: true` to preserve declared token roles and source provenance on new variables. |
 
 Resolve profile file paths relative to `--root`; absolute font or dependency paths
-are also supported. The `--profile` path itself is relative to the calling directory.
+are also supported by the standalone CLI. MCP registration requires every declared
+file, including fonts and dependencies, to resolve inside `--root`; copy permitted
+inputs there before registration rather than linking outside it.
+The `--profile` path itself is relative to the calling directory.
 `stylesheet` pins provenance; it does not load CSS. CSS must be imported by your
 source or listed in `capture.styles`. Add existing extra style files and build
 scripts/configuration to `capture.inputs` to include them in inspection. Generated
