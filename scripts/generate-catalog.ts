@@ -1,5 +1,5 @@
 /**
- * Catalog emitter — `npm run catalog`.
+ * Catalog emitter — `node --import tsx scripts/generate-catalog.ts`.
  *
  * Compiles the contract set + tokens + org rules into a machine-readable
  * catalog: the artifact a generating surface reads BEFORE it produces

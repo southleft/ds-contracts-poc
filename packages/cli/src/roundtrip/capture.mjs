@@ -111,6 +111,12 @@ export function observe({ P, variant }) {
           ].some((x) => num(x))
         )
           throw Error("unsupported asset container: " + id);
+      } else if (p.leafBox === true) {
+        if (s.display !== 'block' || n.children.length || n.textContent.trim() || !['div','span'].includes(n.tagName.toLowerCase()) ||
+          !p.sizing.every(x => x === 'fixed') || [s.marginTop,s.marginRight,s.marginBottom,s.marginLeft].some(x => x !== '0px') ||
+          [s.top,s.right,s.bottom,s.left].some(x => !['auto','0px'].includes(x)) ||
+          ['::before','::after'].some(pseudo => !['none','normal'].includes(getComputedStyle(n,pseudo).content)))
+          throw Error('unsupported leaf box: ' + id);
       } else if (!["flex", "inline-flex"].includes(s.display)) throw Error("unsupported layout: " + id);
       if (
         !["row", "column"].includes(s.flexDirection) ||

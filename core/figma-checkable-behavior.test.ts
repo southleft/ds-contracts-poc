@@ -22,6 +22,13 @@ function fixture(mapped=false,type='checkbox') {
  ],states:[],anatomy:{root:{parts:{box:{parts:{control:{element:'input',attrs:{type}},caption:{element:'span',content:{prop:'label'}}}}}}},
  events:[{name:'change',trigger:'control',toggles:{prop:'state',between:['off','on'],aria:'checked'},bindings:{code:{prop:'onChange',...(mapped?{argument:'next-value'}:{})}}}],bindings:{code:{anchors:{importPath:'./Choice',export:'Choice'}},figma:{anchors:{fileKey:null,componentSetKey:null}}}});
 }
+function switchFixture(mapped=false) {
+ const c=fixture(mapped),p=c.props[0];
+ p.type={enum:['off','on']};p.default='off';delete p.bindings.figma.values!.mixed;
+ if(mapped){delete p.bindings.code.values!.mixed;p.bindings.code.initial!.default='off';}
+ c.anatomy.root.parts!.box.parts!.control.attrs!.role='switch';
+ return c;
+}
 async function native(c=fixture()) {
  const {figma,root}=createFigmaMock(),context=vm.createContext({figma,console:{log(){},warn(){},error(){}}});
  const run=(s:string)=>vm.runInContext(`(async()=>{${s}\n})()`,context,{timeout:20000});
@@ -84,6 +91,16 @@ test('damaged native declarations, state domains and visible hosts refuse',async
   const c=fixture();c.anatomy.root.parts!.other=part as any;assert.throws(()=>checkableStamp(c,new Map([[child.id,child]])),/competing interactive content/);
  }
 });
+test('native switch role survives both legs and rejects malformed or three-state roles',async()=>{
+ const c=switchFixture(),live=await native(c),set=await live.dump(),back=propose(set);
+ assert.deepEqual(back.anatomy.root.parts!.box.parts!.control.attrs,{type:'checkbox',role:'switch'});
+ assert.deepEqual(propose(await(await native(back)).dump()).events,c.events);
+ for(const role of [null,'checkbox','button',false]){const bad=structuredClone(set);bad.semantics.checkable.role=role;assert.throws(()=>propose(bad),/unsupported envelope/);}
+ const mixed=fixture();mixed.anatomy.root.parts!.box.parts!.control.attrs!.role='switch';assert.throws(()=>checkableStamp(mixed),/switch requires two states/);
+ const retired=structuredClone(c);delete retired.anatomy.root.parts!.box.parts!.control.attrs!.role;
+ await assert.rejects(()=>live.run(live.script(retired)),/FIGMA_CHECKABLE_RETIREMENT_REFUSED/);
+ assert.deepEqual(await live.dump(),set);
+});
 test('native updates cannot silently remove or reinterpret retained behavior',async()=>{
  const c=fixture(),live=await native(c),baseline=await live.dump();
  for(const change of [(c:any)=>{c.events=[];},(c:any)=>{c.events[0].bindings.code.prop='onOther';},(c:any)=>{c.props[2].required=false;}]){
@@ -124,19 +141,20 @@ test('batch validation refuses direct and transitive provisional children of res
 
 test('reimported declarations drive both React emitters with unchanged native behavior',async t=>{
  const browser=await chromium.launch();t.after(()=>browser.close());
- for(const mapped of [false,true])for(const inline of [false,true]){
-  const c=propose(await(await native(fixture(mapped))).dump()),ctx={contracts:new Map([[c.id,c]]),icons:new Map<string,string>()};
+ for(const mapped of [false,true])for(const inline of [false,true])for(const role of [undefined,'switch']){
+  const c=propose(await(await native(role?switchFixture(mapped):fixture(mapped))).dump()),ctx={contracts:new Map([[c.id,c]]),icons:new Map<string,string>()};
   const out=inline?{...emitReactInline(c,{...ctx,tokens}),css:''}:emitReact(c,{...ctx,tokens:new Set<string>()});
   assert.deepEqual(generatedTypeErrors(c.name,out.tsx),[]);
   const page=await browser.newPage();page.setDefaultTimeout(3000);await mountGenerated(page,c.name,out.tsx,out.css);
-  const mixed=mapped?null:'mixed',on=mapped?true:'on',off=mapped?false:'off';
+  const on=mapped?true:'on',off=mapped?false:'off',mixed=role?off:mapped?null:'mixed';
   const state=()=>page.locator('input').evaluate((n:HTMLInputElement)=>({checked:n.checked,mixed:n.indeterminate}));
   await page.evaluate(`window.calls=[];window.renderSubject({value:${JSON.stringify(mixed)},label:'Choose',onChange:(...args)=>window.calls.push(args)});`);
-  for(const action of ['click','Space','click']){if(action==='click')await page.locator('label').click();else await page.locator('input').press(action);assert.deepEqual(await state(),{checked:false,mixed:true});}
+  assert.equal(await page.locator('input').getAttribute('role'),role??null);
+  for(const action of ['click','Space','click']){if(action==='click')await page.locator('label').click();else await page.locator('input').press(action);assert.deepEqual(await state(),{checked:false,mixed:!role});}
   assert.deepEqual(await page.evaluate('window.calls'),mapped?[[on],[on],[on]]:[[],[],[]]);
   await page.evaluate(`window.calls=[];const update=value=>window.renderSubject({value,label:'Choose',onChange:(...args)=>{window.calls.push(args);update(${mapped?'args[0]':`value===${JSON.stringify(on)}?${JSON.stringify(off)}:${JSON.stringify(on)}`});}});update(${JSON.stringify(mixed)});`);
   await page.locator('label').click();assert.deepEqual(await state(),{checked:true,mixed:false});await page.locator('input').press('Space');assert.deepEqual(await state(),{checked:false,mixed:false});
-  await page.evaluate(`window.renderSubject({key:'uncontrolled',label:'Choose',${mapped?'defaultValue:null,':''}});`);assert.deepEqual(await state(),{checked:false,mixed:true});
+  await page.evaluate(`window.renderSubject({key:'uncontrolled',label:'Choose',${mapped?`defaultValue:${JSON.stringify(mixed)},`:''}});`);assert.deepEqual(await state(),{checked:false,mixed:!role});
   await page.locator('label').click();assert.deepEqual(await state(),{checked:true,mixed:false});await page.locator('input').press('Space');assert.deepEqual(await state(),{checked:false,mixed:false});await page.close();
  }
 });

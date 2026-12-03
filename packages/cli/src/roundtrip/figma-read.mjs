@@ -4,6 +4,11 @@ export async function readNative(context) {
   const set = components[B.root],
     variants = [];
   const authored = context.authored;
+  // Figma's convenience sizing getter reports FIXED for hidden fill children.
+  const sizing = (n, axis) => !n.visible &&
+    (n.parent?.layoutMode === axis && n.layoutGrow === 1 ||
+      ['HORIZONTAL','VERTICAL'].includes(n.parent?.layoutMode) && n.parent.layoutMode !== axis && n.layoutAlign === 'STRETCH')
+    ? 'fill' : (axis === 'HORIZONTAL' ? n.layoutSizingHorizontal : n.layoutSizingVertical).toLowerCase();
   const displayName = key => key.replace(/#[0-9]+:[0-9]+(?::[0-9]+)?$/, '');
   const exact = x => JSON.stringify(x, (_, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b))) : v);
   const semantics = JSON.parse(set.getSharedPluginData('ds_contracts', 'semantics') || '{}');
@@ -75,8 +80,8 @@ export async function readNative(context) {
           opacity: n.opacity,
           width: n.width,
           height: n.height,
-          "width-sizing": n.layoutSizingHorizontal.toLowerCase(),
-          "height-sizing": n.layoutSizingVertical.toLowerCase(),
+          "width-sizing": sizing(n, 'HORIZONTAL'),
+          "height-sizing": sizing(n, 'VERTICAL'),
         },
         tokens = {};
       if (n.type === "TEXT") {
@@ -103,8 +108,8 @@ export async function readNative(context) {
           }[n.textCase],
           "text-decoration": n.textDecoration.toLowerCase(),
           positioning: "flow",
-          "width-sizing": n.layoutSizingHorizontal.toLowerCase(),
-          "height-sizing": n.layoutSizingVertical.toLowerCase(),
+          "width-sizing": sizing(n, 'HORIZONTAL'),
+          "height-sizing": sizing(n, 'VERTICAL'),
         });
         tokens.color = tokenFor(paints(n)[0].boundVariables?.color);
         const size = n.boundVariables?.fontSize;

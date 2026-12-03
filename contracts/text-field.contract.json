@@ -186,7 +186,9 @@
           "element": "input",
           "attrs": {
             "type": "text",
-            "placeholder": "{placeholder}"
+            "placeholder": "{placeholder}",
+            "disabled": "{isDisabled}",
+            "required": "{isRequired}"
           },
           "tokens": {
             "background-color": "{color.input.background}",

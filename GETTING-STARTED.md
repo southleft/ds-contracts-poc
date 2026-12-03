@@ -102,7 +102,8 @@ Ask: **“Register the included Checkbox using
 test file, a new page and prefix, and my exact Inter font inside this project.
 Show me the declaration before saving it.”**
 
-The example declares two **checked** sizes, not every Checkbox state. Its source,
+The example declares unchecked, checked and indeterminate in both sizes, with
+the original behavior contract and check/dash glyph dependencies. Its source,
 styles, stories and token builder are already in this repository; the font is not.
 Replace the example's file-key/font placeholders through registration. Create its
 named blank Figma page, then follow the React loop below. This gives you a concrete
@@ -111,9 +112,17 @@ For its first return, change `brand/accent/600` from the `color/blue/600` alias 
 `color/blue/700`, review/apply, then reverse the alias and review/apply again.
 Skip the optional stylesheet step for this example: its token build means it does
 not meet that step's prebuilt-style requirement. Generate the checked React package
-from the resulting component URL using **Start from Figma**. With an empty import
-profile, this is an appearance-only return: it does not reconstruct the original
-Checkbox input or callbacks. Keep the original React for those interactions.
+from the resulting component URL using **Start from Figma**, with the reviewed
+`native-checkable-behavior` and `native-operation-public-names` conventions. This
+retains the declared native input and `onToggle` API. An empty profile refuses
+retained behavior rather than silently dropping it. Before handing it off, mount
+the generated package and test Space, label clicks, controlled values, mixed
+state and callbacks; the image check alone does not establish working behavior.
+
+For a second control, register `packages/cli/examples/roundtrip-switch.json` in a
+separate session and prefix. Use the same import conventions. Its native switch
+keeps `value="off"|"on"` and `onToggle`; test both controlled and uncontrolled
+instances. These declared examples are not a guarantee for arbitrary components.
 
 ## Start from Figma
 
