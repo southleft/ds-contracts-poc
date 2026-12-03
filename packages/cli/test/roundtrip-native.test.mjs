@@ -410,3 +410,30 @@ test('serialized gap binding retains aliases and native identity through patch r
   await assert.rejects(run(patch),/unsupported native gap binding/);set.children[0].boundVariables.itemSpacing=binding;
   set.children[0].paddingLeft+=1;await assert.rejects(run(patch),/native revision conflict/);
 });
+
+test('zero-size measured frames keep exact dimensions in the native snapshot', async t => {
+  const f=authoredFixture(t);f.P.appearance.parts.box.styles=structuredClone(f.P.appearance.parts.box.styles);
+  f.P.appearance.parts.box.styles.height.base.value=0;
+  const B=inspectProfile(f.P,f.dir);B.components[B.root].appearance=f.P.appearance;seal(B);
+  const {figma}=createFigmaMock({fileKey:'fixture',consumerVariableModes:true});figma.currentPage.loadAsync=async()=>{};
+  figma.listAvailableFontsAsync=async()=>[{fontName:{family:'Inter',style:'Regular'}}];
+  const context=vm.createContext({figma,console:{log(){}}});
+  const result=await vm.runInContext('(async()=>{'+emitSystem(B,{fileKey:'fixture',page:'Page 1',prefix:'Zero-size fixture',x:0,y:0})+'\n})()',context);
+  assert.equal(result.snapshot.variants[0].parts.box.styles.height,0);
+});
+
+test('hidden native fill children are read from their retained grow and stretch properties', async t => {
+  const f=authoredFixture(t),B=inspectProfile(f.P,f.dir);B.components[B.root].appearance=f.P.appearance;seal(B);
+  const {figma,root}=createFigmaMock({fileKey:'fixture',consumerVariableModes:true});figma.currentPage.loadAsync=async()=>{};
+  figma.listAvailableFontsAsync=async()=>[{fontName:{family:'Inter',style:'Regular'}}];
+  const context=vm.createContext({figma,console:{log(){}}}),run=code=>vm.runInContext('(async()=>{'+code+'\n})()',context);
+  const options={fileKey:'fixture',page:'Page 1',prefix:'Hidden fill',x:0,y:0};const first=await run(emitSystem(B,options));
+  const set=root.findOne(n=>n.id===first.snapshot.parent.id),caption=set.children[0].findOne(n=>n.name==='caption');
+  Object.defineProperty(caption,'layoutSizingHorizontal',{get:()=> 'FIXED'});Object.defineProperty(caption,'layoutSizingVertical',{get:()=> 'FIXED'});
+  for(const mode of ['HORIZONTAL','VERTICAL'])for(const [grow,stretch] of [[1,false],[0,true],[0,false]])for(const visible of [false,true]){
+    caption.parent.layoutMode=mode;caption.visible=visible;caption.layoutGrow=grow;caption.layoutAlign=stretch?'STRETCH':'INHERIT';
+    const read=await run(emitSystem(B,{...options,action:'read'})),styles=read.variants[0].parts.caption.styles;
+    assert.equal(styles['width-sizing'],!visible&&(mode==='HORIZONTAL'?grow:stretch)?'fill':'fixed');
+    assert.equal(styles['height-sizing'],!visible&&(mode==='VERTICAL'?grow:stretch)?'fill':'fixed');
+  }
+});

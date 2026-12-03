@@ -131,7 +131,7 @@ export function contractFromCapture(profile, capture, source) {
       order: p.order,
       figma: [],
       code: { element: p.element, selector: p.selector },
-      ...(Object.keys(p.binds).length ? { binds: p.binds } : {}),
+      ...(Object.keys(p.binds ?? {}).length ? { binds: p.binds } : {}),
       styles: out,
     };
   }

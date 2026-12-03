@@ -3,7 +3,7 @@ import {readCodeValueAxes, type CodeValueAxis} from './figma-code-values.js';
 import {figmaPropertyDisplayName} from './figma-names.js';
 import type {DumpSet} from '../extract/figma/types.js';
 import {interactiveContentOf} from './propose-figma.js';
-type Stamp={version:1; path:string[]; type:'checkbox'; props:Contract['props']; events:NonNullable<Contract['events']>};
+type Stamp={version:1; path:string[]; type:'checkbox'; role?:'switch'; props:Contract['props']; events:NonNullable<Contract['events']>};
 const restoredCheckables=new WeakSet<object>();
 const fail=(why:string):never=>{throw Error('FIGMA_CHECKABLE_METADATA_INVALID:'+why);};
 const plain=(v:unknown):v is Record<string,any>=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -13,10 +13,10 @@ function assertBindingInventory(c:Contract) {
  if(new Set(c.props.map(p=>p.name)).size!==c.props.length||new Set(c.props.map(p=>p.bindings.figma.property)).size!==c.props.length||omittedCodeBindingConflicts(c,aliases).length)fail('conflicting property inventory');
 }
 function parse(raw:unknown):Stamp {
- if(!plain(raw)||!exact(raw,['version','path','type','props','events'])||raw.version!==1||raw.type!=='checkbox'||!Array.isArray(raw.path)||raw.path.length<2||raw.path[0]!=='root'||raw.path.some((s:unknown)=>typeof s!=='string'||!/^[A-Za-z][\w]*$/.test(s)))return fail('unsupported envelope');
+ if(!plain(raw)||!exact(raw,['version','path','type','props','events',...Object.hasOwn(raw,'role')?['role']:[]])||Object.hasOwn(raw,'role')&&raw.role!=='switch'||raw.version!==1||raw.type!=='checkbox'||!Array.isArray(raw.path)||raw.path.length<2||raw.path[0]!=='root'||raw.path.some((s:unknown)=>typeof s!=='string'||!/^[A-Za-z][\w]*$/.test(s)))return fail('unsupported envelope');
  const root:any={},last=raw.path.at(-1);let parent=root;
  for(const name of raw.path.slice(1,-1))parent=(parent.parts??={})[name]={};
- (parent.parts??={})[last]={element:'input',attrs:{type:raw.type}};
+ (parent.parts??={})[last]={element:'input',attrs:{type:raw.type,...raw.role?{role:raw.role}:{}}};
  const parsed=ContractSchema.safeParse({id:'retained.checkable',name:'RetainedCheckable',version:'1.0.0',status:'draft',description:'Authored native control declaration.',semantics:{element:'label'},props:raw.props,events:raw.events,states:[],anatomy:{root},bindings:{code:{anchors:{importPath:'./RetainedCheckable',export:'RetainedCheckable'}},figma:{anchors:{fileKey:null,componentSetKey:null}}}});
  if(!parsed.success)return fail(parsed.error.message);
  const c=parsed.data,e=c.events?.[0];
@@ -26,7 +26,8 @@ function parse(raw:unknown):Stamp {
  if(!p||typeof p.type!=='object'||!('enum' in p.type))return fail('toggle domain differs');
  const domain=p.type.enum;if(e.toggles.between.some(v=>!domain.includes(v)))return fail('toggle domain differs');
  if(c.props.some(p=>p.bindings.figma.unsetValue!==undefined||!p.bindings.figma.property||!(p.type==='text'&&p.bindings.figma.kind==='TEXT'||typeof p.type==='object'&&'enum' in p.type&&p.bindings.figma.kind==='VARIANT')))return fail('unsupported property kind');
- return {version:1,path:raw.path,type:raw.type,props:c.props,events:c.events!};
+ if(raw.role==='switch'&&domain.length!==2)return fail('switch requires two states');
+ return {version:1,path:raw.path,type:raw.type,...raw.role?{role:raw.role}:{},props:c.props,events:c.events!};
 }
 export function checkableStamp(c:Contract,byId:ReadonlyMap<string,unknown>=new Map(),requireDependencies=true):Stamp|undefined {
  const controls=walkAnatomy(c).filter(w=>isNativeCheckablePart(w.part));
@@ -38,12 +39,12 @@ export function checkableStamp(c:Contract,byId:ReadonlyMap<string,unknown>=new M
   c.anatomy.root.component||c.anatomy.root.slot||c.anatomy.root.repeat)
   return fail('unsupported root ownership');
  const control=controls[0];
- if(control.part.attrs?.type!=='checkbox'||control.path.length<2||Object.keys(control.part).some(k=>!['element','attrs','description'].includes(k))||!exact(control.part.attrs!,['type']))return fail('unsupported checkbox input');
+ if(control.part.attrs?.type!=='checkbox'||control.path.length<2||Object.keys(control.part).some(k=>!['element','attrs','description'].includes(k))||!exact(control.part.attrs!,['type',...Object.hasOwn(control.part.attrs!,'role')?['role']:[]]))return fail('unsupported checkbox input');
  let parent=c.anatomy.root;
  for(const name of control.path.slice(1,-1)){parent=parent.parts?.[name]!;if(!parent||parent.component||parent.slot||parent.repeat||parent.visibleWhen||parent.optional)return fail('unsupported checkbox host');}
  const root=structuredClone(c.anatomy.root);let host=root;for(const name of control.path.slice(1,-1))host=host.parts![name];delete host.parts![control.path.at(-1)!];
  let hit;try{hit=interactiveContentOf(root,byId,undefined,undefined,requireDependencies);}catch(e){return fail(String(e));}if(hit)return fail('competing interactive content: '+hit.what);
- return parse({version:1,path:control.path,type:control.part.attrs!.type,props:c.props,events:c.events});
+ return parse({version:1,path:control.path,type:control.part.attrs!.type,...Object.hasOwn(control.part.attrs!,'role')?{role:control.part.attrs!.role}:{},props:c.props,events:c.events});
 }
 export function readCheckableStamp(set:DumpSet,enabled=false):{stamp:Stamp;axes:CodeValueAxis[]}|undefined {
  const raw=set.semantics as unknown;if(!plain(raw)||!Object.hasOwn(raw,'checkable'))return;
@@ -74,7 +75,7 @@ export function restoreCheckableStamp(contract:Record<string,any>,retained:Retur
  for(const {part}of walkAnatomy(c))if(part.content?.prop&&textAliases.has(part.content.prop))part.content.prop=textAliases.get(part.content.prop)!;
  let parent=c.anatomy.root;for(const name of stamp.path.slice(1,-1)){parent=parent.parts?.[name]!;if(!parent||parent.component||parent.slot||parent.repeat)return fail('projected input host missing');}
  const name=stamp.path.at(-1)!;if(parent.parts?.[name])return fail('projected input name is occupied');
- parent.parts={[name]:{element:'input',attrs:{type:stamp.type}},...parent.parts};
+ parent.parts={[name]:{element:'input',attrs:{type:stamp.type,...stamp.role?{role:stamp.role}:{}}},...parent.parts};
  c.props=structuredClone(stamp.props);c.events=structuredClone(stamp.events);
  const parsed=ContractSchema.safeParse(c);if(!parsed.success)return fail(parsed.error.message);if(!checkableStamp(parsed.data,byId,!deferDependencies))return fail('restored input is unsupported');Object.assign(contract,parsed.data);restoredCheckables.add(contract);
 }

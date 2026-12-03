@@ -23,6 +23,8 @@ function fixture() {
 test("distinct variant measurements survive capture to the native plan", () => {
   const { profile, capture } = fixture();
   const contract = contractFromCapture(profile, capture, { kind: "code-capture" });
+  delete profile.parts.root.binds;
+  assert.deepEqual(contractFromCapture(profile, capture, { kind: "code-capture" }), contract);
   assert.deepEqual(
     makePlan(contract).variants.map((v) => v.parts.root.styles.width),
     [10, 20],

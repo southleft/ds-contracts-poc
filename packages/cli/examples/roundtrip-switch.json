@@ -1,0 +1,80 @@
+{
+  "system": {
+    "id": "ds-contracts",
+    "name": "DS Contracts",
+    "version": "1.0.0-rc.1",
+    "mode": "light / default brand"
+  },
+  "source": "src/components/Switch/Switch.tsx",
+  "stylesheet": "src/components/Switch/Switch.module.css",
+  "story": "src/components/Switch/Switch.stories.tsx",
+  "component": {
+    "id": "working-switch",
+    "name": "Switch",
+    "export": "Switch",
+    "behaviorContract": "contracts/switch.contract.json"
+  },
+  "architecture": {
+    "roles": ["primitive", "semantic", "component"],
+    "declaration": "Brand accent selection is semantic; component color tokens are stored in semantic.light.tokens.json."
+  },
+  "tokens": {
+    "font.size.200": {"file": "tokens/primitives.tokens.json", "tier": "primitive", "scopes": ["FONT_SIZE"]},
+    "font.control.size.sm": {"file": "tokens/semantic.tokens.json", "tier": "semantic", "scopes": ["FONT_SIZE"]},
+    "color.blue.600": {"file": "tokens/primitives.tokens.json", "tier": "primitive"},
+    "color.blue.700": {"file": "tokens/primitives.tokens.json", "tier": "primitive"},
+    "color.white": {"file": "tokens/primitives.tokens.json", "tier": "primitive"},
+    "color.gray.900": {"file": "tokens/primitives.tokens.json", "tier": "primitive"},
+    "color.gray.600": {"file": "tokens/primitives.tokens.json", "tier": "primitive"},
+    "brand.accent.600": {"file": "tokens/modes/brand.default.tokens.json", "tier": "semantic", "role": "brand accent selection"},
+    "brand.accent.700": {"file": "tokens/modes/brand.default.tokens.json", "tier": "semantic", "role": "brand accent selection"},
+    "color.surface.foreground": {"file": "tokens/modes/semantic.light.tokens.json", "tier": "semantic", "scopes": ["TEXT_FILL"]},
+    "color.text.secondary": {"file": "tokens/modes/semantic.light.tokens.json", "tier": "semantic", "scopes": ["TEXT_FILL"]},
+    "color.gray.400": {"file": "tokens/primitives.tokens.json", "tier": "primitive"},
+    "color.switch.off.track": {"file": "tokens/modes/semantic.light.tokens.json", "tier": "component", "scopes": ["FRAME_FILL", "SHAPE_FILL", "STROKE_COLOR"]},
+    "color.switch.on.track": {"file": "tokens/modes/semantic.light.tokens.json", "tier": "component", "scopes": ["FRAME_FILL", "SHAPE_FILL", "STROKE_COLOR"]},
+    "color.switch.thumb": {"file": "tokens/modes/semantic.light.tokens.json", "tier": "component", "scopes": ["FRAME_FILL", "SHAPE_FILL", "STROKE_COLOR"]},
+    "color.gray.300": {"file": "tokens/primitives.tokens.json", "tier": "primitive"}
+  },
+  "dependencies": {
+
+  },
+  "instances": {
+
+  },
+  "codeOnly": ["Native input state and onToggle are declared; browser interactions require separate proof."],
+  "appearance": {
+    "axes": [{"name": "Value", "prop": "value", "default": "off", "values": [{"figma": "Off", "code": "off"}, {"figma": "On", "code": "on"}]}],
+    "props": [{"name": "Label", "figma": "Label", "prop": "label", "type": "text", "default": "Enable notifications"}, {"name": "Description", "figma": "Description", "prop": "description", "type": "text", "default": "Takes effect immediately."}],
+    "variants": [{"key": "off", "axes": {"Value": "Off"}, "props": {"value": "off"}}, {"key": "on", "axes": {"Value": "On"}, "props": {"value": "on"}}],
+    "parts": {
+      "root": {"selector": "#subject > label", "kind": "frame", "element": "label", "parent": null, "order": 0, "sizing": ["fixed", "hug"]},
+      "track": {"selector": "#subject > label > span", "kind": "frame", "element": "div", "parent": "root", "order": 0, "sizing": ["fixed", "fixed"], "bindings": {"fill": "color.switch.off.track"}, "bindingVariants": [{"axes": {"Value": "On"}, "bindings": {"fill": "color.switch.on.track"}}]},
+      "spacerStart": {"selector": "#subject > label > span > div[class*=\"spacerStart\"]", "kind": "frame", "element": "div", "parent": "track", "order": 0, "sizing": ["fill", "fixed"], "presentWhen": [{"Value": "On"}]},
+      "thumb": {"selector": "#subject > label > span > span", "kind": "frame", "element": "div", "parent": "track", "order": 1, "sizing": ["fixed", "fixed"], "bindings": {"fill": "color.switch.thumb"}, "leafBox": true},
+      "spacerEnd": {"selector": "#subject > label > span > div[class*=\"spacerEnd\"]", "kind": "frame", "element": "div", "parent": "track", "order": 2, "sizing": ["fill", "fixed"], "presentWhen": [{"Value": "Off"}]},
+      "textCol": {"selector": "#subject > label > div", "kind": "frame", "element": "div", "parent": "root", "order": 1, "sizing": ["fill", "hug"]},
+      "labelText": {"selector": "#subject > label > div > span:nth-child(1)", "kind": "text", "element": "span", "parent": "textCol", "order": 0, "sizing": ["fill", "hug"], "binds": {"text": "Label"}, "bindings": {"color": "color.surface.foreground", "font-size": "font.control.size.sm"}},
+      "descriptionText": {"selector": "#subject > label > div > span:nth-child(2)", "kind": "text", "element": "span", "parent": "textCol", "order": 1, "sizing": ["fill", "hug"], "binds": {"text": "Description"}, "bindings": {"color": "color.text.secondary", "font-size": "font.control.size.sm"}}
+    },
+    "component": {"system": "DS Contracts", "name": "Switch", "slug": "working-switch"}
+  },
+  "version": 1,
+  "capture": {
+    "width": 280,
+    "font": {"family": "Inter", "file": "fonts/Inter-Variable.ttf", "styles": {"400": "Regular", "500": "Medium"}},
+    "props": {"label": "Enable notifications"},
+    "build": [{"command": "node", "args": ["scripts/build-tokens.mjs", "--flat", "tokens/primitives.tokens.json,tokens/modes/brand.default.tokens.json,tokens/semantic.tokens.json,tokens/modes/semantic.light.tokens.json", "--out", "$OUT/tokens.css"]}],
+    "styles": ["$OUT/tokens.css"],
+    "inputs": ["scripts/build-tokens.mjs", "tokens/modes/semantic.dark.tokens.json", "tokens/modes/brand.aurora.tokens.json"],
+    "generated": []
+  },
+  "figma": {
+    "fileKey": "YOUR_FILE_KEY",
+    "page": "Contract roundtrip",
+    "prefix": "Switch roundtrip",
+    "x": 900,
+    "y": 0,
+    "tokenLineage": true
+  }
+}

@@ -1,14 +1,24 @@
 {
-  "system": {"id": "ds-contracts", "name": "DS Contracts", "version": "1.0.0-rc.1", "mode": "light / default brand"},
+  "system": {
+    "id": "ds-contracts",
+    "name": "DS Contracts",
+    "version": "1.0.0-rc.1",
+    "mode": "light / default brand"
+  },
   "source": "src/components/Checkbox/Checkbox.tsx",
   "stylesheet": "src/components/Checkbox/Checkbox.module.css",
   "story": "src/components/Checkbox/Checkbox.stories.tsx",
-  "component": {"id": "checkbox-checked", "name": "Checkbox — three tiers", "export": "Checkbox"},
-  "architecture": {"roles": ["primitive", "semantic", "component"], "declaration": "Brand accent selection is semantic; component color tokens are stored in semantic.light.tokens.json."},
+  "component": {
+    "id": "checkbox-states",
+    "name": "Checkbox",
+    "export": "Checkbox",
+    "behaviorContract": "contracts/checkbox.contract.json"
+  },
+  "architecture": {
+    "roles": ["primitive", "semantic", "component"],
+    "declaration": "Brand accent selection is semantic; component color tokens are stored in semantic.light.tokens.json."
+  },
   "tokens": {
-    "space.100": {"file": "tokens/primitives.tokens.json", "tier": "primitive", "scopes": ["GAP"]},
-    "space.150": {"file": "tokens/primitives.tokens.json", "tier": "primitive", "scopes": ["GAP"]},
-    "space.gap.sm": {"file": "tokens/semantic.tokens.json", "tier": "semantic", "scopes": ["GAP"]},
     "font.size.200": {"file": "tokens/primitives.tokens.json", "tier": "primitive", "scopes": ["FONT_SIZE"]},
     "font.control.size.sm": {"file": "tokens/semantic.tokens.json", "tier": "semantic", "scopes": ["FONT_SIZE"]},
     "color.blue.600": {"file": "tokens/primitives.tokens.json", "tier": "primitive"},
@@ -22,34 +32,56 @@
     "color.checkbox.checked.border": {"file": "tokens/modes/semantic.light.tokens.json", "tier": "component", "scopes": ["FRAME_FILL", "SHAPE_FILL", "STROKE_COLOR"]},
     "color.checkbox.icon": {"file": "tokens/modes/semantic.light.tokens.json", "tier": "component", "scopes": ["FRAME_FILL", "SHAPE_FILL", "STROKE_COLOR"]},
     "color.surface.foreground": {"file": "tokens/modes/semantic.light.tokens.json", "tier": "semantic", "scopes": ["TEXT_FILL"]},
-    "color.text.secondary": {"file": "tokens/modes/semantic.light.tokens.json", "tier": "semantic", "scopes": ["TEXT_FILL"]}
+    "color.text.secondary": {"file": "tokens/modes/semantic.light.tokens.json", "tier": "semantic", "scopes": ["TEXT_FILL"]},
+    "color.checkbox.unchecked.background": {"file": "tokens/modes/semantic.light.tokens.json", "tier": "component", "scopes": ["FRAME_FILL", "SHAPE_FILL", "STROKE_COLOR"]},
+    "color.checkbox.unchecked.border": {"file": "tokens/modes/semantic.light.tokens.json", "tier": "component", "scopes": ["FRAME_FILL", "SHAPE_FILL", "STROKE_COLOR"]},
+    "color.gray.400": {"file": "tokens/primitives.tokens.json", "tier": "primitive"},
+    "color.checkbox.indeterminate.background": {"file": "tokens/modes/semantic.light.tokens.json", "tier": "component", "scopes": ["FRAME_FILL", "SHAPE_FILL", "STROKE_COLOR"]},
+    "color.checkbox.indeterminate.border": {"file": "tokens/modes/semantic.light.tokens.json", "tier": "component", "scopes": ["FRAME_FILL", "SHAPE_FILL", "STROKE_COLOR"]},
+    "space.100": {"file": "tokens/primitives.tokens.json", "tier": "primitive", "scopes": ["GAP"]},
+    "space.150": {"file": "tokens/primitives.tokens.json", "tier": "primitive", "scopes": ["GAP"]},
+    "space.gap.sm": {"file": "tokens/semantic.tokens.json", "tier": "semantic", "scopes": ["GAP"]}
   },
-  "dependencies": {"check-glyph": {"name": "Checkbox check glyph", "source": "src/components/Checkbox/Checkbox.tsx", "selector": "#subject svg"}},
-  "instances": {"glyph": {"component": "check-glyph", "colorToken": "color.checkbox.icon", "paint": "strokes", "width": 12, "height": 12, "replaceable": false}},
-  "codeOnly": ["React owns input state, keyboard interaction, callbacks, and indeterminate state. The check glyph is an SVG dependency."],
+  "dependencies": {
+    "check-glyph": {"name": "Checkbox check glyph", "source": "src/components/Checkbox/Checkbox.tsx", "selector": "#subject > label > span > span[class*=\"checkGlyph\"] > svg"},
+    "dash-glyph": {"name": "Checkbox dash glyph", "source": "src/components/Checkbox/Checkbox.tsx", "selector": "#subject > label > span > span[class*=\"dashGlyph\"] > svg"}
+  },
+  "instances": {
+    "checkGlyph": {"component": "check-glyph", "colorToken": "color.checkbox.icon", "paint": "strokes", "width": 12, "height": 12, "replaceable": false},
+    "dashGlyph": {"component": "dash-glyph", "colorToken": "color.checkbox.icon", "paint": "strokes", "width": 12, "height": 12, "replaceable": false}
+  },
+  "codeOnly": ["The behavior contract declares native input state and onToggle; source equivalence requires browser interaction tests."],
   "appearance": {
-    "component": {"system": "DS Contracts", "name": "Checkbox — three tiers", "slug": "ds-checkbox-three-tiers"},
-    "axes": [{"name": "Size", "prop": "size", "default": "md", "values": [{"figma": "sm", "code": "sm"}, {"figma": "md", "code": "md"}]}],
+    "component": {"system": "DS Contracts", "name": "Checkbox", "slug": "ds-checkbox-complete-states"},
+    "axes": [{"name": "Value", "prop": "value", "default": "unchecked", "values": [{"figma": "Unchecked", "code": "unchecked"}, {"figma": "Checked", "code": "checked"}, {"figma": "Indeterminate", "code": "indeterminate"}]}, {"name": "Size", "prop": "size", "default": "md", "values": [{"figma": "Small", "code": "sm"}, {"figma": "Medium", "code": "md"}]}],
     "props": [{"name": "Label", "figma": "Label", "prop": "label", "type": "text", "default": "Checkbox label"}, {"name": "Description", "figma": "Description", "prop": "description", "type": "text", "default": "Supporting detail for this option."}],
-    "variants": [{"key": "sm", "axes": {"Size": "sm"}, "props": {"size": "sm", "value": "checked"}}, {"key": "md", "axes": {"Size": "md"}, "props": {"size": "md", "value": "checked"}}],
+    "variants": [{"key": "unchecked-md", "axes": {"Value": "Unchecked", "Size": "Medium"}, "props": {"size": "md", "value": "unchecked"}}, {"key": "unchecked-sm", "axes": {"Value": "Unchecked", "Size": "Small"}, "props": {"size": "sm", "value": "unchecked"}}, {"key": "checked-sm", "axes": {"Value": "Checked", "Size": "Small"}, "props": {"size": "sm", "value": "checked"}}, {"key": "checked-md", "axes": {"Value": "Checked", "Size": "Medium"}, "props": {"size": "md", "value": "checked"}}, {"key": "indeterminate-sm", "axes": {"Value": "Indeterminate", "Size": "Small"}, "props": {"size": "sm", "value": "indeterminate"}}, {"key": "indeterminate-md", "axes": {"Value": "Indeterminate", "Size": "Medium"}, "props": {"size": "md", "value": "indeterminate"}}],
     "parts": {
       "root": {"kind": "frame", "parent": null, "order": 0, "element": "label", "selector": "#subject > label", "binds": {}, "sizing": ["fixed", "hug"], "bindings": {"gap": "space.gap.sm"}},
-      "box": {"kind": "frame", "parent": "root", "order": 0, "element": "div", "selector": "#subject > label > span", "binds": {}, "sizing": ["fixed", "fixed"], "bindings": {"fill": "color.checkbox.checked.background", "stroke": "color.checkbox.checked.border"}},
-      "glyph": {"kind": "frame", "parent": "box", "order": 0, "element": "div", "selector": "#subject > label > span > span", "binds": {}, "sizing": ["fixed", "fixed"]},
+      "box": {"kind": "frame", "parent": "root", "order": 0, "element": "div", "selector": "#subject > label > span", "binds": {}, "sizing": ["fixed", "fixed"], "bindings": {"fill": "color.checkbox.unchecked.background", "stroke": "color.checkbox.unchecked.border"}, "bindingVariants": [{"axes": {"Value": "Checked"}, "bindings": {"fill": "color.checkbox.checked.background", "stroke": "color.checkbox.checked.border"}}, {"axes": {"Value": "Indeterminate"}, "bindings": {"fill": "color.checkbox.indeterminate.background", "stroke": "color.checkbox.indeterminate.border"}}]},
       "textCol": {"kind": "frame", "parent": "root", "order": 1, "element": "div", "selector": "#subject > label > div", "binds": {}, "sizing": ["fill", "hug"]},
       "label": {"kind": "text", "parent": "textCol", "order": 0, "element": "span", "selector": "#subject > label > div > span:first-child", "binds": {"text": "Label"}, "sizing": ["fill", "hug"], "bindings": {"color": "color.surface.foreground", "font-size": "font.control.size.sm"}},
-      "description": {"kind": "text", "parent": "textCol", "order": 1, "element": "span", "selector": "#subject > label > div > span:last-child", "binds": {"text": "Description"}, "sizing": ["fill", "hug"], "bindings": {"color": "color.text.secondary", "font-size": "font.control.size.sm"}}
+      "description": {"kind": "text", "parent": "textCol", "order": 1, "element": "span", "selector": "#subject > label > div > span:last-child", "binds": {"text": "Description"}, "sizing": ["fill", "hug"], "bindings": {"color": "color.text.secondary", "font-size": "font.control.size.sm"}},
+      "checkGlyph": {"kind": "frame", "parent": "box", "order": 0, "element": "div", "selector": "#subject > label > span > span[class*=\"checkGlyph\"]", "binds": {}, "sizing": ["fixed", "fixed"], "presentWhen": [{"Value": "Checked"}]},
+      "dashGlyph": {"kind": "frame", "parent": "box", "order": 0, "element": "div", "selector": "#subject > label > span > span[class*=\"dashGlyph\"]", "binds": {}, "sizing": ["fixed", "fixed"], "presentWhen": [{"Value": "Indeterminate"}]}
     }
   },
   "version": 1,
   "capture": {
     "width": 280,
-    "font": {"family": "Inter", "file": "fonts/Inter-Variable.ttf", "styles": {"500": "Medium", "400": "Regular"}},
+    "font": {"family": "Inter", "file": "fonts/Inter-Variable.ttf", "styles": {"400": "Regular", "500": "Medium"}},
     "props": {"label": "Checkbox label"},
     "build": [{"command": "node", "args": ["scripts/build-tokens.mjs", "--flat", "tokens/primitives.tokens.json,tokens/modes/brand.default.tokens.json,tokens/semantic.tokens.json,tokens/modes/semantic.light.tokens.json", "--out", "$OUT/tokens.css"]}],
     "styles": ["$OUT/tokens.css"],
-    "inputs": ["scripts/build-tokens.mjs"],
+    "inputs": ["scripts/build-tokens.mjs", "tokens/modes/semantic.dark.tokens.json", "tokens/modes/brand.aurora.tokens.json"],
     "generated": []
   },
-  "figma": {"fileKey": "YOUR_FILE_KEY", "page": "Contract roundtrip", "prefix": "Checkbox roundtrip", "x": 0, "y": 0}
+  "figma": {
+    "fileKey": "YOUR_FILE_KEY",
+    "page": "Contract roundtrip",
+    "prefix": "Checkbox roundtrip",
+    "x": 0,
+    "y": 0,
+    "tokenLineage": true
+  }
 }

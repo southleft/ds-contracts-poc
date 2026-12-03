@@ -70,6 +70,7 @@ export function inspectProfile(P, root) {
     assert(P.appearance.variants.some(v => matches(v, c)), 'profile condition matches no variant');
   };
   for (const [id, p] of Object.entries(P.appearance.parts ?? {})) {
+    assert(p.leafBox === undefined || p.leafBox === true && p.kind === 'frame' && !p.assetContainer && !p.textNode, 'invalid leaf box declaration: ' + id);
     if (p.presentWhen !== undefined) {
       assert(id !== 'root' && Array.isArray(p.presentWhen) && p.presentWhen.length, 'invalid part presence: ' + id);
       p.presentWhen.forEach(condition);

@@ -1,18 +1,17 @@
-1. 2026-12-03 — Broken: unassisted outside-user completion and arbitrary component behavior remain unverified. PR #647 merged refused-review discard recovery. A same-Mac new-tester rehearsal found setup gaps in MCP font containment, GUI Node PATH, Bridge version/port selection and Docker readiness; documentation repairs are under review. The public two-size Checkbox completed code → native Figma → checked React, supported token edits in both directions and exact source restoration.
-2. Outside users: zero participants in this rehearsal; the historical project-wide total was not reverified. Fresh project registration/session, pinned MCP install, Chromium cache and ephemeral Codex threads reused this checkout, installed Node/Figma/Docker and existing credentials. No model turns, new OS or independent human tester were involved. Original and generated React remain distinct; the empty import profile does not reconstruct Checkbox behavior.
-3. Coverage / in-grammar first pass / raw first pass / font-blocked: no held-out reading in either direction. The two declared checked sizes passed the frozen image/content/font check after an HTTP 403 credential refusal was resolved. These prepared-example checks and 224 source/native property matches are regression evidence, not accuracy progress.
+1. 2026-12-03 — Broken: five-component functional round-trip acceptance is incomplete. Button, TextField and AccordionItem behavior retention remain unproved; outside-user completion is also unverified. PR #648 merged same-Mac onboarding repairs. The owner expanded the trial to Checkbox, Switch, Button, TextField and AccordionItem before tester handoff.
+2. Outside users: zero in this rehearsal; the historical total was not reverified. Original browser interactions were exercised for all five practice components. The generated six-state Checkbox retained native keyboard, controlled/uncontrolled state, mixed state and callbacks with both glyph dependencies. The source TextField's missing native disabled/required attributes were repaired; that is not generated TextField acceptance.
+3. Coverage / in-grammar first pass / raw first pass / font-blocked: no held-out reading in either direction. Prepared Checkbox image/content/font checks passed 6/6; these are regression checks, not accuracy progress. Switch passed both prepared variants and actual-package keyboard/state checks after native role, zero-height spacer and hidden fill sizing repairs; hidden template fields remain explicitly unobserved in source.
 4. Spend against cap: provider spend is unavailable here; totals against the $2,400 project cap and $400 weekly limit remain owner-supplied.
-5. Top three named misses: outside-user onboarding; original behavior absent from an undeclared generated profile; stylesheet review with capture build commands remains unsupported. The included token-building profile explicitly skips that optional step. Frozen checker, converters and grammar are unchanged.
+5. Top three named misses: Button public behavior retention; TextField input/placeholder retention; AccordionItem trigger/state/child-slot retention. The frozen checker and its thresholds are unchanged. The expanded examples require explicit behavior conventions; appearance checks alone do not prove interaction equivalence.
 
-Current step: November 25's signed one-component approach and the owner's subsequent MCP/private-beta work. The owner requested a new-tester rehearsal on this Mac and repairs before handoff. GOAL.md is unchanged; no held-out material was accessed.
+Current step: November 25's signed one-component approach and the owner's December 3 request for five working component round trips. GOAL.md is unchanged; no held-out material was accessed.
 
-- [x] Reinstall dependencies and run the documented package/browser/MCP setup in this checkout.
-- [x] Use a new source registration, session, Figma page and explicit MCP configuration without replacing existing Codex settings.
-- [x] Recover stalled Docker startup; require a real hello-world container before capture.
-- [x] Capture the public Checkbox example and create its two editable checked variants.
-- [x] Apply and reverse a Figma alias edit; sync and reverse a code token edit on the same native set.
-- [x] Restore all eight tracked source/build/token inputs byte-for-byte.
-- [x] Generate checked React through MCP, then recover the identical package from a restarted host.
-- [x] Inspect captured Figma, original source and generated React together in the workspace.
-- [ ] Land the onboarding repairs after independent review and CI-invoked gates.
+- [x] Complete same-Mac new-tester setup rehearsal and merge onboarding repairs (#648).
+- [x] Exercise original Checkbox, Switch, Button, TextField and AccordionItem interactions in the browser.
+- [x] Generate Checkbox from a fresh six-state native set and exercise its actual package, including controlled mixed state.
+- [x] Repair native disabled/required behavior in the source TextField and verify keyboard skip and enabled typing.
+- [x] Complete live Switch generation and actual-package interactions.
+- [ ] Complete exact-candidate gates and installed CLI validation.
+- [ ] Prove Button, TextField and AccordionItem behavior and dependencies after the round trip; repair or report each refusal.
+- [ ] Land the bounded control repairs after independent review and CI-invoked gates.
 - [ ] Obtain outside-user feedback; this rehearsal is not independent usability evidence.

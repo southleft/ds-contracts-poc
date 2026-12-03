@@ -36,3 +36,18 @@ test("unsupported computed colors are refused instead of becoming invented RGB v
   styles.backgroundColor = "rgb(1, 2, 3)";
   assert.equal(observe({ P, variant: { key: "default", axes: {} } }).parts.root.styles.fill, "#010203");
 });
+
+test("declared fixed empty block leaves capture without assuming a child layout", async t => {
+  const { chromium } = await import('playwright-core');
+  const browser = await chromium.launch();t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.setContent('<div style="display:flex"><span id="leaf" style="width:20px;height:20px;background:rgb(1,2,3);border-radius:999px"></span></div>');
+  const P={appearance:{parts:{leaf:{kind:'frame',selector:'#leaf',sizing:['fixed','fixed'],leafBox:true}}},dependencies:{},instances:{}};
+  const capture=()=>page.evaluate(observe,{P,variant:{key:'default',axes:{}}});
+  const result=await capture();assert.equal(result.parts.leaf.styles.width,20);assert.equal(result.parts.leaf.styles.fill,'#010203');
+  delete P.appearance.parts.leaf.leafBox;await assert.rejects(capture,/unsupported layout/);P.appearance.parts.leaf.leafBox=true;
+  for(const style of ['position:relative;left:4px','margin-left:4px']){await page.locator('#leaf').evaluate((n,s)=>{n.style.cssText+=';'+s;},style);await assert.rejects(capture,/unsupported leaf box/);await page.locator('#leaf').evaluate(n=>{n.style.cssText='width:20px;height:20px;background:rgb(1,2,3);border-radius:999px';});}
+  for(const content of ['Visible','<span></span>']){await page.locator('#leaf').evaluate((n,s)=>{n.innerHTML=s;},content);await assert.rejects(capture,/unsupported leaf box/);}
+  await page.locator('#leaf').evaluate(n=>{n.innerHTML='';});
+  await page.addStyleTag({content:'#leaf::before{content:"decoration"}'});await assert.rejects(capture,/unsupported leaf box/);
+});

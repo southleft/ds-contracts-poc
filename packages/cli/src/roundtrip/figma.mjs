@@ -221,7 +221,8 @@ export async function runtime(R, figma, read = readNative, patch = patchNative, 
               else n.strokes = [{ type: "SOLID", color: rgb(s.stroke) }];
             }
           }
-          n.resize(Math.max(0.01, s.width), Math.max(0.01, s.height));
+          if (p.kind !== 'text' && (s.width === 0 || s.height === 0)) n.resizeWithoutConstraints(s.width, s.height);
+          else n.resize(Math.max(0.01, s.width), Math.max(0.01, s.height));
           n.opacity = s.opacity;
           n.visible = s.visible;
           n.layoutSizingHorizontal = s["width-sizing"].toUpperCase();
