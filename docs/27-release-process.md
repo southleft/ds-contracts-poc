@@ -77,7 +77,7 @@ npm run v1:definition:check
 npm run ci:lane fast
 npm run ci:lane full
 npm run ci:lane catalog-visual
-npm run audit:production
+npm run audit:dependencies -- --production
 ```
 
 Then the whole definition in one command, on the frozen commit, with no

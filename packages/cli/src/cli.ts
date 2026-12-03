@@ -180,7 +180,7 @@ const COMMAND_HELP: Record<string, string> = {
 
 Requires figma-console-mcp 2.5.0 with @modelcontextprotocol/sdk 1.32.2 installed
 alongside it, and Desktop Bridge open in the registered Figma file.
-See GETTING-STARTED.md for the six tools, setup and recovery limits.
+See GETTING-STARTED.md for the tools, setup and recovery limits.
 `,
   roundtrip: `ds-contracts roundtrip — a declared React component, native Figma and reviewed source edits
 
@@ -192,6 +192,8 @@ See GETTING-STARTED.md for the six tools, setup and recovery limits.
   review --session <session> --snapshot <Figma result.json>
   apply --session <session> --digest <reviewed digest>
   refresh --session <session>
+  review-source --session <session>
+  apply-source --session <session> --digest <reviewed digest>
   status --session <session>
   discard --session <session>
 
@@ -204,6 +206,10 @@ Sync on a ready session reviews canvas changes. Apply requires the reviewed dige
 Read and accept support a manual JSON handoff. Discard cancels an unapplied review.
 Only declared source-backed color, positive px font-size and supported gap tokens and aliases can be
 written back. Other canvas edits, unmodeled reflow and missing dependencies are refused.
+Review-source captures a changed declared stylesheet separately and shows measured radius edits.
+Apply-source approves that exact capture before sync patches the existing Figma nodes.
+This first source-update path requires prebuilt styles and permits only literal radius changes
+on declared frame parts; source code, dependencies, token bindings and other fields stay fixed.
 Behavior remains in the original React source.
 This opt-in workflow requires an explicit profile. It does not qualify arbitrary components.`,
   'react-to-figma': `ds-contracts react-to-figma — this React library's components → contracts and Figma programs

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {captureDirectory} from './source-update.mjs';
 import {readFileSync, openSync, closeSync, fstatSync, constants} from 'node:fs';
 import path from 'node:path';
 import {json, acquireLock} from './session.mjs';
@@ -23,7 +24,7 @@ export function readSourceImportTarget(dir, includePreview = false) {
     if (includePreview) {
       const source = state.bundle.components[state.bundle.root].appearance.sources.code;
       assert(/^[a-f0-9]{64}$/.test(source.previewSha256 ?? ''), 'source-preview-not-pinned: recapture this source session');
-      const fd = openSync(path.join(dir, 'capture', 'preview.html'), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+      const fd = openSync(path.join(captureDirectory(dir,state), 'preview.html'), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
       let bytes;
       try {
         const stat = fstatSync(fd);

@@ -199,6 +199,20 @@ selectors and build commands; it does not infer missing tiers. For another
 library, supply a profile for that library's actual sources and stylesheet.
 Only use profiles you trust: `capture.build` runs their declared local commands.
 
+### Review a component stylesheet edit
+
+In MCP, ask to review source changes (`review_source_changes`), then approve its
+digest with `apply_source_changes`. The assistant handles capture, native patch
+and readback. The equivalent CLI `roundtrip review-source --session <dir>` captures a
+changed declared stylesheet separately and reports the measured before/after values.
+Review those values, then use `roundtrip apply-source --session <dir> --digest <digest>`
+and the existing sync handoff. The writer checks the live native baseline and patches
+existing nodes; acceptance verifies the result and pins the new source preview.
+This opt-in first slice supports only literal radius on observed frame parts, with
+prebuilt styles and unchanged source, dependencies, variants, bindings and other
+appearance fields. Unsupported changes refuse the whole proposal. `refresh` retains
+its existing token-only scope. These commands do not infer application behavior.
+
 ### Prepare a profile for your component
 
 Start from the installed `@ds-contracts/cli/examples/roundtrip-checkbox.json`.

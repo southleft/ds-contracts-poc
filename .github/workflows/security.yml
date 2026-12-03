@@ -42,7 +42,7 @@ jobs:
       - name: audit all dependencies
         run: npm run audit:dependencies
       - name: audit production dependencies
-        run: npm run audit:production
+        run: npm run audit:dependencies -- --production
 
   secret-scan:
     name: secret scan

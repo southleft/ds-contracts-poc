@@ -1,3 +1,4 @@
+import { radiusPatch } from "./source-radius-patch.mjs";
 import { tokenValue } from "./token-value.mjs";
 import { readNative } from "./figma-read.mjs";
 import { patchNative } from "./figma-patch.mjs";
@@ -6,7 +7,7 @@ import { canonical } from "./surface.mjs";
 import { makePlan } from "./surface.mjs";
 import { resolveBundle } from "./model.mjs";
 import { authoredBehavior } from './authored-behavior.mjs';
-export async function runtime(R, figma, read = readNative, patch = patchNative, value = tokenValue, geometry = gapGeometry) {
+export async function runtime(R, figma, read = readNative, patch = patchNative, value = tokenValue, geometry = gapGeometry, sourcePatch = radiusPatch) {
   if (figma.fileKey !== R.fileKey) throw Error("wrong target file");
   if(R.tokenLineage!==undefined&&typeof R.tokenLineage!=='boolean')throw Error('invalid figma.tokenLineage');
   if(R.tokenLineage)for(const [id,t] of Object.entries(R.bundle.system.tokens)) {
@@ -102,7 +103,7 @@ export async function runtime(R, figma, read = readNative, patch = patchNative, 
         return { status: "unchanged", created: 0, snapshot: before };
       }
       if (R.action === "patch")
-        return patch({ R, figma, B, parent, vars, collections, components, stable, rgb, shot, before, tokenValue: value, gapGeometry: geometry });
+        return (R.sourceDelta ? c => sourcePatch(c,patch) : patch)({ R, figma, B, parent, vars, collections, components, stable, rgb, shot, before, tokenValue: value, gapGeometry: geometry });
       if (stable(before) !== stable(R.expected)) throw Error("native revision conflict");
       return { status: "unchanged", created: 0, snapshot: before };
     }
@@ -306,5 +307,5 @@ export function emitSystem(bundle, options) {
   const plan = resolveBundle(bundle),
     parent = bundle.components[bundle.root];
   if (!options?.fileKey || !options?.page || !options?.prefix) throw Error("missing Figma target");
-  return `return (${runtime.toString()})(${canonical({ action: "create", bundle, plan, appearance: plan.status === "ready" ? makePlan(parent.appearance) : null, ...options, authored: plan.status === 'ready' ? authoredBehavior(parent) : undefined })},figma,(${readNative.toString()}),(${patchNative.toString()}),(${tokenValue.toString()}),(${gapGeometry.toString()}));\n`;
+  return `return (${runtime.toString()})(${canonical({ action: "create", bundle, plan, appearance: plan.status === "ready" ? makePlan(parent.appearance) : null, ...options, authored: plan.status === 'ready' ? authoredBehavior(parent) : undefined })},figma,(${readNative.toString()}),(${patchNative.toString()}),(${tokenValue.toString()}),(${gapGeometry.toString()}),(${radiusPatch.toString()}));\n`;
 }

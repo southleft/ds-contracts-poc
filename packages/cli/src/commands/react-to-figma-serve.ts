@@ -19,7 +19,7 @@ export const wrap = (fileKey: string, body: string) => `if (typeof figma.fileKey
 
 /** Serve every set's two programs, one at a time, to the one driver that claims the run; resolve with each set's outcome
  *  once the driver has posted the last result. A failed tokens program skips its set's component program. */
-export function servePrograms(sets: readonly ServedSet[], fileKey: string, driver: string, opts: { port?: number; result?: boolean; log?: (l: string) => void } = {}): Promise<SetOutcome[]> {
+export function servePrograms(sets: readonly ServedSet[], fileKey: string, driver: string, opts: { port?: number; result?: boolean; beforeDispatch?: () => void; log?: (l: string) => void } = {}): Promise<SetOutcome[]> {
   const log = opts.log ?? ((l: string) => console.log(l)), port = opts.port ?? R2F_PORT;
   const queue = sets.flatMap((s) => [{ id: `tokens:${s.name}`, set: s, program: wrap(fileKey, s.tokens) }, { id: `component:${s.name}`, set: s, program: wrap(fileKey, s.component) }]);
   const outcomes = new Map<string, SetOutcome>();
@@ -41,6 +41,9 @@ export function servePrograms(sets: readonly ServedSet[], fileKey: string, drive
           finished = true; close();
           send({ done: true, ok: written === all.length, summary: `${written} of ${all.length} ${opts.result ? 'program(s) completed' : 'set(s) written'}${written < all.length ? '; each failure is named in the terminal' : ''}` });
           return resolve(all);
+        }
+        try { opts.beforeDispatch?.(); } catch (error) {
+          finished = true; close(); send({ refused: String(error) }); return reject(error);
         }
         inFlight = queue.shift()!;
         return send({ id: inFlight.id, program: inFlight.program });

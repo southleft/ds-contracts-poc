@@ -61,7 +61,7 @@ export function createWorkflow(config, backend) {
         if (dispatch && dispatch.codeSha256 !== hash(op.code)) throw Error('dispatch-context-changed');
         if (dispatch && !dispatch.result) throw Error('figma-write-outcome-unknown; inspect the linked component before recovery; the operation was not repeated');
         if (!dispatch) {
-          await backend.ready?.(op.fileKey); guard(value);
+          await backend.ready?.(op.fileKey); guard(value); adapter.assertDispatch(op);
           dispatch = { operationId: op.operationId, codeSha256: hash(op.code), fileKey: op.fileKey, phase: 'dispatching' }; save(dispatch);
           const result = await backend.execute(op); dispatch = { ...dispatch, phase: 'result-saved', result, ...(epoch !== started && op.action !== 'accept' ? { cancelled: true } : {}) }; save(dispatch); guard(value);
         }

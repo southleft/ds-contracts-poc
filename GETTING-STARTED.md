@@ -53,7 +53,12 @@ Use one host per session. See [Codex setup](https://developers.openai.com/codex/
 3. **“Apply that reviewed change and verify the return to Figma.”**
    `apply_component_changes` takes that digest, rechecks Figma, updates supported
    source tokens, recaptures React and patches the same native component in place.
-4. **“Show the current status.”** `component_status` reports the saved session.
+4. **“I edited the component stylesheet. Show the Figma update.”**
+   `review_source_changes` renders a separate candidate and shows measured radius
+   changes. After review, `apply_source_changes` takes the digest and updates the
+   same native nodes. This first slice needs prebuilt styles; other source changes
+   are refused without overwriting the accepted capture.
+5. **“Show the current status.”** `component_status` reports the saved session.
    To reject an unapplied proposal, ask to discard it. Discard does not undo Figma.
 
 No JSON, terminal commands or Connect clicks between steps. Reverse the alias and
@@ -66,7 +71,8 @@ Ask for status first. A saved successful response can resume without repeating i
 write. An uncertain Figma write is refused, not retried blindly. Keep the session
 and request reconciliation; do not delete its journals. Later canvas edits need
 discard and a fresh review. Code-led token edits use the CLI refresh/sync path;
-other source/profile changes need deliberate re-registration. Cancellation does
+literal frame radius edits use the reviewed source tools above. Other source/profile
+changes still need deliberate re-registration. Cancellation does
 not roll back committed edits. A forced stop may leave a sibling `.mcp-lock`
 directory; remove that lease only after verifying no host or operation still runs.
 

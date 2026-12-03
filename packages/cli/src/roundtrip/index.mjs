@@ -1,3 +1,4 @@
+import { reviewSource, applySourceReview } from "./source-update.mjs";
 import { fileHash } from "./files.mjs";
 import { read, json, save, saveState, policy, acquireLock } from "./session.mjs";
 import { same, snapshot, verifyProjection, identity } from "./projection.mjs";
@@ -13,7 +14,7 @@ import { planWriteback, applyWriteback } from "./writeback.mjs";
 
 export async function runRoundtrip(
   argv,
-  { reader, captureSource = capture, log = (v) => console.log(canonical(v)) } = {},
+  { reader, captureSource = capture, driver, log = (v) => console.log(canonical(v)) } = {},
 ) {
   let [action, ...args] = argv;
   const flags = {};
@@ -25,8 +26,8 @@ export async function runRoundtrip(
     flags[key] = args[i + 1];
   }
   assert(
-    ["inspect", "start", "accept", "read", "review", "apply", "refresh", "status", "sync", "discard"].includes(action),
-    "roundtrip action: inspect | start | sync | accept | read | review | apply | refresh | status | discard",
+    ["inspect", "start", "accept", "read", "review", "apply", "refresh", "status", "sync", "discard", "review-source", "apply-source"].includes(action),
+    "roundtrip action: inspect | start | sync | accept | read | review | apply | review-source | apply-source | refresh | status | discard",
   );
   if (action === "inspect") {
     assert(flags.profile, "--profile required");
@@ -68,10 +69,21 @@ export async function runRoundtrip(
       bundle = () => state.bundle ?? json(path.join(dir, "bundle.json"));
     const writeProgram = (B, options) => {
       const file = path.join(dir, "figma.js");
-      writeFileSync(file, emitSystem(B, { ...target, ...options }));
+      writeFileSync(file, emitSystem(B, { ...target, ...(state.sourceUpdate ? {sourceDelta:state.sourceUpdate} : {}), ...options }));
       return file;
     };
+    if (action === "review-source") {
+      log(await reviewSource(dir,state,captureSource,reader ?? (await import(new URL("./storybook-reader.js", import.meta.url).href))));return 0;
+    }
+    if (action === "apply-source") {
+      assert(flags.digest,"--digest required");
+      const {program}=applySourceReview(dir,state,flags.digest,emitSystem),file=path.join(dir,"figma.js");
+      try { writeFileSync(file,program); } catch(error) { throw Error("source update committed; retry sync: "+error.message); }
+      log({status:"awaiting-figma",session:dir,program:file,next:"roundtrip sync --session "+dir});return 0;
+    }
     if (action === "discard") {
+      const sourceReview = path.join(dir, "source-review.json");
+      if (state.stage === "ready" && existsSync(sourceReview)) { unlinkSync(sourceReview); log({ status: "ready", discarded: "source proposal" }); return 0; }
       assert(state.stage === "reviewed", "no reviewed plan to discard");
       delete state.reviewed;
       state.stage = "ready";
@@ -81,6 +93,8 @@ export async function runRoundtrip(
     }
     if (action === "sync") {
       assert(["ready", "awaiting-figma"].includes(state.stage), "session is not ready to sync");
+      const assertSource = () => { if (state.sourceUpdate) for (const input of state.inputs) assert.equal(fileHash(input.file), input.sha256, "source changed before dispatch: " + input.file); };
+      assertSource();
       const port = Number(flags.port ?? 9232);
       assert([9231, 9232, 9233].includes(port), "supported runner ports: 9231, 9232, 9233");
       const program = writeProgram(
@@ -96,8 +110,8 @@ export async function runRoundtrip(
       const [outcome] = await servePrograms(
         [{ name: P.component.id, tokens: "return null;", component: read(program) }],
         target.fileKey,
-        read(new URL("./react-to-figma-driver.js", import.meta.url)),
-        { port, result: true, log: (line) => console.error(line) },
+        driver ?? read(new URL("./react-to-figma-driver.js", import.meta.url)),
+        { port, result: true, beforeDispatch: assertSource, log: (line) => console.error(line) },
       );
       assert(outcome.written, outcome.error);
       flags.snapshot = path.join(dir, "transfer.json");
@@ -130,6 +144,7 @@ export async function runRoundtrip(
       state.native = native;
       state.policy = policy(P, B, native, state.root);
       state.stage = "ready";
+      delete state.sourceUpdate;
       save(path.join(dir, "native.json"), native);
       save(path.join(dir, "comparison.json"), report);
       saveState(stateFile, state);
@@ -249,6 +264,7 @@ export async function runRoundtrip(
               same(c.token, next.token, "source binding changed");
             }
       }
+      delete state.captureDirectory;
       const program = path.join(dir, "figma.js");
       const programText = emitSystem(B, {
         ...target,

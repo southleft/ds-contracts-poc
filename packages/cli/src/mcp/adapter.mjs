@@ -18,6 +18,8 @@ const schema = properties => ({ ...empty, properties, required: Object.keys(prop
 export const tools = [
   ['inspect_component', 'Read the registered source declarations; does not run source code.', empty],
   ['prepare_component', 'Capture the registered component or recover its pending handoff. Never blindly repeat an uncertain Figma write.', empty],
+  ['review_source_changes', 'Render the changed declared stylesheet and review measured radius edits; does not write Figma.', empty],
+  ['apply_source_changes', 'Approve the exact source-review digest and synchronize supported radius edits to the existing Figma nodes.', schema({ digest: { type: 'string', pattern: '^[a-f0-9]{64}$' } })],
   ['read_component_changes', 'Prepare a fresh read of the linked Figma component. Execute its exact program, then complete the operation to review differences.', empty],
   ['apply_component_changes', 'Authorize this exact reviewed digest. First re-read Figma; apply only if it still matches, then prepare the return projection.', schema({ digest: { type: 'string', pattern: '^[a-f0-9]{64}$' } })],
   ['complete_figma_operation', 'Submit the unmodified result returned by the Figma execution tool. Correlation is not proof of Figma origin; this client is trusted.', schema({ operationId: { type: 'string' }, result: { type: 'object' } })],
@@ -56,7 +58,7 @@ export function createAdapter({ profile, root, session, cli }) {
     save(pendingFile, op); return handoff(op);
   };
   const program = action => {
-    const s = state(); assert(inputsMatch(s), 'captured-source-changed'); const code = emitSystem(s.bundle, { ...P.figma, action: action === 'read' ? 'read' : s.native ? 'patch' : 'create', ...(action !== 'read' && s.native ? { expected: s.native } : {}) });
+    const s = state(); assert(inputsMatch(s), 'captured-source-changed'); const code = emitSystem(s.bundle, { ...P.figma, action: action === 'read' ? 'read' : s.native ? 'patch' : 'create', ...(action !== 'read' && s.native ? { expected: s.native } : {}), ...(s.sourceUpdate ? {sourceDelta:s.sourceUpdate} : {}) });
     return `if (figma.fileKey !== ${JSON.stringify(P.figma.fileKey)}) throw Error('wrong-figma-file');\nconst value = await (async () => {\n${code}\n})();\nreturn {fileKey: figma.fileKey, value};`;
   };
   const pending = () => {
@@ -76,7 +78,7 @@ export function createAdapter({ profile, root, session, cli }) {
       return finish(op, result);
     }
     assert(inputsMatch(s), 'interrupted-operation-source-changed');
-    const omitted = op.action === 'preapply' ? ['stage', 'reviewed', 'native', 'inputs', 'bundle'] : op.action === 'accept' ? ['stage', 'native', 'policy'] : ['stage', 'reviewed'];
+    const omitted = op.action === 'preapply' ? ['stage', 'reviewed', 'native', 'inputs', 'bundle', 'captureDirectory'] : op.action === 'accept' ? ['stage', 'native', 'policy', 'sourceUpdate'] : ['stage', 'reviewed'];
     const rest = value => Object.fromEntries(Object.entries(value).filter(([key]) => !omitted.includes(key)));
     assert(op.before && canonical(rest(s)) === canonical(rest(op.before)), 'interrupted-operation-state-mismatch');
     if (op.action === 'preapply') {
@@ -90,6 +92,7 @@ export function createAdapter({ profile, root, session, cli }) {
     return finish(op, { status: 'recovered-session-ready', recovered: true, note: 'This restores the committed session; it does not perform a new comparison.' });
   };
   return {
+    assertDispatch(op) { check(); assert(op.stateSha256 === stateHash(), 'pending-operation-changed'); assert(inputsMatch(state()), 'captured-source-changed-before-dispatch'); },
     async cancel() { child?.kill('SIGINT'); await drain; },
     async call(name, args = {}) {
       check(); const tool = tools.find(t => t.name === name); assert(tool && object(args), 'unknown-tool-or-invalid-arguments');
@@ -108,8 +111,10 @@ export function createAdapter({ profile, root, session, cli }) {
         if (!existsSync(stateFile) || state().stage === 'starting') await run('start');
         assert(state().stage === 'awaiting-figma', 'component-already-started'); return operation('accept', program('write'));
       }
+      if (name === 'review_source_changes') return run('review-source');
+      if (name === 'apply_source_changes') { assert(typeof args.digest === 'string' && /^[a-f0-9]{64}$/.test(args.digest), 'invalid-digest'); await run('apply-source', ['--digest',args.digest]); return operation('accept',program('write')); }
       if (name === 'read_component_changes') { await run('read'); return operation('review', program('read')); }
-      if (name === 'discard_component_changes') return state().stage === 'reviewed' ? run('discard') : { status: state().stage, discarded: 'pending read' };
+      if (name === 'discard_component_changes') return state().stage === 'reviewed' || (state().stage === 'ready' && existsSync(path.join(session, 'source-review.json'))) ? run('discard') : { status: state().stage, discarded: 'pending read' };
       if (name === 'apply_component_changes') {
         assert(typeof args.digest === 'string' && /^[a-f0-9]{64}$/.test(args.digest), 'invalid-digest');
         assert(state().stage === 'reviewed' && json(path.join(session, 'plan.json')).digest === args.digest, 'review-digest-mismatch');

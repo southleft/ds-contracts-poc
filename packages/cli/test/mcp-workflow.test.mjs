@@ -120,3 +120,44 @@ test('one MCP host owns a session until cleanup finishes; journals survive lease
   assert.deepEqual(read(path.join(f.config.session, 'mcp-dispatch.json')), { phase: 'dispatching' });
   release(); release(); acquireSession(f.config.session)();
 });
+
+test('committed source-update acceptance recovers without repeating its native patch', async t => {
+  const f = setup(t, { failAfterOnce: 'accept' });
+  const state = read(path.join(f.config.session, 'session.json')); state.native = native; state.sourceUpdate = [{ variant: 'default', part: 'root', field: 'radius', before: 6, after: 10 }]; state.captureDirectory = 'source-review-a'; f.save('session/session.json', state);
+  const op = (await f.adapter.call('prepare_component')).operation; assert(op.code.includes('sourceDelta'));
+  await assert.rejects(complete(f, op, native), /failed/);
+  const committed = read(path.join(f.config.session, 'session.json')); delete committed.sourceUpdate; f.save('session/session.json', committed);
+  const recovered = await createAdapter(f.config).call('prepare_component'); assert.equal(recovered.status, 'recovered-session-ready');
+  assert.equal(read(path.join(f.config.session, 'session.json')).captureDirectory, 'source-review-a');
+});
+
+
+test('ordinary token apply can follow a source update and recover its recaptured preview path', async t => {
+  for (const fail of [false,true]) {
+    const f=setup(t,fail?{failAfterOnce:'apply'}:{},'ready'),state=read(path.join(f.config.session,'session.json'));state.captureDirectory='source-review-a';f.save('session/session.json',state);
+    await complete(f,(await f.adapter.call('read_component_changes')).operation,changed);
+    const op=(await f.adapter.call('apply_component_changes',{digest:'a'.repeat(64)})).operation;
+    let next;if(fail){await assert.rejects(complete(f,op,changed),/failed/);next=await createAdapter(f.config).call('prepare_component');}else next=await complete(f,op,changed);
+    assert.equal(next.operation.action,'accept');assert.equal(read(path.join(f.config.session,'session.json')).captureDirectory,undefined);
+  }
+});
+
+test('MCP source review routes exact approval and checks source again after connection readiness',async t=>{
+ for(const mutate of [false,true]){
+  const f=setup(t,{},'ready');let writes=0;
+  const w=createWorkflow(f.config,{ready:async()=>{if(mutate)f.save('input.txt','changed while connecting');},execute:async op=>{writes++;assert(op.code.includes('sourceDelta'));return f.returned(native);},close:async()=>{}});
+  let review=await w.call('review_source_changes',{});assert.equal(review.status,'source-review');assert.equal(writes,0);
+  assert.equal((await w.call('discard_component_changes',{})).discarded,'source proposal');await assert.rejects(w.call('apply_source_changes',{digest:review.digest}),/ENOENT/);review=await w.call('review_source_changes',{});
+  await assert.rejects(w.call('apply_source_changes',{digest:'a'.repeat(64)}),/digest mismatch/);
+  const applied=w.call('apply_source_changes',{digest:review.digest});
+  if(mutate){await assert.rejects(applied,/source-changed-before-dispatch/);assert.equal(writes,0);assert(!fs.existsSync(path.join(f.config.session,'mcp-dispatch.json')));}
+  else{assert.equal((await applied).status,'synchronized');assert.equal(writes,1);assert.equal(read(path.join(f.config.session,'session.json')).captureDirectory,'source-review-a');}
+ }
+});
+
+test('source approval committed before a child failure resumes without recapturing or reapplying',async t=>{
+ const f=setup(t,{failAfterOnce:'apply-source'},'ready');await f.adapter.call('review_source_changes');
+ await assert.rejects(f.adapter.call('apply_source_changes',{digest:'b'.repeat(64)}),/after-commit-failed/);
+ const op=(await createAdapter(f.config).call('prepare_component')).operation;assert.equal(op.action,'accept');assert(op.code.includes('sourceDelta'));
+ assert.equal(fs.readFileSync(path.join(f.dir,'calls.jsonl'),'utf8').trim().split('\n').map(JSON.parse).filter(c=>c.action==='apply-source').length,1);
+});
