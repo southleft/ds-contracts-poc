@@ -36,7 +36,7 @@ Commands:
   review --prepared <dir> --capture <json>    export a portable component comparison from supplied
           [--fonts <manifest>] --out <json>  inputs; no conversion, network access or new verdict.
           [--source-session <dir>]          attach pinned authored source from its ready session.
-  mcp --profile <file> --root <dir> --session <dir> --figma-server <file>
+  mcp [--profile <file>] --root <dir> --session <dir> --figma-server <file>
                                             serve the one-component MCP workflow over stdio.
   roundtrip inspect --profile <file>          inspect declarations without executing source.
   roundtrip start --profile <file> --out <dir>  capture a declared React component and begin a
@@ -175,11 +175,13 @@ ds-contracts <command> --help prints that command's section from this reference.
 const COMMAND_HELP: Record<string, string> = {
   mcp: `ds-contracts mcp — one registered component through MCP stdio
 
-  --profile <source-profile.json> --root <source directory>
+  [--profile <source-profile.json>] --root <source directory>
   --session <private session directory> --figma-server <figma-console-mcp/dist/local.js>
 
 Requires figma-console-mcp 2.5.0 with @modelcontextprotocol/sdk 1.32.2 installed
-alongside it, and Desktop Bridge open in the registered Figma file.
+alongside it. Omit --profile for guided registration or to resume saved registration.
+Start with registration_requirements, then diagnose_component. Open Desktop Bridge
+in the registered Figma file before capture or synchronization.
 See GETTING-STARTED.md for the tools, setup and recovery limits.
 `,
   roundtrip: `ds-contracts roundtrip — a declared React component, native Figma and reviewed source edits

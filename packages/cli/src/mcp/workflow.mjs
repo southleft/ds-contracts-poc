@@ -6,17 +6,28 @@ import { createHash, randomUUID } from 'node:crypto';
 import path from 'node:path';
 export const workflowTools = tools.filter(t => t.name !== 'complete_figma_operation').map(t => ({ ...t, description: t.name === 'prepare_component' ? 'Capture and send this registered component to Figma; recover a saved result without repeating an uncertain write.' : t.name === 'read_component_changes' ? 'Read the linked Figma component and return a review of supported source edits.' : t.description }));
 const hash = x => createHash('sha256').update(x).digest('hex');
-export async function figmaBackend(file) {
+export async function figmaBackend(file, {signal} = {}) {
+  signal?.throwIfAborted();
   file = realpathSync(file); const require = createRequire(file), pkg = JSON.parse(readFileSync(path.resolve(path.dirname(file), '../package.json')));
   if (pkg.name !== 'figma-console-mcp' || pkg.version !== '2.5.0') throw Error('Install figma-console-mcp@2.5.0 and provide its dist/local.js path.');
   const { Client } = await import(pathToFileURL(require.resolve('@modelcontextprotocol/sdk/client/index.js')).href), { StdioClientTransport } = await import(pathToFileURL(require.resolve('@modelcontextprotocol/sdk/client/stdio.js')).href);
   const transport = new StdioClientTransport({ command: process.execPath, args: [file], stderr: 'pipe', env: { ...process.env, FIGMA_WS_HOST: '127.0.0.1' } });
   const client = new Client({ name: 'ds-contracts-workflow', version: '0.1.0' });
-  try { await client.connect(transport); transport.stderr?.on('data', () => {}); if (!(await client.listTools()).tools.some(t => t.name === 'figma_execute')) throw Error('figma-execute-unavailable'); }
+  const abort = () => { if (transport.pid) { try { process.kill(transport.pid, 'SIGTERM'); } catch(error) { if(error.code!=='ESRCH') throw error; } } void transport.close(); };
+  signal?.throwIfAborted();signal?.addEventListener('abort',abort,{once:true});
+  try { await client.connect(transport); signal?.throwIfAborted(); transport.stderr?.on('data', () => {}); if (!(await client.listTools()).tools.some(t => t.name === 'figma_execute')) throw Error('figma-execute-unavailable'); }
   catch (e) { await transport.close(); throw e; }
+  finally { signal?.removeEventListener('abort',abort); }
   let active, closed;
-  return { async ready(fileKey) {
-    const result = await client.callTool({ name: 'figma_execute', arguments: { fileKey, code: 'return {fileKey:figma.fileKey};', timeout: 10000 } }, undefined, { timeout: 15000 });
+  return { async status() {
+    active = new AbortController();
+    const result = await client.callTool({ name: 'figma_get_status', arguments: {} }, undefined, { timeout: 15000, signal: active.signal });
+    const ws = JSON.parse(result.content.find(c => c.type === 'text')?.text ?? 'null')?.transport?.websocket;
+    if(result.isError || !ws) throw Error('bridge-status-unavailable');
+    return {pid:transport.pid,serverRunning:ws.serverRunning===true,port:ws.port,preferredPort:ws.preferredPort,fallback:ws.portFallbackUsed===true,startupError:ws.startupError?.code,connectedFiles:(ws.connectedFiles??[]).map(f=>({fileKey:f.fileKey,name:f.fileName})),otherInstances:(ws.otherInstances??[]).map(i=>({pid:i.pid,port:i.port}))};
+  }, async ready(fileKey) {
+    active = new AbortController();
+    const result = await client.callTool({ name: 'figma_execute', arguments: { fileKey, code: 'return {fileKey:figma.fileKey};', timeout: 10000 } }, undefined, { timeout: 15000, signal: active.signal });
     const data = JSON.parse(result.content.find(c => c.type === 'text')?.text ?? 'null');
     if (result.isError || !data?.success || data.result?.fileKey !== fileKey) throw Error('Open Figma Desktop Bridge in the registered Figma file, then retry.');
   }, async execute(op) {
@@ -49,7 +60,7 @@ export function createWorkflow(config, backend) {
           if (pending.phase === 'completing') await adapter.call('prepare_component');
           const result = await adapter.call(name, args); save({ ...previous, cancelledIntent: false }); return result;
         }
-        if (!(name === 'prepare_component' && status.stage === 'awaiting-figma')) throw Error('cancelled-apply; discard the proposal and read again before applying');
+        if (!(['prepare_component','sync_component_from_code'].includes(name) && status.stage === 'awaiting-figma')) throw Error('cancelled-apply; discard the proposal and read again before applying');
       }
       try {
       const guard = value => { if (epoch !== started) { const op = value?.operation; if (op && op.action !== 'accept') save({ operationId: op.operationId, codeSha256: hash(op.code), cancelled: true }); throw Error('operation-cancelled; inspect status before resuming'); } };

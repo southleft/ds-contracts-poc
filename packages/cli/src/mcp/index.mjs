@@ -2,7 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mkdirSync, rmdirSync, realpathSync, existsSync } from 'node:fs';
 import { serve } from './server.mjs';
-import { createWorkflow, figmaBackend, workflowTools } from './workflow.mjs';
+import { createRegisteredWorkflow, registrationTools } from './registration.mjs';
 
 export function acquireSession(session) {
   mkdirSync(path.dirname(session), { recursive: true });
@@ -15,13 +15,13 @@ export async function runMcp(args) {
   const flags = {};
   for (let i = 0; i < args.length; i += 2) {
     const key = args[i].slice(2), value = args[i + 1];
-    if (!args[i].startsWith('--') || !['profile', 'root', 'session', 'figma-server'].includes(key) || !value || value.startsWith('--') || flags[key]) throw Error('mcp expects --profile --root --session --figma-server paths');
+    if (!args[i].startsWith('--') || !['profile', 'root', 'session', 'figma-server'].includes(key) || !value || value.startsWith('--') || flags[key]) throw Error('mcp expects --root --session --figma-server and optional --profile paths');
     flags[key] = path.resolve(value);
   }
-  if (Object.keys(flags).length !== 4) throw Error('mcp requires --profile --root --session --figma-server paths');
+  if (!['root', 'session', 'figma-server'].every(key => flags[key])) throw Error('mcp requires --root --session --figma-server; --profile is optional');
   const config = { ...flags, figmaServer: flags['figma-server'], cli: fileURLToPath(new URL('./cli.js', import.meta.url)) };
-  const release = acquireSession(config.session); let backend;
-  try { backend = await figmaBackend(config.figmaServer); await serve(createWorkflow(config, backend), process.stdin, process.stdout, workflowTools); }
-  finally { await backend?.close(); release(); }
+  const release = acquireSession(config.session); let workflow;
+  try { workflow = createRegisteredWorkflow(config); await serve(workflow, process.stdin, process.stdout, registrationTools); }
+  finally { try { await workflow?.close(); } finally { release(); } }
   return process.exitCode ?? 0;
 }

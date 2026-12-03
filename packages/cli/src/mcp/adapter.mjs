@@ -18,6 +18,7 @@ const schema = properties => ({ ...empty, properties, required: Object.keys(prop
 export const tools = [
   ['inspect_component', 'Read the registered source declarations; does not run source code.', empty],
   ['prepare_component', 'Capture the registered component or recover its pending handoff. Never blindly repeat an uncertain Figma write.', empty],
+  ['sync_component_from_code', 'Refresh declared code token edits and synchronize the same linked Figma component; preserve pending operations and refuse unsupported source changes.', empty],
   ['review_source_changes', 'Render the changed declared stylesheet and review measured radius edits; does not write Figma.', empty],
   ['apply_source_changes', 'Approve the exact source-review digest and synchronize supported radius edits to the existing Figma nodes.', schema({ digest: { type: 'string', pattern: '^[a-f0-9]{64}$' } })],
   ['read_component_changes', 'Prepare a fresh read of the linked Figma component. Execute its exact program, then complete the operation to review differences.', empty],
@@ -97,6 +98,8 @@ export function createAdapter({ profile, root, session, cli }) {
     async call(name, args = {}) {
       check(); const tool = tools.find(t => t.name === name); assert(tool && object(args), 'unknown-tool-or-invalid-arguments');
       assert(Object.keys(args).every(k => Object.hasOwn(tool.inputSchema.properties, k)) && (tool.inputSchema.required ?? []).every(k => Object.hasOwn(args, k)), 'invalid-tool-arguments');
+      const syncing = name === 'sync_component_from_code';
+      if (syncing) { assert(existsSync(stateFile) && state().native, 'prepare-and-accept-component-first'); name = 'prepare_component'; }
       if (name === 'inspect_component') return run('inspect');
       let op = pending();
       if (op?.phase === 'completing' && ['prepare_component', 'complete_figma_operation'].includes(name)) {
@@ -108,6 +111,7 @@ export function createAdapter({ profile, root, session, cli }) {
       if (name === 'discard_component_changes' && op?.phase === 'pending' && op.action !== 'accept') { unlinkSync(pendingFile); op = null; }
       if (name !== 'complete_figma_operation') assert(!op || op.phase === 'complete', 'complete-pending-figma-operation-first');
       if (name === 'prepare_component') {
+        if (syncing && state().stage === 'ready') await run('refresh');
         if (!existsSync(stateFile) || state().stage === 'starting') await run('start');
         assert(state().stage === 'awaiting-figma', 'component-already-started'); return operation('accept', program('write'));
       }

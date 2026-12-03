@@ -338,7 +338,7 @@ Bounds and refusals: previews multiply only the *primary* enum axis (the one the
 
 One rule, at every level of the document: a fact that only one tool owns is spelled under `bindings.<surface>` — on a prop (`bindings.figma.property`, `bindings.code.prop`), on a slot (`bindings.figma.property`), and, since schema 17, on the contract itself. The surface keys are the same short names the prop level established (`figma`, `code`); a DTCG-style `$extensions` bag was considered and rejected because the design surface is a first-class conformance target of this spec, not a foreign extension, and two namespacing conventions in one document would be worse than one. Unknown surface keys are refused by name: a misspelled surface must never pass as a new tool, so adding a surface is a schema change.
 
-`anchors` is the DTCG `$extensions` dual-ID pattern applied to components. After phase 2 first generates the canvas component set, its stable identifiers are written back here (`npm run anchors:writeback`). From then on, renames on either side never fork identity — parity checks match by anchor, not by name.
+`anchors` is the DTCG `$extensions` dual-ID pattern applied to components. After phase 2 first generates the canvas component set, its stable identifiers are written back here (`node scripts/anchors-writeback.mjs`). From then on, renames on either side never fork identity — parity checks match by anchor, not by name.
 
 `bindings.code.runtime` is an optional, strict retained-runtime identity. Its
 fields are `version: 1`, `kind: "custom-element"`, and three distinct lowercase
