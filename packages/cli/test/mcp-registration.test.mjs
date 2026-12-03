@@ -50,3 +50,5 @@ test('profile bytes are rechecked after backend readiness before native dispatch
  let writes=0;const w=createRegisteredWorkflow({root:f.dir,session,profile,cli:new URL('./mcp-child-fixture.mjs',import.meta.url).pathname,figmaServer:'fixture'},async()=>({ready:async()=>{const b=fs.readFileSync(profile),i=b.indexOf(Buffer.from('\ufffd'));assert(i>=0);fs.writeFileSync(profile,Buffer.concat([b.subarray(0,i),Buffer.from([0xff]),b.subarray(i+3)]));},execute:async()=>{writes++;},close:async()=>{}}));
  await assert.rejects(w.call('prepare_component'),/registered-profile-changed/);assert.equal(writes,0);await w.close();
 });
+
+test('absolute declared files inside the source root remain valid without permitting an escape',async t=>{const f=setup(t);f.P.capture.font.file=path.join(f.dir,'font.woff2');const r=await f.workflow.call('review_component_registration',{profile:f.P});assert.equal(r.inspection.capture.font.file,f.P.capture.font.file);await f.workflow.call('register_component',{digest:r.digest});assert.equal(f.count(),0);});
