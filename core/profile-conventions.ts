@@ -382,6 +382,7 @@ export const CONVENTIONS = [
   'native-token-lineage',
   // Retain declared native checkbox inputs and callbacks; never infer behavior from appearance.
   'native-checkable-behavior',
+  'native-button-inputs',
   'native-operation-public-names',
   'negative-sibling-margin-as-gap',
   'nested-instance-composition-observed',

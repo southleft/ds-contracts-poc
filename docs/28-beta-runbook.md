@@ -206,7 +206,7 @@ template for a runtime-styled library.
 **Honest time budget** ([docs/00 path B](00-choose-your-path.md),
 [§B.19](23-known-limitations.md)): **hours per library** for the recon and the
 capture config, before machine time. Seed contracts are authored per component
-(roughly 65 lines each, hand-written, in the measured rounds; `seed:gen`
+(roughly 65 lines each, hand-written, in the measured rounds; `node --import tsx extract/computed/seed-gen.ts`
 generates reviewable drafts from your library's types). Coverage will be
 partial: the measured rounds committed between 5 and 31 components per
 library. Budget for a *slice*, not your whole library, on a first pass.

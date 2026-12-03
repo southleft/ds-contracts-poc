@@ -1,3 +1,4 @@
+import {readNativeButton,restoreNativeButton,assertNativeButtonDependencies} from './figma-native-button.js';
 import { readButtonStamp, restoreButtonStamp } from './figma-button-behavior.js';
 import {readCheckableStamp,restoreCheckableStamp,assertCheckableDependencies} from './figma-checkable-behavior.js';
 import { containStrokeFlow } from './fixed-stroke-layout.js';
@@ -1243,6 +1244,7 @@ export function settleInteractiveContent(
   for (const p of proposals) {
     const c = p.contract as ContractLike;
     assertCheckableDependencies(c, contractsById, stubs);
+    assertNativeButtonDependencies(c, contractsById, stubs);
     if (!c.semantics?.button) continue;
     const hit = interactiveContentOf((c.anatomy ?? {}).root, contractsById, child => {
       if (stubs.has(child as object)) throw Error(`FIGMA_BUTTON_DEPENDENCY_UNRESOLVED:${String(child.id)}`);
@@ -17536,6 +17538,7 @@ function proposeFromDumpFencedImpl(
     if (!Object.hasOwn(set.variants, index)) throw Error('figma-source-children-incomplete');
     completeSourceChildren(set.variants[index]);
   }
+  const retainedNativeButton=readNativeButton(set,conventionSet(opts.conventions).has('native-button-inputs'));
   const retainedCheckable = readCheckableStamp(set,conventionSet(opts.conventions).has("native-checkable-behavior"));
   const structuralAvailabilitySource=set;
   if(set.detachedSnapshot){
@@ -17637,7 +17640,7 @@ function proposeFromDumpFencedImpl(
   if (profileButton) proposalInputNames[profileButton.axis.property] = profileButton.axis.propName;
   const nameOptions = { propertyNames: proposalInputNames };
   const retainedButton = profileButton ?? readButtonStamp(set);
-  const typedAxes = [...readCodeValueAxes(set), ...(retainedButton ? [retainedButton.axis] : []), ...(retainedCheckable?.axes ?? [])];
+  const typedAxes = [...readCodeValueAxes(set), ...(retainedButton ? [retainedButton.axis] : []), ...(retainedCheckable?.axes ?? []), ...(retainedNativeButton?.axes ?? [])];
   const retainedApi = set.codeValueAxes && typeof set.codeValueAxes === 'object' && (set.codeValueAxes as { version?: unknown }).version === 2
     ? readFigmaStateApi((set.codeValueAxes as { stateApi?: unknown }).stateApi, set, typedAxes) : undefined;
   const unsetAxes = readUnsetVariantAxes(set);
@@ -19719,6 +19722,7 @@ function proposeFromDumpFencedImpl(
   restoreCodeValueAxes(contract, typedAxes);
   restoreButtonStamp(contract, retainedButton);
   restoreCheckableStamp(contract, retainedCheckable, opts.contractsById, checkableBatchOptions.has(opts));
+  restoreNativeButton(contract as Contract,retainedNativeButton,opts.contractsById,checkableBatchOptions.has(opts));
   if (retainedSelection) {
     restoreFigmaSelectionApi(contract, retainedSelection, opts.contractsById);
     ctx.notes.push('retained-selection-api: explicit identities, input aliases and panel relationships recovered from validated non-executable metadata; paint and content come from the capture, not retained source anatomy; native behavior is not certified');
@@ -20615,7 +20619,7 @@ function proposeBatchFromDumpInternal(
   };
   for(const [name,value]of visibilityFirst)if(isDumpSet(value)&&value.variants.some(v=>v.nodeId&&demandedMains.has(v.nodeId)))schedule(name);
   const outputOrder=new Map([...dependencyOrdered,...visibilityFirst.filter(([name])=>!scheduledSets.has(name))].map(([name],i)=>[name,i]));
-  for(const [name,value]of visibilityFirst)if(isDumpSet(value)&&readCheckableStamp(value,conventionSet(opts.conventions).has('native-checkable-behavior')))schedule(name);
+  for(const [name,value]of visibilityFirst)if(isDumpSet(value)){const native=readNativeButton(value,conventionSet(opts.conventions).has('native-button-inputs'));if(readCheckableStamp(value,conventionSet(opts.conventions).has('native-checkable-behavior'))||native)schedule(name);}
   // Compile declared dependencies first while preserving the caller's output order.
   for(const [name,value]of visibilityFirst)if(!scheduledSets.has(name))dependencyOrdered.push([name,value]);
   for (const [name, value] of dependencyOrdered) {
