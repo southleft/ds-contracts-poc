@@ -12,3 +12,6 @@ test('port conflicts identify owned and other hosts without suggesting a broad s
  const r=await diagnoseComponent(config,profile,inspection,async()=>({status:async()=>bridge,ready:async()=>{throw Error('not connected');}}),()=>({status:0,stdout:'28'}));
  assert.equal(r.status,'prerequisites-blocked');const c=r.checks.find(x=>x.name==='Owned Bridge host');assert.equal(c.pid,123);assert.deepEqual(c.otherInstances,bridge.otherInstances);assert.match(c.next,/Leave other services running/);assert.match(c.next,/FIGMA_WS_PORT/);
 });
+test('closed owned transport directs host restart without touching Figma or other services',async()=>{
+ const r=await diagnoseComponent(config,profile,inspection,async()=>({status:async()=>{throw Error('Connection closed');},ready:async()=>assert.fail('must not contact Figma')}),()=>({status:0,stdout:'28'}));const c=r.checks.at(-1);assert.equal(c.name,'Owned Bridge host');assert.match(c.next,/Restart only this MCP connection with the same root and session/);assert.match(c.next,/preserve any pending session/);assert.match(c.next,/Leave other services running/);
+});
