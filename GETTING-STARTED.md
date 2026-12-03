@@ -35,7 +35,15 @@ command = "/absolute/path/to/node"
 args = ["/absolute/path/to/ds-contracts-poc/packages/cli/dist/cli.js", "mcp", "--root", "/absolute/path/to/design-system", "--session", "/absolute/path/to/design-system/.ds-contracts/component-session", "--figma-server", "/absolute/path/to/ds-contracts-poc/private/mcp-tools/node_modules/figma-console-mcp/dist/local.js"]
 startup_timeout_sec = 60
 tool_timeout_sec = 300
+env_vars = ["FIGMA_TOKEN"]
 ```
+
+For checked Figma-to-React generation, provide a Figma token with file read access
+in the environment that **launches Codex**; `env_vars` forwards it to this server.
+An export in another terminal does not update an already-running desktop app.
+Restart the connection after configuring it. Never paste the token into chat or
+commit it. Without it, generation refuses before capture with
+`generation-figma-token-required-for-content-checks`; React-to-Figma setup can proceed.
 
 For a Figma-first loop, keep `--session` inside `--root`, as above, so returned source
 files can be registered in the same project. Keep the session directory out of Git.
@@ -44,7 +52,8 @@ The server connects its pinned Figma backend when needed. A first generation or
 registered `diagnose_component` call starts it and prepares its plugin files. Then import
 `~/.figma-console-mcp/plugin/manifest.json` in Figma Desktop. Open **Figma Desktop Bridge**
 in the intended file and create the blank page named during registration. Keep the bridge open.
-Use one host per session. See [Codex setup](https://developers.openai.com/codex/mcp/) and
+Use one host per session. Ask `registration_requirements` to confirm the configured
+project/session before registering anything. See [Codex setup](https://developers.openai.com/codex/mcp/) and
 [Desktop Bridge setup](https://github.com/southleft/figma-console-mcp#-desktop-bridge-plugin-recommended-connection).
 
 ## Start from Figma
@@ -110,7 +119,9 @@ positive-pixel font sizes and constrained gaps. Unobserved fields are never pass
 Ask for status first. For connection or prerequisites, ask `diagnose_component`;
 if a new host is still being discovered by an already-open Bridge, retry after discovery.
 A reported port conflict identifies the owned host and other instances; reconnect only
-your host with an available `FIGMA_WS_PORT`, preserving the session and other services. A saved successful response can resume without repeating its
+your host with an available `FIGMA_WS_PORT` from **9223–9232**, preserving the session
+and other services. The pinned Bridge does not discover ports outside that range.
+Omit this setting to use automatic selection. A saved successful response can resume without repeating its
 write. An uncertain Figma write is refused, not retried blindly. Keep the session
 and request reconciliation; do not delete its journals. Later canvas edits need
 discard and a fresh review. Code-led token edits use `sync_component_from_code`;
