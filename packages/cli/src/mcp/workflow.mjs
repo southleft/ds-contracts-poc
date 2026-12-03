@@ -6,8 +6,18 @@ import { createHash, randomUUID } from 'node:crypto';
 import path from 'node:path';
 export const workflowTools = tools.filter(t => t.name !== 'complete_figma_operation').map(t => ({ ...t, description: t.name === 'prepare_component' ? 'Capture and send this registered component to Figma; recover a saved result without repeating an uncertain write.' : t.name === 'read_component_changes' ? 'Read the linked Figma component and return a review of supported source edits.' : t.description }));
 const hash = x => createHash('sha256').update(x).digest('hex');
+export function validateBridgePort(port) {
+  if (port !== undefined && !/^(922[3-9]|923[0-2])$/.test(port)) throw Object.assign(Error('unsupported-bridge-port: Figma Desktop Bridge 2.5.0 discovers only ports 9223–9232. Restart only this MCP connection with an available FIGMA_WS_PORT in that range, or omit it for automatic selection; leave other services running.'), { code: 'unsupported-bridge-port' });
+}
+export function bridgeStatus(result) {
+  const ws = JSON.parse(result.content.find(c => c.type === 'text')?.text ?? 'null')?.transport?.websocket;
+  if(result.isError || !ws) throw Error('bridge-status-unavailable');
+  if(ws.serverRunning) validateBridgePort(String(ws.port));
+  return ws;
+}
 export async function figmaBackend(file, {signal} = {}) {
   signal?.throwIfAborted();
+  validateBridgePort(process.env.FIGMA_WS_PORT);
   file = realpathSync(file); const require = createRequire(file), pkg = JSON.parse(readFileSync(path.resolve(path.dirname(file), '../package.json')));
   if (pkg.name !== 'figma-console-mcp' || pkg.version !== '2.5.0') throw Error('Install figma-console-mcp@2.5.0 and provide its dist/local.js path.');
   const { Client } = await import(pathToFileURL(require.resolve('@modelcontextprotocol/sdk/client/index.js')).href), { StdioClientTransport } = await import(pathToFileURL(require.resolve('@modelcontextprotocol/sdk/client/stdio.js')).href);
@@ -15,15 +25,15 @@ export async function figmaBackend(file, {signal} = {}) {
   const client = new Client({ name: 'ds-contracts-workflow', version: '0.1.0' });
   const abort = () => { if (transport.pid) { try { process.kill(transport.pid, 'SIGTERM'); } catch(error) { if(error.code!=='ESRCH') throw error; } } void transport.close(); };
   signal?.throwIfAborted();signal?.addEventListener('abort',abort,{once:true});
-  try { await client.connect(transport); signal?.throwIfAborted(); transport.stderr?.on('data', () => {}); if (!(await client.listTools()).tools.some(t => t.name === 'figma_execute')) throw Error('figma-execute-unavailable'); }
+  try { await client.connect(transport); signal?.throwIfAborted(); transport.stderr?.on('data', () => {}); if (!(await client.listTools()).tools.some(t => t.name === 'figma_execute')) throw Error('figma-execute-unavailable');
+    bridgeStatus(await client.callTool({name:'figma_get_status',arguments:{}},undefined,{timeout:15000,signal})); signal?.throwIfAborted(); }
   catch (e) { await transport.close(); throw e; }
   finally { signal?.removeEventListener('abort',abort); }
   let active, closed;
   return { async status() {
     active = new AbortController();
     const result = await client.callTool({ name: 'figma_get_status', arguments: {} }, undefined, { timeout: 15000, signal: active.signal });
-    const ws = JSON.parse(result.content.find(c => c.type === 'text')?.text ?? 'null')?.transport?.websocket;
-    if(result.isError || !ws) throw Error('bridge-status-unavailable');
+    const ws = bridgeStatus(result);
     return {pid:transport.pid,serverRunning:ws.serverRunning===true,port:ws.port,preferredPort:ws.preferredPort,fallback:ws.portFallbackUsed===true,startupError:ws.startupError?.code,connectedFiles:(ws.connectedFiles??[]).map(f=>({fileKey:f.fileKey,name:f.fileName})),otherInstances:(ws.otherInstances??[]).map(i=>({pid:i.pid,port:i.port}))};
   }, async ready(fileKey) {
     active = new AbortController();

@@ -8,10 +8,23 @@ import { PassThrough } from 'node:stream';
 import { serve } from '../src/mcp/server.mjs';
 import { acquireSession } from '../src/mcp/index.mjs';
 import { createAdapter } from '../src/mcp/adapter.mjs';
-import { createWorkflow } from '../src/mcp/workflow.mjs';
+import { createWorkflow, figmaBackend, validateBridgePort, bridgeStatus } from '../src/mcp/workflow.mjs';
 import { sessionFixture } from './roundtrip-fixture.mjs';
 const sha = value => createHash('sha256').update(value).digest('hex');
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
+test('actual Bridge fallback must remain discoverable even when the preferred port is valid',()=>{
+  const result=(port,serverRunning=true)=>({content:[{type:'text',text:JSON.stringify({transport:{websocket:{serverRunning,preferredPort:9232,port,portFallbackUsed:true}}})}]});
+  assert.equal(bridgeStatus(result(9231)).port,9231);
+  for(const port of [9233,null,undefined]) assert.throws(()=>bridgeStatus(result(port)),{code:'unsupported-bridge-port'});
+  assert.equal(bridgeStatus(result(null,false)).serverRunning,false);
+});
+test('pinned Bridge refuses unreachable port overrides before starting a backend', async () => {
+  for (const port of [undefined, ...Array.from({length:10},(_,i)=>String(9223+i))]) assert.doesNotThrow(()=>validateBridgePort(port));
+  for (const port of ['', '9222', '9233', '65536', '9223.5', '9223junk']) assert.throws(()=>validateBridgePort(port), {code:'unsupported-bridge-port'});
+  const previous=process.env.FIGMA_WS_PORT;process.env.FIGMA_WS_PORT='9233';
+  try { await assert.rejects(figmaBackend('/backend-that-must-not-start'), /unsupported-bridge-port.*9223–9232/); }
+  finally { if(previous===undefined)delete process.env.FIGMA_WS_PORT;else process.env.FIGMA_WS_PORT=previous; }
+});
 async function until(check) {
   const deadline = Date.now() + 8000;
   while (!check()) { if (Date.now() > deadline) throw Error('fixture timed out'); await new Promise(resolve => setTimeout(resolve, 20)); }

@@ -1,6 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {diagnoseComponent} from '../src/mcp/diagnostics.mjs';
 const config={root:'/component',session:'/session',figmaServer:'/backend/local.js'},profile={figma:{fileKey:'authorized',page:'Review'},capture:{font:{family:'Geist',styles:{500:'Medium'}}}},inspection={inputs:{files:[{},{}]}};
 const value={pageMatches:[{id:'1:2',name:'Review'}],fontFamily:'Geist',fontAvailable:true,missingStyles:[]};
+test('unsupported Bridge port names the configuration repair instead of a plugin retry',async()=>{
+ const message='Use FIGMA_WS_PORT from 9223–9232; leave other services running.';
+ const r=await diagnoseComponent(config,profile,inspection,async()=>{throw Object.assign(Error(message),{code:'unsupported-bridge-port'});},()=>({status:0,stdout:'28'}));
+ assert.equal(r.status,'prerequisites-blocked');assert.equal(r.checks.at(-1).next,message);assert.equal(r.checks.at(-1).name,'Owned Bridge host');
+});
 test('diagnostics qualify only observed prerequisites and return actionable failures',async()=>{
  let calls=0;const backend=async()=>({ready:async key=>assert.equal(key,'authorized'),execute:async op=>{calls++;assert(!op.code.includes('createFrame'));return {fileKey:'authorized',value};}});
  const healthy=await diagnoseComponent(config,profile,inspection,backend,()=>({status:0,stdout:'28.0\n'}));assert.equal(healthy.status,'prerequisites-checked');assert.equal(calls,1);assert(healthy.unchecked.includes('Chromium launch and rendered source'));

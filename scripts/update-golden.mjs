@@ -1,5 +1,5 @@
 /**
- * Golden-output manifest — `npm run golden:update`.
+ * Golden-output manifest — `node scripts/update-golden.mjs`.
  *
  * Records a SHA-256 per generated file (src/ + figma-sync scripts). The
  * `golden-generated-output` eval regenerates everything in a scratch copy
