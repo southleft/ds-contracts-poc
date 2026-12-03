@@ -5,8 +5,8 @@ export function serve(adapter, input = process.stdin, output = process.stdout, p
   const send = value => { if (!closing) output.write(JSON.stringify(value) + '\n'); };
   const error = (id, code, message) => send({ jsonrpc: '2.0', id, error: { code, message } });
   let stopping, finish, fail; const finished = new Promise((resolve, reject) => { finish = resolve; fail = reject; });
-  const stop = () => stopping ??= (async () => {
-    closing = true; let failure;
+  const stop = initialFailure => stopping ??= (async () => {
+    closing = true; let failure = initialFailure;
     for (const step of [() => input.pause(), () => adapter.cancel(), () => work, () => adapter.close?.(), () => input.destroy()]) {
       try { await step(); } catch (error) { failure ??= error; }
     }
@@ -21,7 +21,7 @@ export function serve(adapter, input = process.stdin, output = process.stdout, p
     if (!m || Array.isArray(m) || m.jsonrpc !== '2.0' || typeof m.method !== 'string') return error(null, -32600, 'Invalid request');
     if (!Object.hasOwn(m, 'id')) {
       if (m.method === 'notifications/initialized' && phase === 1) phase = 2;
-      if (m.method === 'notifications/cancelled' && active === m.params?.requestId) void adapter.cancel();
+      if (m.method === 'notifications/cancelled' && active === m.params?.requestId) void adapter.cancel().catch(error => stop(error));
       return;
     }
     if (!(typeof m.id === 'string' || Number.isSafeInteger(m.id))) return error(null, -32600, 'Invalid request ID');

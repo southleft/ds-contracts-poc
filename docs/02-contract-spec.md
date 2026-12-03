@@ -363,7 +363,7 @@ host-owned baseline and journal revision, but must never introduce or change a
 runtime dependency. The pure identity-preservation guard checks this before
 code-adoption provenance is stamped; native canvas integration is not yet wired.
 
-**Schema 17 migration (v16 → v17).** Four tool-specific fields used to leak outside the namespace; the schema now refuses each of them by name, with the new spelling in the message, and `ds-contracts migrate <dir>` (`npm run contracts:migrate` for the whole repo) rewrites a tree in place — key order preserved, every other byte untouched:
+**Schema 17 migration (v16 → v17).** Four tool-specific fields used to leak outside the namespace; the schema now refuses each of them by name, with the new spelling in the message, and `ds-contracts migrate <dir>` (`npx tsx packages/cli/src/cli.ts migrate . --quiet` for the whole repo) rewrites a tree in place — key order preserved, every other byte untouched:
 
 | v16 spelling | v17 spelling |
 |---|---|

@@ -340,6 +340,25 @@ Their unobserved geometry is marked **can't compare** in `comparison.json`; the 
 reports its count separately. Native structure, bindings and template dimensions
 still undergo the same projection checks. React continues to own interaction behavior.
 
+## Figma-first MCP generation
+
+`generate_component_from_figma` works before source registration. Supply an operation
+name, exact Figma file/node, npm package name, reviewed import `profile` and `fonts`
+manifest. The assistant supplies structured inputs; the user need not edit transport
+JSON. Font and license files must resolve inside `--root`. Configure `FIGMA_TOKEN`
+in the host environment and keep Docker and the authorized Desktop Bridge available.
+The action uses the existing pinned `figma-to-react --require-pass` path and writes only
+a new operation directory beside `--session`, never an authored source directory.
+
+A successful result names generated React, its package/hash, check receipt and behavior
+limits. Reusing an operation verifies saved inputs/outputs without recapture. Later
+canvas changes require a new operation. Explicit `retry: true` reuses a saved complete
+capture in a new attempt after a refusal/interruption; modified inputs/outputs and a
+live previous child refuse. Cancellation drains the owned converter and recorded Docker
+resources; unresolved creation or a changed Docker daemon requires reconciliation.
+Register the returned source separately before its first native return. That creates a
+new linked set; only subsequent supported updates preserve that new set's identities.
+
 ## Figma → React: `figma-to-react`
 
 A Figma component set becomes an installable React package, checked against the design.
