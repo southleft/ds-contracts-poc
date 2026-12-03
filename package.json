@@ -204,7 +204,6 @@
     "parity:snapshot:rest": "tsx parity/snapshot-rest.ts",
     "census:check": "tsx scripts/canvas-census-check.ts",
     "canvas:usable:check": "tsx scripts/canvas-usable-check.ts",
-    "canvas:usable:self-test": "tsx scripts/canvas-usable-check.ts --self-test",
     "exam:first-pass": "tsx scripts/first-pass-exam.ts",
     "first-pass:check": "tsx scripts/first-pass-check.ts",
     "door-register:check": "tsx scripts/door-register-check.ts",

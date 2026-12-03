@@ -67,7 +67,7 @@ export function createWorkflow(config, backend) {
         const status = await adapter.call('component_status');
         if (name === 'discard_component_changes') {
           const pending = JSON.parse(readFileSync(path.join(config.session, 'mcp-operation.json'), 'utf8'));
-          if (pending.phase === 'completing') await adapter.call('prepare_component');
+          if (pending.phase === 'completing' && pending.action !== 'review') await adapter.call('prepare_component');
           const result = await adapter.call(name, args); save({ ...previous, cancelledIntent: false }); return result;
         }
         if (!(['prepare_component','sync_component_from_code'].includes(name) && status.stage === 'awaiting-figma')) throw Error('cancelled-apply; discard the proposal and read again before applying');

@@ -41,6 +41,51 @@ function setup(t, control = {}, stage = 'awaiting-figma') {
 }
 const complete = (f, op, value) => f.adapter.call('complete_figma_operation', { operationId: op.operationId, result: f.returned(value) });
 
+test('refused read can be discarded after reconnect without replay or source writes', async t => {
+ const f=setup(t,{reviewBeforeFail:true},'ready');let reads=0;
+ const backend={execute:async()=>{reads++;return f.returned(changed);},close:async()=>{}};
+ await assert.rejects(createWorkflow(f.config,backend).call('read_component_changes'),/unsupported-native-edit/);
+ const before=f.read('session/session.json'),w=createWorkflow(f.config,backend);
+ await assert.rejects(w.call('prepare_component'),/unsupported-native-edit/);
+ assert.equal((await w.call('discard_component_changes')).discarded,'pending review');
+ assert.equal(reads,1);assert.equal(f.read('session/session.json'),before);assert.equal(f.read('input.txt'),'before');
+ f.save('control.json',{});assert.equal((await w.call('read_component_changes')).status,'review');assert.equal(reads,2);
+});
+test('discarding an interrupted review refuses changed source or unrelated session state',async t=>{
+ for(const changedInput of [true,false]){
+  const f=setup(t,{reviewBeforeFail:true},'ready'),op=(await f.adapter.call('read_component_changes')).operation;
+  await assert.rejects(complete(f,op,changed),/unsupported-native-edit/);
+  if(changedInput)f.save('input.txt','external edit');else f.save('session/session.json',{...f.state,policy:{changed:true}});
+  const pending=f.read('session/mcp-operation.json');
+  await assert.rejects(f.adapter.call('discard_component_changes'),/captured-source-changed|interrupted-operation-state-mismatch/);
+  assert.equal(f.read('session/mcp-operation.json'),pending);
+ }
+});
+test('discard recovers a committed review but cannot discard uncertain writes',async t=>{
+ const f=setup(t,{failAfterOnce:'review'},'ready');
+ await assert.rejects(complete(f,(await f.adapter.call('read_component_changes')).operation,changed),/after-commit-failed/);
+ assert.equal((await createAdapter(f.config).call('discard_component_changes')).status,'ready');assert.equal(f.read('input.txt'),'before');
+ assert.equal(f.read('calls.jsonl').trim().split('\n').map(JSON.parse).filter(c=>c.action==='review').length,1);
+ for(const action of ['accept','apply']){
+  const g=setup(t,{failAfterOnce:action},action==='accept'?'awaiting-figma':'ready');let op;
+  if(action==='accept')op=(await g.adapter.call('prepare_component')).operation;
+  else{await complete(g,(await g.adapter.call('read_component_changes')).operation,changed);op=(await g.adapter.call('apply_component_changes',{digest:'a'.repeat(64)})).operation;}
+  await assert.rejects(complete(g,op,action==='accept'?native:changed),/after-commit-failed/);
+  const pending=g.read('session/mcp-operation.json');await assert.rejects(g.adapter.call('discard_component_changes'),/complete-pending-figma-operation-first/);assert.equal(g.read('session/mcp-operation.json'),pending);
+ }
+});
+test('cancelled CLI review can be discarded after reconnect before a fresh read',async t=>{
+ const f=setup(t,{holdAction:'review'},'ready');let reads=0;
+ const backend={execute:async()=>{reads++;return f.returned(changed);},close:async()=>{}};
+ const w=createWorkflow(f.config,backend),call=w.call('read_component_changes'),refused=assert.rejects(call);
+ await until(()=>fs.existsSync(path.join(f.dir,'child.pid')));await w.cancel();await refused;
+ assert.equal(read(path.join(f.config.session,'mcp-dispatch.json')).cancelledIntent,true);
+ f.save('control.json',{});const restarted=createWorkflow(f.config,backend);
+ assert.equal((await restarted.call('discard_component_changes')).discarded,'pending review');assert.equal(reads,1);assert.equal(f.read('input.txt'),'before');
+ assert.equal(read(path.join(f.config.session,'mcp-dispatch.json')).cancelledIntent,false);
+ assert.equal((await restarted.call('read_component_changes')).status,'review');assert.equal(reads,2);
+});
+
 test('capture retry, fixed arguments and binary input guards', async t => {
   const f = setup(t, { startFailOnce: true }, 'starting');
   await assert.rejects(f.adapter.call('prepare_component'), /first-capture-failed/);

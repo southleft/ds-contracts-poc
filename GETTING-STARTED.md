@@ -17,9 +17,14 @@ npm ci
 npm run prep:core
 npm --prefix packages/cli run build
 npm --prefix packages/emitter-web-components run build
+npx playwright-core install chromium
 mkdir -p private/mcp-tools
 npm --prefix private/mcp-tools install --no-save figma-console-mcp@2.5.0 @modelcontextprotocol/sdk@1.32.2
 ```
+
+On Linux engine hosts, use `npx playwright-core install --with-deps chromium` instead;
+it installs the clean-consumer browser and required system libraries. Docker supplies
+the separate pinned source-capture browser. Diagnostics do not launch either browser.
 
 Give your assistant the project directory, Figma component URL and exact font/license files.
 For existing React, also supply the component/story and token files.
