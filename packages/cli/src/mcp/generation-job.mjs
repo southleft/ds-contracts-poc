@@ -13,11 +13,12 @@ export function createGeneration(config,backend){
  const local=file=>{const full=fs.realpathSync(path.resolve(root,file));assert(full.startsWith(root+path.sep),'generation-input-outside-root');return full;};
  const profileFile=fs.realpathSync(path.resolve(root,config.profile)),fontsFile=fs.realpathSync(path.resolve(root,config.fonts)),manifest=json(fontsFile);assert(Array.isArray(manifest.fonts)&&manifest.fonts.length,'generation-fonts-required');
  const declarations=manifest.fonts.flatMap(f=>[f.file,f.license.file]),resolved=declarations.map(local);
- const inputFiles=[profileFile,fontsFile,...resolved,config.cli,config.dumpScript,config.captureScript,...(config.resourceOwner?[config.resourceOwner]:[])];
+ const sourceInputs=config.sourceBinding?.inputs??[];
+ const inputFiles=[...sourceInputs.map(p=>p.file),profileFile,fontsFile,...resolved,config.cli,config.dumpScript,config.captureScript,...(config.resourceOwner?[config.resourceOwner]:[])];
  const inputs=Object.fromEntries([...new Set(inputFiles)].map(f=>[f,sha(f)]));
- const identity={version:1,root,out,fileKey:config.fileKey,nodeId:config.nodeId,name:config.name,inputs};const binding=digest(canonical(identity));
+ const identity={...(config.sourceBinding?{sourceBinding:config.sourceBinding}:{}),version:1,root,out,fileKey:config.fileKey,nodeId:config.nodeId,name:config.name,inputs};const binding=digest(canonical(identity));
  let epoch=0,child,drain=Promise.resolve(),busy=false,ownedAttempt;
- const pinned=()=>{assert(canonical(declarations.map(local))===canonical(resolved),'generation-input-path-changed');if(fs.existsSync(out))assert(fs.realpathSync(out)===out,'generation-output-path-changed');for(const [file,hash]of Object.entries(inputs))assert(sha(file)===hash,'generation-input-changed: '+file);};
+ const pinned=()=>{for(const p of sourceInputs)assert(fs.realpathSync(p.file)===p.resolvedFile&&sha(p.file)===p.sha256,'generation-source-binding-changed');assert(canonical(declarations.map(local))===canonical(resolved),'generation-input-path-changed');if(fs.existsSync(out))assert(fs.realpathSync(out)===out,'generation-output-path-changed');for(const [file,hash]of Object.entries(inputs))assert(sha(file)===hash,'generation-input-changed: '+file);};
  const artifacts=directory=>{const result=[];for(const entry of fs.readdirSync(directory,{withFileTypes:true})){const f=path.join(directory,entry.name);assert(!entry.isSymbolicLink(),'generation-output-symlink');if(entry.isDirectory())result.push(...artifacts(f));else{assert(entry.isFile(),'generation-output-type');result.push(f);}}return result;};
  const attemptDirectory=state=>{assert(/^attempt-[a-f0-9-]{36}$/.test(state.attempt),'generation-attempt-identity');const dir=path.join(out,state.attempt);assert(fs.realpathSync(dir)===dir,'generation-attempt-path');return dir;};
  const resources=state=>{if(config.resourceOwner&&state.attempt){const r=json(path.join(out,state.attempt,'docker-resources.json'));assert(r.phase==='cleaned'&&!r.creating&&r.ids.length===0,'generation-resource-cleanup-required');}};
@@ -65,6 +66,7 @@ export function createGeneration(config,backend){
     const captured=json(path.join(out,'capture-inputs.json'));
     const attempt='attempt-'+randomUUID(),dir=path.join(out,attempt);fs.mkdirSync(dir);for(const [name,value]of [['family.json',captured.family],['capture.json',captured.reference]])save(path.join(dir,name),value);
     const args=[config.cli,'figma-to-react','--dump',path.join(dir,'family.json'),'--capture',path.join(dir,'capture.json'),'--profile',profileFile,'--fonts',fontsFile,'--name',config.name,'--pinned','--require-pass','--out',path.join(dir,'generated'),'--into',path.join(dir,'component')];
+    if(config.sourceBinding)args.push('--from-session',config.sourceBinding.session,...(config.sourceBinding.capturedCallerInputs?['--captured-caller-inputs']:[]));
     const fd=fs.openSync(path.join(dir,'generation.log'),'wx');guard();state={...state,phase:'generating',attempt,pid:null};save(journal,state);ownedAttempt=state;
     try{
      child=spawn(process.execPath,config.resourceOwner?['--import',config.resourceOwner,...args]:args,{cwd:root,env:{...process.env,...(config.resourceOwner?{DS_GENERATION_RESOURCE_JOURNAL:path.join(dir,'docker-resources.json')}:{})},stdio:['ignore',fd,fd]});const owned=child,done=new Promise((resolve,reject)=>{let failure;owned.once('error',e=>{failure=e;});owned.once('close',code=>{child=undefined;if(failure)reject(failure);else resolve(code);});});drain=done.catch(()=>{});try{state.pid=owned.pid;save(journal,state);}catch(error){owned.kill('SIGINT');await drain;throw error;}const code=await done;guard();assert(code===0,'generation-or-verification-refused; see '+path.join(dir,'generation.log'));

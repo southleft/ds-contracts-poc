@@ -100,3 +100,15 @@ test('execution metadata cannot collide with valid member names', async t => {
   const w = createLibraryRegistry(f.config, f.fallback); assert.equal((await w.call('prepare_library')).members.execution.status, 'failed'); assert.equal((await w.call('prepare_library')).members['execution-started'].status, 'failed'); await w.close();
   assert.equal((await createLibraryRegistry(f.config, f.fallback).call('library_execution_status')).members.execution.status, 'failed'); assert.equal(JSON.parse(fs.readFileSync(f.config.session + '.library/execution.json')).component.id, 'execution');
 });
+
+for(const phase of ['member','preparation'])test('cleanup refusal spans routes and reopen: '+phase,async t=>{
+ const f=fixture(t),review=await f.registry.call('review_library_registration',{library:f.library});await f.registry.call('register_library',{digest:review.digest});
+ const directory=f.config.session+'.library';await f.registry.call('library_execution_status',{});
+ if(phase==='member')fs.writeFileSync(path.join(directory,'.member-cleanup-required.json'),'{}');
+ else{const {createHash}=await import('node:crypto'),files=dir=>fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(path.join(dir,e.name)):[path.join(dir,e.name)]),runtime=Object.fromEntries(files(path.dirname(f.config.cli)).map(p=>[p,createHash('sha256').update(fs.readFileSync(p)).digest('hex')]));fs.writeFileSync(path.join(directory,'.execution-started'),review.digest);fs.writeFileSync(path.join(directory,'.execution.json'),JSON.stringify({version:1,binding:review.digest,runtime,members:Object.fromEntries(review.order.map(id=>[id,{status:id==='child'?'cleanup-required':'pending',attempts:[]}]))}));}
+ for(const registry of [f.registry,createLibraryRegistry(f.config,f.fallback)]){assert.equal((await registry.call('library_execution_status',{})).status,'cleanup-required');await assert.rejects(registry.call('prepare_library',{}),/cleanup-required/);await assert.rejects(registry.call('library_component',{member:'child',tool:'inspect_component',arguments:{}}),/cleanup-required/);}
+ assert.equal(f.calls(),0);
+});
+test('public library router inspects the exact member through the real component workflow',async t=>{
+ const f=fixture(t),review=await f.registry.call('review_library_registration',{library:f.library});await f.registry.call('register_library',{digest:review.digest});const result=await f.registry.call('library_component',{member:'child',tool:'inspect_component',arguments:{}});assert.equal(result.member,'child');assert(result.result);assert(!fs.existsSync(path.join(f.config.session+'.library','child.mcp-lock')));assert.equal(f.calls(),0);await f.registry.close();
+});

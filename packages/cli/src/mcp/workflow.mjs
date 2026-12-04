@@ -86,7 +86,7 @@ export function createWorkflow(config, backend) {
           dispatch = { operationId: op.operationId, codeSha256: hash(op.code), fileKey: op.fileKey, phase: 'dispatching' }; save(dispatch);
           const result = await backend.execute(op); dispatch = { ...dispatch, phase: 'result-saved', result, ...(epoch !== started && op.action !== 'accept' ? { cancelled: true } : {}) }; save(dispatch); guard(value);
         }
-        guard(value); value = await adapter.call('complete_figma_operation', { operationId: op.operationId, result: dispatch.result }); guard(value);
+        await backend.afterPersist?.(op); guard(value); value = await adapter.call('complete_figma_operation', { operationId: op.operationId, result: dispatch.result }); guard(value);
       }
       if (name === 'inspect_component') return value;
       return Object.fromEntries(Object.entries(value).filter(([key]) => ['status', 'stage', 'session', 'system', 'component', 'native', 'edits', 'digest', 'unobservedSourceFields', 'sourceNote', 'note', 'differences', 'discarded', 'recovered'].includes(key)));

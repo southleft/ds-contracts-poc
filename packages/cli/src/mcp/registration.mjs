@@ -25,7 +25,7 @@ export const registrationTools = [
   { name: 'diagnose_component', description: 'Check declared files, Docker availability and the registered Figma file/page/fonts without executing source or writing Figma. Reports scoped checks and recovery instructions.', inputSchema: {type:'object',properties:{},additionalProperties:false} },
   generationTool, ...workflowTools,
 ];
-export function createRegisteredWorkflow(config, connect = figmaBackend) {
+export function createRegisteredWorkflow(config, connect = figmaBackend, afterPersist = () => {}) {
   config = { ...config, root: realpathSync(config.root), session: existsSync(config.session)?realpathSync(config.session):path.join(realpathSync(path.dirname(path.resolve(config.session))),path.basename(config.session)) };
   const directory = config.session + '.registration', profileFile = path.join(directory, 'profile.json');
   let draft, workflow, generation, connecting, startup, closed=false, epoch=0, approvedProfileHash;
@@ -40,7 +40,7 @@ export function createRegisteredWorkflow(config, connect = figmaBackend) {
   const backend = () => { assert(!closed,'registration-host-closed');if(!connecting){startup=new AbortController();connecting=Promise.resolve().then(()=>connect(config.figmaServer,{signal:startup.signal})).catch(error=>{connecting=undefined;throw error;});}return connecting; };
   const active = () => {
     assert(config.profile, 'registration-required: call registration_requirements, review_component_registration, then register_component');
-    return workflow ??= createWorkflow(config, { ready: async key => { const b=await backend(); profileGuard(); await b.ready(key); profileGuard(); }, execute: async op => (await backend()).execute(op), cancel: () => { connecting?.then(b => b.cancel?.()).catch(() => {}); }, close: async () => { if (connecting) await (await connecting).close(); } });
+    return workflow ??= createWorkflow(config, { ready: async key => { const b=await backend(); profileGuard(); await b.ready(key); profileGuard(); }, execute: async op => (await backend()).execute(op), afterPersist: async op => { profileGuard(); await afterPersist(op); profileGuard(); }, cancel: () => { connecting?.then(b => b.cancel?.()).catch(() => {}); }, close: async () => { if (connecting) await (await connecting).close(); } });
   };
   const inspect = profile => {
     for (const field of ['fileKey', 'page', 'prefix']) assert(typeof profile?.figma?.[field] === 'string' && profile.figma[field].trim(), 'missing Figma destination: ' + field);
@@ -82,7 +82,7 @@ export function createRegisteredWorkflow(config, connect = figmaBackend) {
         config.profile = profileFile; approvedProfileHash=hash(read(profileFile)); draft = undefined;
         return { status: 'registered', profile: profileFile, root: config.root, session: config.session, next: 'inspect_component, then prepare_component when ready to execute reviewed build commands and write the authorized Figma destination.' };
       }
-      if(name===generationTool.name){generation=generationEntry(config,args,{ready:async key=>{const b=await backend();guard();await b.ready(key);guard();},execute:async op=>{const b=await backend();guard();return b.execute(op);},cancel:()=>{connecting?.then(b=>b.cancel?.()).catch(()=>{});}});return generation.call({retry:args.retry??false},guard);}
+      if(name===generationTool.name){generation=await generationEntry(config,args,{ready:async key=>{const b=await backend();guard();await b.ready(key);guard();},execute:async op=>{const b=await backend();guard();return b.execute(op);},cancel:()=>{connecting?.then(b=>b.cancel?.()).catch(()=>{});}},guard);guard();return generation.call({retry:args.retry??false},guard);}
       if (name === 'component_status' && !config.profile) return { stage: 'registration-required', next: 'registration_requirements' };
       if (name === 'diagnose_component') { assert(config.profile,'registration-required: call registration_requirements');const profile=JSON.parse(read(config.profile));return diagnoseComponent(config,profile,inspect(profile),backend,undefined,guard); }
       const result=await active().call(name, args); profileGuard(); return result;
