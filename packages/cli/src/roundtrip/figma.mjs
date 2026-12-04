@@ -252,7 +252,7 @@ export async function runtime(R, figma, read = readNative, patch = patchNative, 
         r.setSharedPluginData("ds_contracts_roundtrip_v1", "axes", JSON.stringify(v.axes));
         roots.push(r);
       }
-      const single = parent.appearance.axes.length === 0 && roots.length === 1;
+      const single = parent.appearance.axes?.length === 0 && roots.length === 1;
       const set = single ? roots[0] : track(figma.combineAsVariants(roots, board));
       set.name = parent.name;
       if (!single) {

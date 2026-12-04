@@ -507,8 +507,9 @@ test('standalone native source component preserves root identity and radius upda
  node.paddingLeft+=1;await assert.rejects(run(patch),/native revision conflict/);
 });
 
- test('one explicitly declared axis value remains a component set',async t=>{
+for(const omitted of [false,true])test('one declared axis value remains a component set; axes omitted='+omitted,async t=>{
   const f=authoredFixture(t);delete f.P.component.behaviorContract;f.P.appearance.axes[0].values=f.P.appearance.axes[0].values.slice(0,1);f.P.appearance.variants=f.P.appearance.variants.slice(0,1);
+  if(omitted)delete f.P.appearance.axes;
   const B=inspectProfile(f.P,f.dir);B.components[B.root].appearance=f.P.appearance;seal(B);
   const {figma,root}=createFigmaMock({fileKey:'fixture',consumerVariableModes:true});figma.currentPage.loadAsync=async()=>{};figma.listAvailableFontsAsync=async()=>[{fontName:{family:'Inter',style:'Regular'}}];
   const result=await vm.runInNewContext('(async()=>{'+emitSystem(B,{fileKey:'fixture',page:'Page 1',prefix:'One axis',x:0,y:0})+'})()',{figma,console:{log(){}}});
