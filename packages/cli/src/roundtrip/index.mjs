@@ -9,19 +9,20 @@ import { canonical, hash, values, sourceComparisons, makePlan } from "./surface.
 import { gapGeometry } from "./gap-geometry.mjs";
 import { profileInspection } from "./profile-inspection.mjs";
 import { capture } from "./capture.mjs";
+import {readReferenceEpoch,checkReferenceCapture} from './reference-capture.mjs';
 import { emitSystem } from "./figma.mjs";
 import { planWriteback, applyWriteback } from "./writeback.mjs";
 
 export async function runRoundtrip(
   argv,
-  { reader, captureSource = capture, driver, log = (v) => console.log(canonical(v)) } = {},
+  { reader, captureSource = capture, driver, cli = process.argv[1], log = (v) => console.log(canonical(v)) } = {},
 ) {
   let [action, ...args] = argv;
   const flags = {};
   for (let i = 0; i < args.length; i += 2) {
     assert(args[i].startsWith("--") && args[i + 1] && !args[i + 1].startsWith("--"), "expected --name value");
     const key = args[i].slice(2);
-    assert(["profile", "out", "session", "root", "snapshot", "digest", "port"].includes(key), "unknown flag: " + key);
+    assert(["profile", "out", "session", "root", "snapshot", "digest", "port", "references"].includes(key), "unknown flag: " + key);
     assert(!flags[key], "duplicate flag: " + key);
     flags[key] = args[i + 1];
   }
@@ -38,11 +39,12 @@ export async function runRoundtrip(
   const dir = path.resolve(flags.session ?? flags.out ?? "");
   assert(flags.session || flags.out, "--session or --out required");
   const stateFile = path.join(dir, "session.json");
+  assert(!flags.references||action==='start','references are accepted only at start');
   if (action === "start") {
     assert(flags.profile, "--profile required");
     const previous = existsSync(stateFile) ? json(stateFile) : null;
     assert(
-      !existsSync(dir) || readdirSync(dir).length === 0 || (previous?.version === 1 && previous.stage === "starting"),
+      !existsSync(dir) || readdirSync(dir).length === 0 || (previous?.version === 1 && ['starting','reference-starting'].includes(previous.stage)),
       "output directory is not empty",
     );
     mkdirSync(dir, { recursive: true });
@@ -52,7 +54,8 @@ export async function runRoundtrip(
   try {
     if (action === "start" && existsSync(stateFile)) {
       const previous = json(stateFile);
-      assert(previous.version === 1 && previous.stage === "starting", "session already started");
+      assert(previous.version === 1 && ['starting','reference-starting'].includes(previous.stage), "session already started");
+      assert(Boolean(previous.reference)===Boolean(flags.references)&&(!previous.reference||previous.reference.file===path.resolve(flags.references)),'reference-start-option-changed');
     }
     let state =
       action === "start"
@@ -63,6 +66,17 @@ export async function runRoundtrip(
             stage: "starting",
           }
         : json(stateFile);
+    let referenceEpoch;
+    if(action!=='start')assert(Boolean(state.reference)===Boolean(state.bundle?.references||state.stage?.startsWith('reference-')),'reference-session-marker-changed');
+    const referenceFile=action==='start'?flags.references:state.reference?.file;
+    if(referenceFile){
+      referenceEpoch=await readReferenceEpoch(referenceFile,state.profile,state.root,cli);
+      const reference={file:path.resolve(referenceFile),digest:referenceEpoch.resolution.digest};
+      if(existsSync(stateFile)){const previous=json(stateFile);same(previous.reference,reference,'reference-epoch-changed');same(previous.profile,state.profile,'reference-profile-changed');same(previous.root,state.root,'reference-root-changed');}
+      state.reference=reference;
+      if(action==='start'){state.stage='reference-starting';assert(!existsSync(path.join(dir,'figma.js')),'reference-session-has-native-program');}
+      else {checkReferenceCapture(state,dir,referenceEpoch);assert(action==='status','component-reference-native-adapter-pending');}
+    }
     if (action === "start") saveState(stateFile, state);
     const P = state.profile,
       target = { ...P.figma },
@@ -119,7 +133,7 @@ export async function runRoundtrip(
       action = state.stage === "ready" ? "review" : "accept";
     }
     if (action === "status") {
-      log({ stage: state.stage, session: dir, system: P.system.id, component: P.component.id });
+      log({ stage: state.stage, session: dir, system: P.system.id, component: P.component.id, ...(state.reference?{status:'component-reference-native-adapter-pending',digest:state.reference.digest}: {}) });
       return 0;
     }
     if (action === "read") {
@@ -238,11 +252,17 @@ export async function runRoundtrip(
         path.join(dir, "capture"),
         reader ?? (await import(new URL("./storybook-reader.js", import.meta.url).href)),
         {
+          referenceEpoch,
           onGenerated: (file, sha256) => {
             if (rollback.has(file)) rollback.get(file).after = sha256;
           },
         },
       );
+      if(referenceEpoch){
+        referenceEpoch.verify();state.inputs=json(path.join(dir,'capture','source-inputs.json'));state.bundle=B;state.stage='reference-captured';
+        checkReferenceCapture(state,dir,referenceEpoch);saveState(stateFile,state);committed=true;
+        log({status:'component-reference-native-adapter-pending',stage:state.stage,session:dir,digest:state.reference.digest,note:'Original nested source captured against its saved child epoch. No native program or parent component was created.'});return 0;
+      }
       if (action !== "start") {
         const before = bundle().components[B.root].appearance,
           after = B.components[B.root].appearance;

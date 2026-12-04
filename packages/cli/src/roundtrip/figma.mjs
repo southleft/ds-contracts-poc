@@ -311,6 +311,7 @@ export async function runtime(R, figma, read = readNative, patch = patchNative, 
   }
 }
 export function emitSystem(bundle, options) {
+  if(bundle.references)throw Error('component-reference-native-adapter-pending');
   const plan = resolveBundle(bundle),
     parent = bundle.components[bundle.root];
   if (!options?.fileKey || !options?.page || !options?.prefix) throw Error("missing Figma target");

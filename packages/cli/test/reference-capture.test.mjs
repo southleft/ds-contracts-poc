@@ -1,0 +1,80 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {observeOccurrences} from '../src/roundtrip/reference-occurrence.mjs';
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {createHash} from 'node:crypto';
+import {hash,canonical} from '../src/roundtrip/surface.mjs';
+import {canonical as planJSON} from '../src/mcp/library-plan.mjs';
+import {createLibraryExecution,runtimePins} from '../src/mcp/library-execution.mjs';
+import {resolveReferences,saveReferences} from '../src/mcp/component-references.mjs';
+import {readReferenceEpoch} from '../src/roundtrip/reference-capture.mjs';
+import {runRoundtrip} from '../src/roundtrip/index.mjs';
+import {resolveBundle} from '../src/roundtrip/model.mjs';
+import {emitSystem} from '../src/roundtrip/figma.mjs';
+const occurrenceFixture = () => {
+  const Component = () => {}, Lookalike = () => {}, element = {};
+  const fiber = {type:Component,memoizedProps:{size:'sm',children:'AB'},child:{type:'span',stateNode:element}};
+  const container = {contains:n=>n===element,__reactContainer$test:{stateNode:{current:{child:fiber}}}};
+  const declarations = {avatar:{member:'avatar',selector:'span',inputs:{size:'sm',children:'AB'}}};
+  const run = () => observeOccurrences(container,declarations,new Map([['avatar',Component]]),()=>[element]);
+  return {Component,Lookalike,element,fiber,container,declarations,run};
+};
+test('matches actual export identity and exact captured caller inputs',()=>{const f=occurrenceFixture();assert.deepEqual({...f.run()},{avatar:{member:'avatar',inputs:{size:'sm',children:'AB'}}});});
+test('same DOM and props from another function is refused',()=>{const f=occurrenceFixture();f.fiber.type=f.Lookalike;assert.throws(f.run,/identity-ambiguous/);});
+test('does not borrow a descendant root from a multi-root child',()=>{const f=occurrenceFixture();f.fiber.child.sibling={type:'span',stateNode:{}};assert.throws(f.run,/root-not-single-element/);});
+test('false and empty text remain exact; omitted and null differ',()=>{const f=occurrenceFixture();f.fiber.memoizedProps={selected:false,children:''};f.declarations.avatar.inputs={selected:false,children:''};assert.equal(f.run().avatar.inputs.selected,false);delete f.fiber.memoizedProps.selected;assert.throws(f.run,/props-differ/);f.fiber.memoizedProps.selected=null;assert.throws(f.run,/props-differ/);});
+test('duplicate declared ownership refuses and cycles are bounded',()=>{const f=occurrenceFixture();f.declarations.other=f.declarations.avatar;assert.throws(f.run,/identity-ambiguous/);delete f.declarations.other;f.fiber.sibling=f.fiber;assert.throws(f.run,/tree-unbounded/);});
+
+test('forwardRef and memo use the exact exported wrapper, not function names',()=>{for(const kind of ['react.forward_ref','react.memo']){const f=occurrenceFixture();const wrapper={$$typeof:Symbol.for(kind),render:f.Component};f.fiber.type=f.Component;f.fiber.elementType=wrapper;const run=()=>observeOccurrences(f.container,f.declarations,new Map([['avatar',wrapper]]),()=>[f.element]);assert.equal(run().avatar.inputs.children,'AB');const clone={...wrapper};f.fiber.elementType=clone;assert.throws(run,/identity-ambiguous/);}});
+
+test('stray host text and nested portals cannot masquerade as one root',()=>{const f=occurrenceFixture();f.fiber.child.sibling={tag:6,type:null,stateNode:{nodeType:3}};assert.throws(f.run,/root-not-single-element/);delete f.fiber.child.sibling;f.fiber.child.child={tag:4,child:{type:'span',stateNode:{}}};assert.throws(f.run,/portal-unsupported/);});
+test('different exported wrappers cannot both own the same DOM root',()=>{const f=occurrenceFixture(),Wrapper=()=>{};f.container.__reactContainer$test.stateNode.current.child={type:Wrapper,memoizedProps:{},child:f.fiber};f.declarations.wrapper={member:'wrapper',selector:'span',inputs:{}};assert.throws(()=>observeOccurrences(f.container,f.declarations,new Map([['avatar',f.Component],['wrapper',Wrapper]]),()=>[f.element]),/overlapping-dom-ownership/);});
+
+function epochFixture(t,part='occurrence'){
+ const base=fileURLToPath(new URL('../../../private/reference-capture-tests/',import.meta.url));fs.mkdirSync(base,{recursive:true});const root=fs.mkdtempSync(path.join(base,'run-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const directory=path.join(root,'saved.library'),childDir=path.join(directory,'child'),cli=path.join(root,'runtime/cli.js'),out=path.join(root,'parent-capture');fs.mkdirSync(path.dirname(cli),{recursive:true});fs.mkdirSync(childDir+'/capture',{recursive:true});fs.writeFileSync(cli,'fixture runtime');fs.writeFileSync(root+'/child.js','original child');
+ const pin=file=>({file,resolvedFile:file,sha256:createHash('sha256').update(fs.readFileSync(file)).digest('hex')}),write=(file,v)=>fs.writeFileSync(file,canonical(v));
+ const profile={component:{id:'child',export:'Child'},source:'child.js',system:{id:'system'},figma:{fileKey:'file',page:'Page',prefix:'child'},dependencies:{},instances:{},tokens:{},capture:{props:{children:'AB'}},appearance:{axes:[],props:[{prop:'children',type:'text'}],parts:{root:{kind:'frame',selector:'#subject > span'}},variants:[{key:'default',axes:{},props:{children:'AB'}}]}};
+ const child={id:'child',profile,requires:[],inspection:{registrationFiles:[pin(root+'/child.js')]}},P=structuredClone(profile);P.component.id='parent';P.source='parent.js';fs.writeFileSync(root+'/parent.js','original parent');Object.defineProperty(P.appearance.parts,part,{value:{kind:'frame',parent:'root',selector:'#subject > article > span'},enumerable:true});
+ const parent={id:'parent',profile:P,requires:['child'],references:{[part]:{id:'child',text:'AB'}},inspection:{registrationFiles:[...child.inspection.registrationFiles,pin(root+'/parent.js')]}},plan={root,session:root+'/saved',order:['child','parent'],members:[child,parent]};
+ const registration={digest:hash(planJSON(plan)),plan};fs.writeFileSync(directory+'/library.json',planJSON(registration));for(const m of plan.members)fs.writeFileSync(directory+'/'+m.id+'.json',planJSON(m.profile));
+ const capture={variants:[{key:'default',axes:{},parts:{root:{styles:{width:24},tokens:{}}}}],assets:{}},html='<html>original child</html>';
+ const state={version:1,stage:'ready',root,profile,inputs:[pin(root+'/child.js')],native:{board:'board',parent:{id:'set'},variants:[{key:'default',axes:{},id:'main'}]},bundle:{root:'child',system:{revision:'child-system'},components:{child:{revision:'child-revision',appearance:{sources:{code:{pairing:{sha256:hash(profile)},sha256:hash(capture),previewSha256:hash(html)}}}}}}};
+ write(childDir+'/session.json',state);write(childDir+'/capture/capture.json',capture);fs.writeFileSync(childDir+'/capture/preview.html',html);
+ const code='native acceptance',codeSha256=hash(code),operationId='accepted';write(childDir+'/mcp-operation.json',{phase:'complete',action:'accept',operationId,code,codeSha256,fileKey:'file',profileHash:pin(directory+'/child.json').sha256,before:{...state,stage:'awaiting-figma'},native:state.native});write(childDir+'/mcp-dispatch.json',{phase:'result-saved',operationId,codeSha256,result:{fileKey:'file',value:state.native}});
+ const config={root,session:root+'/saved',cli},execution=createLibraryExecution(config,()=>registration,()=>{throw Error('dispatch forbidden');});
+ const R=resolveReferences({root,directory,registration,memberId:'parent',runtime:runtimePins(config),accepted:id=>execution.accepted(id)}),file=saveReferences(directory,R);write(root+'/profile.json',P);
+ return {root,directory,childDir,cli,out,P,R,file,write,execution,args:['start','--root',root,'--profile',root+'/profile.json','--out',out,'--references',file]};
+}
+test('capture admission reconstructs accepted child evidence; forged envelopes and late source edits refuse',async t=>{
+ const f=epochFixture(t);t.after(()=>f.execution.close());const e=await readReferenceEpoch(f.file,f.P,f.root,f.cli);assert.equal(e.children.occurrence.expected.parts.root.styles.width,24);
+ fs.mkdirSync(f.root+'/bin');fs.symlinkSync(f.cli,f.root+'/bin/ds-contracts');assert.equal((await readReferenceEpoch(f.file,f.P,f.root,f.root+'/bin/ds-contracts')).resolution.digest,f.R.digest);
+ const changed=structuredClone(f.R);changed.bindings.occurrence.mainId='lookalike';const{digest,scope,...body}=changed;changed.digest=hash(body);const forged=saveReferences(f.directory,changed);
+ await assert.rejects(readReferenceEpoch(forged,f.P,f.root,f.cli),/resolution-changed/);fs.appendFileSync(f.root+'/parent.js',' changed');assert.throws(e.verify,/input-changed/);fs.writeFileSync(f.root+'/parent.js','original parent');fs.appendFileSync(f.root+'/child.js',' changed');assert.throws(e.verify,/input-changed/);await assert.rejects(readReferenceEpoch(f.file,f.P,f.root,f.cli),/child-inputs-changed/);
+});
+test('prototype-shaped part keys retain complete immutable source witnesses',async t=>{for(const part of ['__proto__','constructor']){const f=epochFixture(t,part);t.after(()=>f.execution.close());const e=await readReferenceEpoch(f.file,f.P,f.root,f.cli);assert.deepEqual(Object.keys(e.children),[part]);assert(Object.isFrozen(e.children[part].expected));assert.throws(()=>{e.children[part].inputs.children='different';},TypeError);}});
+test('public start persists one epoch, resumes a source failure and reopens without producing native work',async t=>{
+ const f=epochFixture(t);t.after(()=>f.execution.close());let fail=true,captures=0;const log=[],options={cli:f.cli,reader:{},log:v=>log.push(v),captureSource:async(P,root,out,reader,{referenceEpoch:e})=>{
+  captures++;if(fail)throw Error('context differs');fs.mkdirSync(out,{recursive:true});const capture={variants:[{key:'default',references:{epoch:e.resolution.digest}}]},bundle={root:'parent',references:e.resolution,system:{tokens:{},revision:'parent-system'},components:{parent:{systemRef:{revision:'parent-system'},requires:[{id:'child',revision:'child-revision'}],appearance:{parts:{},variants:[],sources:{code:{sha256:hash(capture),previewSha256:hash('<html>parent</html>')}}}}}};
+  f.write(out+'/capture.json',capture);f.write(out+'/bundle.json',bundle);f.write(out+'/source-inputs.json',[]);fs.writeFileSync(out+'/preview.html','<html>parent</html>');return bundle;
+ }};
+ await assert.rejects(runRoundtrip(f.args,options),/context differs/);const first=fs.readFileSync(f.out+'/session.json','utf8');assert.equal(JSON.parse(first).stage,'reference-starting');
+ await assert.rejects(runRoundtrip(f.args.slice(0,-2),options),/option-changed/);assert.equal(fs.readFileSync(f.out+'/session.json','utf8'),first);fail=false;await runRoundtrip(f.args,options);assert.equal(log.at(-1).stage,'reference-captured');assert(!fs.existsSync(f.out+'/figma.js'));assert.equal(captures,2);
+ const state=JSON.parse(fs.readFileSync(f.out+'/session.json'));assert.throws(()=>emitSystem(state.bundle,f.P.figma),/native-adapter-pending/);assert(resolveBundle(state.bundle).gaps.some(g=>g.code==='missing-component-contract'));
+ const lost=structuredClone(state);delete lost.reference;f.write(f.out+'/session.json',lost);await assert.rejects(runRoundtrip(['status','--session',f.out],options),/marker-changed/);f.write(f.out+'/session.json',state);
+ await runRoundtrip(['status','--session',f.out],options);assert.equal(log.at(-1).digest,f.R.digest);for(const action of ['read','sync','refresh','apply-source'])await assert.rejects(runRoundtrip([action,'--session',f.out],options),/native-adapter-pending/);
+ fs.appendFileSync(f.out+'/capture/preview.html','changed');await assert.rejects(runRoundtrip(['status','--session',f.out],options),/preview-changed/);fs.writeFileSync(f.out+'/capture/preview.html','<html>parent</html>');
+ fs.appendFileSync(f.out+'/capture/capture.json',' ');await runRoundtrip(['status','--session',f.out],options);const changed=JSON.parse(fs.readFileSync(f.out+'/capture/capture.json'));changed.variants[0].references.epoch='wrong';f.write(f.out+'/capture/capture.json',changed);await assert.rejects(runRoundtrip(['status','--session',f.out],options),/capture-changed/);
+});
+
+test('real browser context changes and selectors outside the owned subtree refuse',async t=>{
+ const {chromium}=await import('playwright-core'),{observe}=await import('../src/roundtrip/capture.mjs'),{sampleReferenceContext}=await import('../src/roundtrip/reference-capture.mjs');
+ const browser=await chromium.launch();t.after(()=>browser.close());const page=await browser.newPage();await page.setContent('<div id="subject"><span id="child" style="display:flex;align-items:center;justify-content:center;width:24px;height:24px;background:rgb(1,2,3)"></span></div><span id="outside"></span>');await page.evaluate(()=>{window.__dsInspectReferences=()=>({child:{member:'child',inputs:{children:'AB'}}});});
+ const profile={appearance:{parts:{root:{kind:'frame',selector:'#child',sizing:['fixed','fixed']}}},dependencies:{},instances:{}},variant={key:'default',axes:{}},expected=await page.evaluate(observe,{P:profile,variant});
+ const epoch={resolution:{digest:'saved-epoch'},verify(){},children:{child:{selector:'#child',profile,variant,expected,assets:{}}}};
+ assert.equal((await sampleReferenceContext(page,epoch,observe)).epoch,'saved-epoch');await page.locator('#child').evaluate(n=>{n.style.width='25px';});await assert.rejects(sampleReferenceContext(page,epoch,observe),/context-changed/);
+ await page.locator('#child').evaluate(n=>{n.style.width='24px';n.style.background='rgb(4,5,6)';});await assert.rejects(sampleReferenceContext(page,epoch,observe),/context-changed/);
+ profile.appearance.parts.root.selector='#outside';await assert.rejects(sampleReferenceContext(page,epoch,observe),/selector-escaped/);
+});

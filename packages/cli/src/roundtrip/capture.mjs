@@ -1,4 +1,6 @@
 import { observeDisclosure } from './authored-disclosure.mjs';
+import {observeOccurrences} from './reference-occurrence.mjs';
+import {sampleReferenceContext} from './reference-capture.mjs';
 import { readFieldPlaceholders } from './capture-fields.mjs';
 import { authoredBehavior } from './authored-behavior.mjs';
 import { instancePaint, observePaint } from './instance-paint.mjs';
@@ -223,8 +225,9 @@ export function observe({ P, variant, fields = {} }) {
   return { key: variant.key, axes: variant.axes, parts, assets };
 }
 
-export async function capture(P, root, out, reader, { onGenerated = () => {} } = {}) {
+export async function capture(P, root, out, reader, { onGenerated = () => {}, referenceEpoch } = {}) {
   P = JSON.parse(canonical(P)); // Fresh and persisted profiles must generate identical preview bytes.
+  referenceEpoch?.verify();
   root = path.resolve(root);
   const B = inspectProfile(P, root),
     read = (p) => readFileSync(path.resolve(root, p), "utf8");
@@ -239,13 +242,17 @@ export async function capture(P, root, out, reader, { onGenerated = () => {} } =
   const depImports = Object.entries(P.dependencies)
     .filter(([, d]) => d.export)
     .map(([id, d], i) => ({ id, ...d, local: "Dependency" + i }));
-  const imports = depImports
+  const borrowed=Object.entries(referenceEpoch?.children??{});
+  const referenceImports=borrowed.map(([,c],i)=>`import {${c.export} as Reference${i}} from ${JSON.stringify(c.source)};`).join('');
+  const declarations=Object.fromEntries(borrowed.map(([part,{member,selector,inputs}])=>[part,{member,selector,inputs}]));
+  const witness=borrowed.length?`window.__dsInspectReferences=()=>(${observeOccurrences.toString()})(document.getElementById('subject'),${JSON.stringify(declarations)},new Map([${borrowed.map(([,c],i)=>`[${JSON.stringify(c.member)},Reference${i}]`).join(',')}]),s=>document.querySelectorAll(s));`:'';
+  const imports = referenceImports + depImports
     .map((d) => `import {${d.export} as ${d.local}} from ${JSON.stringify(path.resolve(root, d.source))};`)
     .join("");
   const props = depImports
     .flatMap((d) => (d.props ?? []).map((p) => JSON.stringify(p) + ":React.createElement(" + d.local + ")"))
     .join(",");
-  const entry = `import React from 'react';import {createRoot} from 'react-dom/client';import {${P.component.export} as Component} from ${JSON.stringify(path.resolve(root, P.source))};${imports}const root=createRoot(document.getElementById('subject'));let key=0;window.render=(p={})=>root.render(React.createElement(Component,{key:++key,...${JSON.stringify(P.capture.props ?? {})},${props}${props ? "," : ""}...p}));window.render();`;
+  const entry = `import React from 'react';import {createRoot} from 'react-dom/client';import {${P.component.export} as Component} from ${JSON.stringify(path.resolve(root, P.source))};${imports}const root=createRoot(document.getElementById('subject'));let key=0;window.render=(p={})=>root.render(React.createElement(Component,{key:++key,...${JSON.stringify(P.capture.props ?? {})},${props}${props ? "," : ""}...p}));window.render();${witness}`;
   const built = await build({
     absWorkingDir: root,
     stdin: { contents: entry, resolveDir: root, loader: "tsx" },
@@ -275,8 +282,10 @@ export async function capture(P, root, out, reader, { onGenerated = () => {} } =
       context = await pinned.browser.newContext(options),
       page = await context.newPage();
     await page.clock.setFixedTime(new Date(clock));
+    if(referenceEpoch)await page.addScriptTag({content:"window.__REACT_DEVTOOLS_GLOBAL_HOOK__={renderers:new Map(),supportsFiber:true,checkDCE(){},inject(r){this.renderers.set(this.renderers.size+1,r);return this.renderers.size},onScheduleFiberRoot(){},onCommitFiberRoot(){},onCommitFiberUnmount(){},onPostCommitFiberRoot(){}};"});
     await page.setContent(html);
     await page.addScriptTag({ content: "window.__name=(f)=>f;" });
+    if(referenceEpoch){const versions=await page.evaluate(()=>[...window.__REACT_DEVTOOLS_GLOBAL_HOOK__.renderers.values()].map(r=>[r.rendererPackageName,r.version]));assert(versions.length===1&&versions[0][0]==='react-dom'&&reader.REACT_TESTED.test(versions[0][1]),'reference-renderer-not-tested');}
     await page.evaluate(async (family) => {
       await document.fonts.load("500 14px " + JSON.stringify(family));
       if (!document.fonts.check("500 14px " + JSON.stringify(family))) throw Error("missing font: " + family);
@@ -304,6 +313,7 @@ export async function capture(P, root, out, reader, { onGenerated = () => {} } =
       const disclosure=authoredBehavior(B.components[B.root])?.semantics.nativeDisclosure;
       const context=disclosure?await observeDisclosure(page,P,variant,disclosure,id=>resolved(B,id)):undefined;
       const v = await page.evaluate(observe, { P, variant, fields });
+      if(referenceEpoch)v.references=await sampleReferenceContext(page,referenceEpoch,observe);
       if(disclosure)v.sourceContentContext=context;
       if(field)v.fieldInputs=fields;
       for (const [slot, dep] of Object.entries(P.instances)) if (dep.colorByAxis !== undefined && !v.parts[slot].absent) {
@@ -319,6 +329,7 @@ export async function capture(P, root, out, reader, { onGenerated = () => {} } =
       delete v.assets;
       capture.variants.push(v);
       await page.locator(P.appearance.parts.root.selector).screenshot({ path: path.join(out, variant.key + ".png") });
+      if(referenceEpoch)assert.equal(canonical(await sampleReferenceContext(page,referenceEpoch,observe)),canonical(v.references),'reference-occurrence-changed-during-capture');
       await assertState();
       if (spins.length) assert.equal(await page.evaluate(() => document.getAnimations().length), 0, 'animation restarted during capture');
     }
@@ -346,12 +357,17 @@ export async function capture(P, root, out, reader, { onGenerated = () => {} } =
     const parent = B.components[B.root];
     for (const d of parent.requires) d.revision = B.components[d.id].revision;
     parent.appearance = appearance;
+    if(referenceEpoch){
+      B.references=structuredClone(referenceEpoch.resolution);
+      for(const id of new Set(Object.values(B.references.bindings).map(b=>b.member))){assert(!B.components[id],'reference-local-component-collision');parent.requires.push({id,revision:B.references.children[id].contractRevision});}
+    }
     seal(B);
     for (const v of capture.variants)
       for (const part of Object.values(v.parts))
         for (const [field, id] of Object.entries(part.tokens))
           assert.equal(part.styles[field], resolved(B, id), "binding does not resolve to rendered value: " + id);
     for (const g of inputs) assert.equal(fileHash(g.file), g.sha256, "source changed during capture: " + g.file);
+    referenceEpoch?.verify();
     for (const [file, value] of Object.entries({
       "capture.json": capture,
       "bundle.json": B,
