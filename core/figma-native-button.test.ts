@@ -58,7 +58,7 @@ test('one conditional carrier can contain decorative geometry without admitting 
 });
 
 test('capture positively records tagged outline blend and smoothing on both owners',async()=>{
- const {node,read}=await native(),root=node.children[0],child=root.children[0];child.setSharedPluginData('ds_contracts_roundtrip_v1','outline','v1');
+ const {node,read}=await native(),root=node.children![0],child=root.children![0];child.setSharedPluginData('ds_contracts_roundtrip_v1','outline','v1');
  root.cornerSmoothing=0;root.blendMode='NORMAL';child.cornerSmoothing=.4;child.blendMode='MULTIPLY';
  const dump=await read(),r=dump.variants.find((v:any)=>v.nodeId===root.id),n=r.children.find((v:any)=>v.nodeId===child.id);
  assert.deepEqual(r.nativeOutlineGeometry,{nodeId:root.id,blendMode:'NORMAL',cornerSmoothing:0});assert.deepEqual(n.nativeOutlineGeometry,{nodeId:child.id,blendMode:'MULTIPLY',cornerSmoothing:.4});
