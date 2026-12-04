@@ -74,7 +74,7 @@ npm run conformance:build      # cases → MANIFEST, lib, seeds, config, harness
 npm run conformance:capture    # the real pipeline, one case per invocation (needs Chromium)
 npm run conformance            # THE GATE — measure + compare against BASELINE.json
 npm run conformance -- --write # re-record the frontier (an explicit act)
-npm run conformance:report     # write EXPECTATIONS.md
+node --import tsx conformance/report.ts     # write EXPECTATIONS.md
 npx tsx conformance/canvas.ts  # THE CANVAS GATE — the round trip (see below)
 ```
 
@@ -209,4 +209,4 @@ capability matrix, measured.
 2. `npm run conformance:build && npm run conformance:capture -- --case <id>`
 3. `npm run conformance` — read the verdict.
 4. If it is a genuine new finding, `npm run conformance -- --write` and
-   `npm run conformance:report`, and review both diffs.
+   `node --import tsx conformance/report.ts`, and review both diffs.

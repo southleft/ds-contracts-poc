@@ -25,7 +25,7 @@ import { bindSessionImport } from './figma-session-import.js';
 import { CliUsageError, flagString, parseFlags } from '../lib.js';
 
 export const FIGMA_TO_REACT_USAGE =
-  'figma-to-react (--url <figma component-set link> | --dump <dump.json>) --out <dir> [--name <npm package name>] [--fonts <manifest.json>] [--native-strokes <receipt.json>] [--capture <set.capture.json>] [--profile <profile.json>] [--into <dir>] [--pinned] [--allow-failures | --require-pass] [--from-session <dir>]';
+  'figma-to-react (--url <figma component-set link> | --dump <dump.json>) --out <dir> [--name <npm package name>] [--fonts <manifest.json>] [--native-strokes <receipt.json>] [--capture <set.capture.json>] [--profile <profile.json>] [--into <dir>] [--pinned] [--allow-failures | --require-pass] [--from-session <dir>] [--captured-caller-inputs]';
 
 /** Where this release runs: the packager and the check spawn npm, esbuild and
  *  tsc the POSIX way. */
@@ -43,16 +43,18 @@ export const bundledEngine: EngineLoader = async () => ({
 });
 
 export function parseFigmaToReactArgs(argv: string[]): FigmaToReactRun & {fromSession?:string} {
-  const parsed = parseFlags(argv, { value: ['dump', 'url', 'out', 'name', 'fonts', 'native-strokes', 'capture', 'profile', 'into', 'from-session'], bool: ['pinned', 'allow-failures', 'require-pass'] });
+  const parsed = parseFlags(argv, { value: ['dump', 'url', 'out', 'name', 'fonts', 'native-strokes', 'capture', 'profile', 'into', 'from-session'], bool: ['pinned', 'allow-failures', 'require-pass', 'captured-caller-inputs'] });
   if (parsed.positionals.length) throw new CliUsageError(`figma-to-react takes no positional arguments (got ${parsed.positionals.join(' ')}); usage: ${FIGMA_TO_REACT_USAGE}`);
   const dump = flagString(parsed, 'dump'), url = flagString(parsed, 'url'), out = flagString(parsed, 'out');
   if (!dump === !url) throw new CliUsageError(`figma-to-react needs exactly one of --url or --dump; usage: ${FIGMA_TO_REACT_USAGE}`);
   if (!out) throw new CliUsageError(`figma-to-react needs --out <dir>; usage: ${FIGMA_TO_REACT_USAGE}`);
   const fromSession = flagString(parsed, 'from-session');
+  const capturedCallerInputs=parsed.flags.get('captured-caller-inputs')===true;
+  if(capturedCallerInputs&&!fromSession)throw new CliUsageError('--captured-caller-inputs needs --from-session');
   if (fromSession && (!dump || !flagString(parsed,'capture') || !flagString(parsed,'profile'))) throw new CliUsageError('--from-session needs --dump, --capture and --profile');
   if (parsed.flags.get('require-pass') && parsed.flags.get('allow-failures')) throw new CliUsageError('--require-pass conflicts with --allow-failures');
   const fonts = flagString(parsed, 'fonts');
-  return { ...(fromSession ? {fromSession} : {}), ...(parsed.flags.get('require-pass') ? {requirePass:true} : {}), ...(dump ? { dump } : {}), ...(url ? { url } : {}), out, name: flagString(parsed, 'name'), ...(fonts ? { fonts } : {}), ...(flagString(parsed, 'native-strokes') ? {nativeStrokes: flagString(parsed, 'native-strokes')} : {}), ...(flagString(parsed, 'capture') ? { capture: flagString(parsed, 'capture') } : {}),
+  return { ...(capturedCallerInputs?{capturedCallerInputs:true}:{}), ...(fromSession ? {fromSession} : {}), ...(parsed.flags.get('require-pass') ? {requirePass:true} : {}), ...(dump ? { dump } : {}), ...(url ? { url } : {}), out, name: flagString(parsed, 'name'), ...(fonts ? { fonts } : {}), ...(flagString(parsed, 'native-strokes') ? {nativeStrokes: flagString(parsed, 'native-strokes')} : {}), ...(flagString(parsed, 'capture') ? { capture: flagString(parsed, 'capture') } : {}),
     ...(flagString(parsed, 'profile') ? { profile: flagString(parsed, 'profile') } : {}), ...(flagString(parsed, 'into') ? { into: flagString(parsed, 'into') } : {}), ...(parsed.flags.get('pinned') === true ? { pinned: true } : {}), allowFailures: parsed.flags.get('allow-failures') === true };
 }
 
