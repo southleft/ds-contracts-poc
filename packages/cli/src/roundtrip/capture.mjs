@@ -216,6 +216,7 @@ export function observe({ P, variant }) {
 }
 
 export async function capture(P, root, out, reader, { onGenerated = () => {} } = {}) {
+  P = JSON.parse(canonical(P)); // Fresh and persisted profiles must generate identical preview bytes.
   root = path.resolve(root);
   const B = inspectProfile(P, root),
     read = (p) => readFileSync(path.resolve(root, p), "utf8");
