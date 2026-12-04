@@ -55,6 +55,7 @@ export async function runRoundtrip(
     if (action === "start" && existsSync(stateFile)) {
       const previous = json(stateFile);
       assert(previous.version === 1 && ['starting','reference-starting'].includes(previous.stage), "session already started");
+      assert((previous.stage==='reference-starting')===Boolean(previous.reference),'reference-session-marker-changed');
       assert(Boolean(previous.reference)===Boolean(flags.references)&&(!previous.reference||previous.reference.file===path.resolve(flags.references)),'reference-start-option-changed');
     }
     let state =
