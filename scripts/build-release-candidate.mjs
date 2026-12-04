@@ -288,7 +288,7 @@ const GATES = [
   },
   {
     name: "typecheck-playground",
-    command: ["npm", "run", "typecheck:playground"],
+    command: ["node", "node_modules/typescript/bin/tsc", "--noEmit", "-p", "playground/tsconfig.json"],
   },
   {
     name: "typecheck-dashboard",

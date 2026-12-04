@@ -200,7 +200,7 @@ jobs:
 
       - name: typecheck playground
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: npm run typecheck:playground
+        run: node node_modules/typescript/bin/tsc --noEmit -p playground/tsconfig.json
 
       - name: typecheck dashboard
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
