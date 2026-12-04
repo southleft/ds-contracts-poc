@@ -541,6 +541,7 @@ export async function enterState(page: PageLike, cell: LocatorLike, interaction:
   const root = cell.locator(':scope > *').first();
   if (interaction === 'focus-visible') { await page.keyboard.press('Tab'); return { restPaint, reached: await cell.evaluate(focusVisibly) }; }
   // A real pointer, as extract/figma/visual-parity/render.ts does it.
+  await root.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }));
   await root.scrollIntoViewIfNeeded();
   const box = await root.boundingBox();
   if (!box) return { restPaint, reached: false };
