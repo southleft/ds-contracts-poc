@@ -384,6 +384,7 @@ export const CONVENTIONS = [
   'native-checkable-behavior',
   'native-button-inputs',
   'native-text-input',
+  'native-disclosure',
   'native-operation-public-names',
   'negative-sibling-margin-as-gap',
   'nested-instance-composition-observed',

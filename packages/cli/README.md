@@ -140,6 +140,18 @@ undeclared input attributes (including readonly and validation constraints) refu
 source token: it is retained explicitly, not measured on the empty Figma field.
 Controlled values, additional input types and inferred application logic are unsupported.
 
+The `native-disclosure` convention retains one declared native button trigger,
+its two-state `aria-expanded` toggle, zero-argument callback and open-state
+`children` container. Source capture validates both states, fixed SVG dependencies
+and an empty content host. Runtime children retain declared color/size tokens and
+the captured text font; those are source-owned context, not text observed in an
+empty canvas frame. Different content fonts or nondefault inherited text styles,
+occupied hosts and ambiguous declarations refuse. Generated React preserves
+controlled state and uncontrolled keyboard toggling; Figma remains a static state
+snapshot. The frozen public children probe runs the closed default and reports
+`children-slot-discarded`: even when both drawn states pass, this is not a passing
+public baseline or eligibility for prepared-native creation.
+
 ## Reviewed React ↔ Figma edits: `roundtrip`
 
 This opt-in workflow captures an existing React component with its real stylesheet,

@@ -1,3 +1,4 @@
+import { observeDisclosure } from './authored-disclosure.mjs';
 import { readFieldPlaceholders } from './capture-fields.mjs';
 import { authoredBehavior } from './authored-behavior.mjs';
 import { instancePaint, observePaint } from './instance-paint.mjs';
@@ -300,7 +301,10 @@ export async function capture(P, root, out, reader, { onGenerated = () => {} } =
       if (spins.length) await page.evaluate(sampleDeclaredSpin, spins.map(([, p]) => p.selector));
       const fields=await readFieldPlaceholders(page,P),field=authoredBehavior(B.components[B.root])?.semantics.nativeTextInput;
       if(field){const observed=fields.placeholder,inputs={...P.capture.props,...variant.props};assert(observed,'missing observed native field');for(const key of ['disabled','required']){const prop=field.attrs[key].slice(1,-1),fallback=field.bindings.props.find(p=>p.bindings.code.prop===prop).default;assert.equal(observed[key],inputs[prop]??fallback,'native field attribute differs: '+key);}if(field.sourceValueInk){const rgb=observed.valueColor.match(/^rgb\((\d+), (\d+), (\d+)\)$/);assert(rgb&&'#'+rgb.slice(1).map(v=>Number(v).toString(16).padStart(2,'0')).join('')===resolved(B,field.sourceValueInk.slice(1,-1)),'source-owned value ink differs');}}
+      const disclosure=authoredBehavior(B.components[B.root])?.semantics.nativeDisclosure;
+      const context=disclosure?await observeDisclosure(page,P,variant,disclosure,id=>resolved(B,id)):undefined;
       const v = await page.evaluate(observe, { P, variant, fields });
+      if(disclosure)v.sourceContentContext=context;
       if(field)v.fieldInputs=fields;
       for (const [slot, dep] of Object.entries(P.instances)) if (dep.colorByAxis !== undefined && !v.parts[slot].absent) {
         const token = instancePaint(dep, variant.axes);

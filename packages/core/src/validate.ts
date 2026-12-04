@@ -699,7 +699,7 @@ export function validateContract(
         ('position' in style && !(style === part.declared && style.position === 'relative' && !hasOffset))));
       if (!parent || parent.component || parent.slot || parent.layout?.wrap || (!parent.layout || !['flex', 'inline-flex'].includes(parent.layout.display ?? 'flex')) ||
           Object.values(parent.layoutByProp?.map ?? {}).some(value => value.display && !['flex', 'inline-flex'].includes(value.display)) ||
-          part.component || part.slot || part.shape || part.text !== undefined || part.content || part.icon || part.meter ||
+          part.component || (part.slot && part.element !== 'div') || part.shape || part.text !== undefined || part.content || part.icon || part.meter ||
           part.overlay || part.absoluteGeometry || part.absoluteGeometryByCombination || part.absolutePlacement ||
           part.absolutePlacementByCombination || part.placement || competingPosition)
         errors.push(`${contract.id}: part "${name}" cross-axis-stretch-owner-unqualified — requires an in-flow structural flex item`);
