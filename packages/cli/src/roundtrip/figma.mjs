@@ -1,3 +1,4 @@
+import { instanceComponent } from './instance-component.mjs';
 import { outlineFrame } from './outline.mjs';
 import { instancePaint } from './instance-paint.mjs';
 import { radiusPatch } from "./source-radius-patch.mjs";
@@ -9,7 +10,7 @@ import { canonical } from "./surface.mjs";
 import { makePlan } from "./surface.mjs";
 import { resolveBundle } from "./model.mjs";
 import { authoredBehavior } from './authored-behavior.mjs';
-export async function runtime(R, figma, read = readNative, patch = patchNative, value = tokenValue, geometry = gapGeometry, sourcePatch = radiusPatch, instanceColor = instancePaint, outline = outlineFrame) {
+export async function runtime(R, figma, read = readNative, patch = patchNative, value = tokenValue, geometry = gapGeometry, sourcePatch = radiusPatch, instanceColor = instancePaint, outline = outlineFrame, componentFor = instanceComponent) {
   if (figma.fileKey !== R.fileKey) throw Error("wrong target file");
   if(R.tokenLineage!==undefined&&typeof R.tokenLineage!=='boolean')throw Error('invalid figma.tokenLineage');
   if(R.tokenLineage)for(const [id,t] of Object.entries(R.bundle.system.tokens)) {
@@ -81,7 +82,7 @@ export async function runtime(R, figma, read = readNative, patch = patchNative, 
         components[n.getSharedPluginData("ds_contracts_roundtrip_v1", "contract-id")] = n;
     const tokenFor = (a) => (a ? (Object.keys(vars).find((id) => vars[id]?.id === a.id) ?? null) : null);
     const paints = (n) => n.fills?.filter((p) => p.visible !== false && p.type === "SOLID") ?? [];
-    const shot = (sourceTokens = B.system.tokens) => read({ B, parent, board, collections, vars, components, tokenFor, paints, stable, hex, tokenValue: value, sourceTokens, authored: R.authored, instanceColor, outline });
+    const shot = (sourceTokens = B.system.tokens) => read({ B, parent, board, collections, vars, components, tokenFor, paints, stable, hex, tokenValue: value, sourceTokens, authored: R.authored, instanceColor, outline, componentFor });
     const before = await shot();
     if (R.action === "read") return before;
     const applyTokens = () => {
@@ -105,7 +106,7 @@ export async function runtime(R, figma, read = readNative, patch = patchNative, 
         return { status: "unchanged", created: 0, snapshot: before };
       }
       if (R.action === "patch")
-        return (R.sourceDelta ? c => sourcePatch(c,patch) : patch)({ R, figma, B, parent, vars, collections, components, stable, rgb, shot, before, tokenValue: value, gapGeometry: geometry });
+        return (R.sourceDelta ? c => sourcePatch(c,patch) : patch)({ R, figma, B, parent, vars, collections, components, stable, rgb, shot, before, tokenValue: value, gapGeometry: geometry, componentFor });
       if (stable(before) !== stable(R.expected)) throw Error("native revision conflict");
       return { status: "unchanged", created: 0, snapshot: before };
     }
@@ -231,14 +232,14 @@ export async function runtime(R, figma, read = readNative, patch = patchNative, 
           n.layoutSizingHorizontal = s["width-sizing"].toUpperCase();
           n.layoutSizingVertical = s["height-sizing"].toUpperCase();
           if (parent.instances[part]) {
-            const dep = parent.instances[part],
-              i = track(components[dep.component].createInstance());
+            const dep = parent.instances[part], component = componentFor(dep, v.axes),
+              i = track(components[component].createInstance());
             n.appendChild(i);
             if (dep.width) {
               if (Math.abs(dep.width / i.width - dep.height / i.height) > 1e-6) throw Error("nonuniform SVG scale");
               i.rescale(dep.width / i.width);
             }
-            i.name = part + " / " + B.components[dep.component].name;
+            i.name = part + " / " + B.components[component].name;
             for (const vector of i.findAll((n) => n.type === "VECTOR")) bind(vector, instanceColor(dep, v.axes), dep.paint ?? "fills");
           }
         }
@@ -313,5 +314,5 @@ export function emitSystem(bundle, options) {
   const plan = resolveBundle(bundle),
     parent = bundle.components[bundle.root];
   if (!options?.fileKey || !options?.page || !options?.prefix) throw Error("missing Figma target");
-  return `return (${runtime.toString()})(${canonical({ action: "create", bundle, plan, appearance: plan.status === "ready" ? makePlan(parent.appearance) : null, ...options, authored: plan.status === 'ready' ? authoredBehavior(parent) : undefined })},figma,(${readNative.toString()}),(${patchNative.toString()}),(${tokenValue.toString()}),(${gapGeometry.toString()}),(${radiusPatch.toString()}),(${instancePaint.toString()}),(${outlineFrame.toString()}));\n`;
+  return `return (${runtime.toString()})(${canonical({ action: "create", bundle, plan, appearance: plan.status === "ready" ? makePlan(parent.appearance) : null, ...options, authored: plan.status === 'ready' ? authoredBehavior(parent) : undefined })},figma,(${readNative.toString()}),(${patchNative.toString()}),(${tokenValue.toString()}),(${gapGeometry.toString()}),(${radiusPatch.toString()}),(${instancePaint.toString()}),(${outlineFrame.toString()}),(${instanceComponent.toString()}));\n`;
 }
