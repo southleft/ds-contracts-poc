@@ -11,6 +11,39 @@ import { resolved, seal } from "./model.mjs";
 export const randomScript = (seed) => `{let s=${seed >>> 0};Math.random=()=>{s=(s+0x6d2b79f5)>>>0;
 let t=Math.imul(s^(s>>>15),1|s);t=(t+Math.imul(t^(t>>>7),61|t))^t;return ((t^(t>>>14))>>>0)/4294967296;};}`;
 
+// Observation only: the pinned runtime HTML retains its original animation.
+export async function sampleDeclaredSpin(selectors) {
+  const declared = new Set();
+  for (const selector of selectors) {
+    const nodes = [...document.querySelectorAll(selector)];
+    if (nodes.length > 1) throw Error('ambiguous animated part');
+    if (!nodes.length) continue; // observe() independently checks declared presence.
+    const node = nodes[0], animations = node.getAnimations();
+    if (animations.length !== 1) throw Error('declared spin not observed');
+    const animation = animations[0], effect = animation.effect;
+    if (!(animation instanceof CSSAnimation) || animation.timeline !== document.timeline || effect?.target !== node || effect.pseudoElement ||
+        effect.composite !== 'replace' || animation.playbackRate !== 1 || animation.playState !== 'running' || declared.has(animation))
+      throw Error('unsupported animation owner');
+    const style = getComputedStyle(node);
+    if (['rotate', 'translate', 'scale'].some(key => style[key] !== 'none')) throw Error('unsupported independent transform');
+    const t = effect.getTiming(), frames = effect.getKeyframes();
+    if (t.delay !== 0 || t.endDelay !== 0 || t.duration !== 800 || t.easing !== 'linear' ||
+        t.iterations !== Infinity || t.iterationStart !== 0 || t.direction !== 'normal' || t.fill !== 'none' ||
+        frames.length !== 2 || frames[0].offset !== 0 || frames[1].offset !== 1 ||
+        frames[0].transform !== 'none' || frames[1].transform !== 'rotate(360deg)' ||
+        frames.some(f => f.easing !== 'linear' || !['auto','replace'].includes(f.composite) ||
+          Object.keys(f).some(k => !['offset','computedOffset','easing','composite','transform'].includes(k))))
+      throw Error('unsupported spin timing or keyframes');
+    declared.add(animation);
+  }
+  if (document.getAnimations().some(animation => !declared.has(animation))) throw Error('undeclared animation');
+  // Validate every animation before changing any of them.
+  for (const animation of declared) animation.cancel();
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  if (document.getAnimations().length) throw Error('animation restarted during sampling');
+  return declared.size;
+}
+
 export function observe({ P, variant }) {
   const num = (s) => parseFloat(s) || 0,
     color = (s) => {
@@ -67,7 +100,7 @@ export function observe({ P, variant }) {
     };
     if (p.kind === "text") {
       if (
-        (!p.textNode && !["left", "start"].includes(s.textAlign)) ||
+        (!p.textNode && !["left", "start", "center"].includes(s.textAlign)) ||
         s.textTransform !== "none" ||
         s.textDecorationLine !== "none" ||
         s.position === "absolute" ||
@@ -84,7 +117,7 @@ export function observe({ P, variant }) {
         "line-height": s.lineHeight === "normal" ? r.height : num(s.lineHeight),
         "letter-spacing": num(s.letterSpacing),
         color: color(s.color),
-        "text-align": "left",
+        "text-align": s.textAlign === "center" ? "center" : "left",
         "text-case": "original",
         "text-decoration": "none",
         positioning: "flow",
@@ -233,10 +266,14 @@ export async function capture(P, root, out, reader, { onGenerated = () => {} } =
       if (!document.fonts.check("500 14px " + JSON.stringify(family))) throw Error("missing font: " + family);
     }, P.capture.font.family);
     const capture = { variants: [], assets: {}, gaps: [] };
+    const spins = Object.entries(P.appearance.parts).filter(([, p]) => p.sampleSpin === true);
     for (const variant of P.appearance.variants) {
       await page.evaluate((p) => window.render(p), variant.props ?? {});
       await page.waitForTimeout(100);
+      if (spins.length) await page.evaluate(sampleDeclaredSpin, spins.map(([, p]) => p.selector));
       const v = await page.evaluate(observe, { P, variant });
+      for (const [part] of spins) if (!v.parts[part].absent)
+        capture.gaps.push({ variant: variant.key, part, reason: 'Declared spin sampled at its initial phase; this still capture does not represent motion.' });
       for (const [id, asset] of Object.entries(v.assets)) {
         if (capture.assets[id]) assert.equal(canonical(asset), canonical(capture.assets[id]), 'variant-dependent SVG requires separate dependencies: ' + id);
         else capture.assets[id] = asset;
@@ -244,6 +281,7 @@ export async function capture(P, root, out, reader, { onGenerated = () => {} } =
       delete v.assets;
       capture.variants.push(v);
       await page.locator(P.appearance.parts.root.selector).screenshot({ path: path.join(out, variant.key + ".png") });
+      if (spins.length) assert.equal(await page.evaluate(() => document.getAnimations().length), 0, 'animation restarted during capture');
     }
 
     for (const id of Object.keys(P.dependencies)) assert(capture.assets[id], 'unobserved dependency: ' + id);

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { runInNewContext } from "node:vm";
-import { observe, randomScript } from "../src/roundtrip/capture.mjs";
+import { observe, randomScript, sampleDeclaredSpin } from "../src/roundtrip/capture.mjs";
 
 test("the pinned seed gives repeated app executions identical random content", () => {
   const run = (seed) => runInNewContext(randomScript(seed) + "[Math.random(),Math.random()].join(',')");
@@ -50,4 +50,60 @@ test("declared fixed empty block leaves capture without assuming a child layout"
   for(const content of ['Visible','<span></span>']){await page.locator('#leaf').evaluate((n,s)=>{n.innerHTML=s;},content);await assert.rejects(capture,/unsupported leaf box/);}
   await page.locator('#leaf').evaluate(n=>{n.innerHTML='';});
   await page.addStyleTag({content:'#leaf::before{content:"decoration"}'});await assert.rejects(capture,/unsupported leaf box/);
+});
+
+test('declared spin sampling is repeatable, retains SVG bytes and does not stop a remounted runtime', async t => {
+  const { chromium } = await import('playwright-core');
+  const browser = await chromium.launch(); t.after(() => browser.close());
+  const page = await browser.newPage();
+  const html = '<style>@keyframes turn{to{transform:rotate(360deg)}}#spin{display:inline-flex;width:14px;height:14px;animation:turn .8s linear infinite}</style><span id="spin"><svg viewBox="0 0 20 20"><path d="M0 0L20 20" stroke="currentColor"/></svg></span>';
+  const images = [];
+  for (let i = 0; i < 2; i++) {
+    await page.setContent(html);
+    const svg = await page.locator('svg').evaluate(n => n.outerHTML);
+    assert.equal(await page.evaluate(sampleDeclaredSpin, ['#spin']), 1);
+    assert.equal(await page.locator('#spin').evaluate(n => getComputedStyle(n).transform), 'none');
+    assert.equal(await page.locator('svg').evaluate(n => n.outerHTML), svg);
+    images.push(await page.locator('#spin').screenshot());
+  }
+  assert.deepEqual(images[0], images[1]);
+  await page.setContent(html);
+  const time = await page.locator('#spin').evaluate(n => n.getAnimations()[0].currentTime);
+  await page.waitForTimeout(80);
+  assert(await page.locator('#spin').evaluate(n => n.getAnimations()[0].currentTime) > time);
+  for (const [css, error] of [
+    ['#spin{animation-duration:2s}', /spin timing/],
+    ['@keyframes turn{to{transform:rotate(360deg);opacity:.5}}', /spin timing/],
+    ['body{animation:turn .8s linear infinite}', /undeclared animation/],
+    ['#spin{animation:none}#spin::before{content:"";animation:turn .8s linear infinite}', /declared spin not observed|animation owner/],
+    ['#spin{animation-play-state:paused}', /animation owner/],
+    ['#spin{animation-composition:add}', /animation owner/],
+    ['#spin{rotate:15deg}', /independent transform/],
+  ]) {
+    await page.setContent(html + '<style>' + css + '</style>');
+    const count = await page.evaluate(() => document.getAnimations().length);
+    await assert.rejects(page.evaluate(sampleDeclaredSpin, ['#spin']), error);
+    assert.equal(await page.evaluate(() => document.getAnimations().length), count, 'refusal must leave animations intact');
+  }
+  await page.setContent(html);
+  await page.locator('#spin').evaluate(n => { n.getAnimations()[0].timeline = new DocumentTimeline(); });
+  await assert.rejects(page.evaluate(sampleDeclaredSpin, ['#spin']), /animation owner/);
+  await page.setContent(html);
+  await page.locator('#spin').evaluate(n => n.getAnimations()[0].addEventListener('cancel', () => document.body.animate({ opacity: [1, .5] }, { duration: 500, iterations: Infinity }), { once: true }));
+  await assert.rejects(page.evaluate(sampleDeclaredSpin, ['#spin']), /animation restarted/);
+  await page.setContent('<div/>');
+  assert.equal(await page.evaluate(sampleDeclaredSpin, ['#absent']), 0);
+});
+
+test('centered text retains its measured alignment without accepting unsupported typography', async t => {
+  const { chromium } = await import('playwright-core');
+  const browser = await chromium.launch(); t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.setContent('<span style="display:block;width:180px;font:16px Arial;text-align:center">Centered label</span>');
+  const P = { capture: { font: { family: 'Arial', styles: { 400: 'Regular' } } }, appearance: { parts: { label: { kind: 'text', selector: 'span', sizing: ['fixed', 'hug'] } } }, dependencies: {}, instances: {} };
+  const result = await page.evaluate(observe, { P, variant: { key: 'default', axes: {} } });
+  assert.equal(result.parts.label.styles['text-align'], 'center');
+  assert.equal(result.parts.label.styles['line-height'], await page.locator('span').evaluate(n => n.getBoundingClientRect().height));
+  await page.locator('span').evaluate(n => { n.style.textAlign = 'justify'; });
+  await assert.rejects(page.evaluate(observe, { P, variant: { key: 'default', axes: {} } }), /unsupported typography/);
 });

@@ -209,7 +209,6 @@
     "render-browser:check": "tsx scripts/render-browser-pin-check.ts",
     "mixed-browser:check": "tsx scripts/mixed-browser-capture-check.ts",
     "door-register:self-test": "tsx scripts/door-register-check.ts --self-test",
-    "door-register:rederive": "tsx scripts/door-register-check.ts --rederive",
     "required-facts:check": "tsx scripts/required-facts-check.ts",
     "required-facts:record": "tsx scripts/required-facts-check.ts --write",
     "corpus:reproducible:check": "tsx scripts/corpus-reproducible-check.ts",
