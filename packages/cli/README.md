@@ -395,6 +395,17 @@ prove current canvas freshness, or synchronize a later shared edit across the li
 Native collections remain scoped per component; shared source ownership does not imply
 deduplicated Figma variables. Existing single-component tools are unchanged.
 
+A member may declare `references`, keyed by its frame-part names, using the literal
+`ComponentRef` subset (`id`, `props`, `text`). Each child must also be in `requires`.
+Child input readers are inherited transitively. Existing `inspect_component` reports
+compact bindings to accepted child variants and a local pinned receipt; it never
+accepts arbitrary session paths or native IDs. All captured caller inputs must be
+explicit; omitted text does not inherit a preview fixture. This is a read-only
+foundation: reference-bearing parents refuse preparation and mutations until the
+native component adapter is available. A binding is not live native ownership proof.
+Reference-bearing registrations pin the runtime before execution; incompatible older
+runtimes refuse instead of ignoring the reference declarations.
+
 Use `library_component` with a registered `member`, existing `tool` name and its
 `arguments` to inspect, diagnose, read/review/apply/discard changes, synchronize code,
 or generate that member. Exact review digests still govern writes. Each member keeps

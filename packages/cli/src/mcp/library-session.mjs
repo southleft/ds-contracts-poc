@@ -1,8 +1,9 @@
 import {createLibrarySync} from './library-sync.mjs';
+import {resolveReferences,saveReferences} from './component-references.mjs';
 import fs from 'node:fs';
 import {memberTool,createMemberRouter} from './library-member.mjs';
 import path from 'node:path';
-import { createLibraryExecution } from './library-execution.mjs';
+import { createLibraryExecution,runtimeFiles,runtimePins } from './library-execution.mjs';
 import { createRegisteredWorkflow } from './registration.mjs';
 import { figmaBackend } from './workflow.mjs';
 import { acquireSession } from './lease.mjs';
@@ -20,11 +21,7 @@ export function createLibrarySession(config, registration, connect = figmaBacken
     shared ??= connect(file, options).catch(error => { shared = undefined; throw error; });
     const owned = await shared; return { ...owned, close: async () => {} };
   };
-  const files = directory => fs.readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
-    if (entry.isSymbolicLink()) throw Error('library-runtime-symlink');
-    const file = path.join(directory, entry.name); return entry.isDirectory() ? files(file) : [file];
-  });
-  config = {...config,runtime:config.runtime??files(path.dirname(config.cli))};
+  config = {...config,runtime:runtimeFiles(config)};
   const childFactory = (child, guard) => createRegisteredWorkflow(child, async (file, options) => {
     const b = await backend(file, options);
     return { ...b, ready: async key => { guard(); await b.ready(key); guard(); }, execute: async op => { guard(); return b.execute(op); } };
@@ -40,7 +37,13 @@ export function createLibrarySession(config, registration, connect = figmaBacken
       busy=true;try{
         if(name==='review_library_sync')return sync.review(args.operation);if(name==='sync_library')return await sync.advance(args);
         if(sync.incomplete()&&!(name===memberTool.name&&['component_status','inspect_component'].includes(args.tool)))throw Error('library-sync-incomplete: finish the accepted epoch before other component operations');
-        if(name===memberTool.name){router??=createMemberRouter(config,registration,backend);return await router.call(args);}return name==='prepare_library'?await execution.advance(args):execution.status();
+        if(name===memberTool.name){router??=createMemberRouter(config,registration,backend);const result=await router.call(args),member=registration().plan.members.find(m=>m.id===args.member);
+          if(args.tool==='inspect_component'&&Object.keys(member.references??{}).length){let composition;try{
+            const resolution=resolveReferences({root:config.root,directory:config.session+'.library',registration:registration(),memberId:member.id,runtime:runtimePins(config),accepted:id=>execution.accepted(id)});
+            const receipt=saveReferences(config.session+'.library',resolution);
+            composition={status:'bound-native-adapter-pending',digest:resolution.digest,receipt,bindings:resolution.bindings};
+          }catch(error){composition={status:'dependency-blocked',reason:error.message};}return {...result,composition};}
+          return result;}return name==='prepare_library'?await execution.advance(args):execution.status();
       }finally{busy=false;}
     },
   };

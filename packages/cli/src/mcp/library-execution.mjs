@@ -8,11 +8,16 @@ const read = file => { const fd = fs.openSync(file, fs.constants.O_RDONLY | fs.c
 const json = file => JSON.parse(read(file));
 const save = (file, value) => { const tmp = file + '.' + randomUUID(); try { fs.writeFileSync(tmp, canonical(value), { flag: 'wx', mode: 0o600 }); fs.renameSync(tmp, file); } finally { fs.rmSync(tmp, { force: true }); } };
 const matches = pins => pins.every(p => { try { return fs.realpathSync(p.file) === p.resolvedFile && hash(read(p.resolvedFile)) === p.sha256; } catch { return false; } });
+export function runtimeFiles(config){
+  const files=directory=>fs.readdirSync(directory,{withFileTypes:true}).flatMap(entry=>{if(entry.isSymbolicLink())throw Error('library-runtime-symlink');const file=path.join(directory,entry.name);return entry.isDirectory()?files(file):[file];});
+  return config.runtime??files(path.dirname(config.cli));
+}
+export const runtimePins=config=>Object.fromEntries(runtimeFiles(config).map(file=>[file,hash(read(file))]));
 // Preparation receipts retain the existing component workflow acceptance boundary.
 export function createLibraryExecution(config, registration, createChild, acquire, options = {}) {
   const directory = config.session + '.library', key=options.key??'execution'; assert(/^[a-z0-9][a-z0-9-]*$/.test(key),'invalid-library-journal'); const journal = path.join(directory, '.'+key+'.json'), marker = path.join(directory, '.'+key+'-started');
   const initial = registration(), binding = initial.digest;
-  const runtime = Object.fromEntries(config.runtime.map(f => [f, hash(read(f))]));
+  const runtime = runtimePins(config);
   let busy = false, active, activeMember, epoch = 0, closed = false, known = fs.existsSync(journal), drain = Promise.resolve(), cleanupFailure;
   const persist = state => { assert(fs.realpathSync(directory) === directory, 'library-directory-changed'); if (!fs.existsSync(marker)) fs.writeFileSync(marker, binding, { flag: 'wx', mode: 0o600 }); save(journal, state); known = true; };
   const guard = () => {
@@ -40,7 +45,7 @@ export function createLibraryExecution(config, registration, createChild, acquir
       if (saved.status === 'succeeded') try { stale ||= canonical(receipt(id, path.join(directory, id))) !== canonical(saved.receipt); } catch { stale = true; }
       const blockedBy = member(id).requires.filter(dep => values[dep].status !== 'succeeded');
       const last = saved.attempts.at(-1);
-      values[id] = { status: saved.status === 'succeeded' && stale ? 'stale' : saved.status === 'running' && !(busy && activeMember === id) ? 'interrupted' : saved.status === 'pending' && blockedBy.length ? 'dependency-blocked' : saved.status, attempts: saved.attempts.length, ...(last ? { lastAttempt: { id: last.id, status: last.status, ...(last.error ? { error: last.error.slice(0, 1000) } : {}) } } : {}), ...(saved.receipt ? { native: { board: saved.receipt.native.board, component: saved.receipt.native.parent?.id } } : {}), inputsChanged: !matches(pins(id)), blockedBy };
+      values[id] = { status: saved.status === 'succeeded' && stale ? 'stale' : saved.status === 'running' && !(busy && activeMember === id) ? 'interrupted' : saved.status === 'pending' && blockedBy.length ? 'dependency-blocked' : saved.status === 'pending' && Object.keys(member(id).references??{}).length ? 'reference-blocked' : saved.status, attempts: saved.attempts.length, ...(last ? { lastAttempt: { id: last.id, status: last.status, ...(last.error ? { error: last.error.slice(0, 1000) } : {}) } } : {}), ...(saved.receipt ? { native: { board: saved.receipt.native.board, component: saved.receipt.native.parent?.id } } : {}), inputsChanged: !matches(pins(id)), blockedBy, ...(Object.keys(member(id).references??{}).length?{referenceStatus:'native-adapter-pending'}:{}) };
     }
     return { status: Object.values(values).every(v => v.status === 'succeeded') ? 'prepared' : 'partial', members: values, receipt: journal, snapshot: 'Saved source/native session receipts; later canvas edits are not checked by this status.' };
   };
@@ -81,6 +86,7 @@ export function createLibraryExecution(config, registration, createChild, acquir
         } else id = initial.plan.order.find(key => view.members[key].status === 'pending' && !view.members[key].blockedBy.length);
         if (!id) return view;
         assert(!view.members[id].blockedBy.length, 'library-prerequisite-not-ready');
+        if(Object.keys(member(id).references??{}).length)return {...view,status:'blocked',blockedByReference:id,reason:'library-component-reference-native-adapter-pending'};
         const session = path.join(directory, id); assert(!fs.existsSync(session) || fs.realpathSync(session) === session, 'library-child-directory-changed'); release = acquire(session); activeMember = id;
         state.members[id].status = 'running'; state.members[id].attempts.push({ id: randomUUID(), status: 'running' }); persist(state);
         options.check?.(); assert(matches(pins(id)), 'library-member-inputs-changed: restore reviewed inputs before retry');
