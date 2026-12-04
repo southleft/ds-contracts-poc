@@ -1,5 +1,5 @@
 /**
- * SEED GENERATOR — `npm run seed:gen -- <config.json>`
+ * SEED GENERATOR — `node --import tsx extract/computed/seed-gen.ts <config.json>`
  *
  * THE SCALE WALL (docs/23 §6b) is that onboarding a design system costs one
  * HAND-AUTHORED seed contract per component: the prop space, its enum values,

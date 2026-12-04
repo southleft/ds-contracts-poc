@@ -823,7 +823,7 @@ plus a capture config first. The engine's ability to handle a big system and a
 team's ability to GET a big system into it are different questions, and only
 the first one has been measured.
 
-**The unlock, now BUILT and MEASURED on TWO libraries — `npm run seed:gen`.**
+**The unlock, now BUILT and MEASURED on TWO libraries — `node --import tsx extract/computed/seed-gen.ts`.**
 Generate seeds from the library's own type information into a seed a human
 REVIEWS, turning O(n) authoring into O(1) tooling plus n reviews. Measured
 against hand-authored seeds as ground truth (`-- --verify`):
