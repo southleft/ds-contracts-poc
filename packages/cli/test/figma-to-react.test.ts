@@ -468,3 +468,9 @@ test('--require-pass retains unchecked evidence without copying into a library',
   assert.equal(code,1);assert.equal(JSON.parse(readFileSync(path.join(out,'run/result.json'),'utf8')).check.status,'not-checked');
   assert.deepEqual(readdirSync(into),['keep.txt']);assert.equal(readFileSync(path.join(into,'keep.txt'),'utf8'),'original');
 });
+
+test('captured caller inputs require an explicit source-session import',()=>{
+ assert.throws(()=>parseFigmaToReactArgs(['--dump','d','--out','o','--captured-caller-inputs']),/needs --from-session/);
+ assert.equal(parseFigmaToReactArgs(['--dump','d','--out','o','--capture','c','--profile','p','--from-session','s','--captured-caller-inputs']).capturedCallerInputs,true);
+ assert.equal(parseFigmaToReactArgs(['--dump','d','--out','o']).capturedCallerInputs,undefined);
+});

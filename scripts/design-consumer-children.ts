@@ -1,6 +1,7 @@
 import {mkdtempSync,readFileSync,realpathSync,rmSync,statSync,writeFileSync} from 'node:fs';
 import path from 'node:path';
 import type {Page} from 'playwright-core';
+import {probeDisclosureChildren} from './design-consumer-disclosure.js';
 import {consumerSlotNames} from './design-consumer-slots.js';
 import {resolveToolchain} from './package-react-library.js';
 
@@ -77,11 +78,13 @@ export async function installedBooleanChildren(consumer:string,packageName:strin
   }finally{rmSync(work,{recursive:true,force:true});}
 }
 
-/** Retains the existing children receipt and acceptance rules. A Boolean
- * visibility prop is already exercised by the ordinary variant probes; text
- * outside its proven installed type must not replace it on the live page. */
-export async function probeConsumerChildren(page:Page,contract:any,consumer:string,packageName:string,component:string,keys:string[]){
+/** Legacy children rules stay unchanged. Declared disclosures also exercise
+ * their hidden/visible states and native keyboard transitions. A proven Boolean
+ * visibility prop must not be replaced by a string outside its installed type. */
+export async function probeConsumerChildren(page:Page,contract:any,consumer:string,packageName:string,component:string,keys:string[],cases?:Array<{key:string;props:Record<string,unknown>;state?:string}>){
   const declaresSlot=consumerSlotNames(contract.anatomy).includes('children');
+  const disclosure=declaresSlot&&cases?await probeDisclosureChildren(page,contract,cases):undefined;
+  if(disclosure)return {contractDeclaresSlot:true,renderedAtRuntime:disclosure.passed,refusedByType:false,disclosure};
   const childrenProps=contract.props.filter((p:any)=>(p.bindings?.code?.prop??p.name)==='children');
   if(!declaresSlot&&childrenProps.length===1&&childrenProps[0].type==='boolean'&&
     await installedBooleanChildren(consumer,packageName,component)){

@@ -1,4 +1,5 @@
 /** Bind a supplied capture to an existing session without changing its source. */
+import {capturedCallerInputs} from '../../../../scripts/design-consumer-caller.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -23,17 +24,20 @@ export async function bindSessionImport(run:FigmaToReactRun,session:string,valid
  const source=state?.version===1&&typeof state.stage==='string';
  const moduleUrl=new URL(import.meta.url.endsWith('.ts')?(source?'../roundtrip/index.mjs':'./react-to-figma.js'):(source?'./roundtrip.js':'./react-to-figma.js'),import.meta.url).href;
  const reader=await import(moduleUrl);
- const target=source?reader.readSourceImportTarget(root):await reader.readPreparedImportTarget(root,state?.selection);
+ if(run.capturedCallerInputs&&!source)fail('caller-inputs-require-original-source');
+ const inspected=source?reader.readSourceImportTarget(root,run.capturedCallerInputs===true):await reader.readPreparedImportTarget(root,state?.selection);
+ const {preview,...target}=inspected;
  if(!read(manifest).equals(sessionBytes))fail('session-changed');
  if(dump._provenance.fileKey!==target.fileKey||closure.requested[0].nodeId!==target.nodeId||closure.requested[0].type!==target.type||capture.fileKey!==target.fileKey||capture.nodeId!==target.nodeId)fail('target-mismatch');
  const set=Object.values(dump).find((v:any)=>v?.nodeId===target.nodeId) as any;
  const keys=(rows:any[])=>canonicalJson(rows.map(v=>[v.nodeId,v.name]).sort());
  if(!Array.isArray(capture.variants)||!set||keys(set.variants)!==keys(capture.variants))fail('variant-inventory-mismatch');
  if(profile?.figmaButton)profile.figmaButton={...profile.figmaButton,fileKey:target.fileKey,nodeId:target.nodeId};
+ const callerInputs=run.capturedCallerInputs?capturedCallerInputs(target,preview,{sourceSessionSha256:sha(sessionBytes),dumpSha256:sha(dumpBytes),captureSha256:sha(captureBytes)},capture.variants):undefined;
  const resolved=JSON.stringify(profile,null,2)+'\n',out=path.resolve(run.out);
  await validateProfile(run.profile!,Buffer.from(resolved));
- const current=source?reader.readSourceImportTarget(root):await reader.readPreparedImportTarget(root,state?.selection);
- if(canonicalJson(current)!==canonicalJson(target)||!read(manifest).equals(sessionBytes))fail('session-changed');
+ const current=source?reader.readSourceImportTarget(root,run.capturedCallerInputs===true):await reader.readPreparedImportTarget(root,state?.selection);
+ if(canonicalJson(current)!==canonicalJson(inspected)||!read(manifest).equals(sessionBytes))fail('session-changed');
  fs.mkdirSync(path.dirname(out),{recursive:true});const disk=fs.statfsSync(path.dirname(out));
  if(disk.bavail*disk.bsize<50*1024**3)fail('disk-space-below-50gb');
  fs.mkdirSync(out);
@@ -41,5 +45,6 @@ export async function bindSessionImport(run:FigmaToReactRun,session:string,valid
  const dumpFile=save('session-dump.json',dumpBytes),captureFile=save('session-capture.json',captureBytes),profileFile=save('import-profile.json',resolved);
  save('original-profile.json',profileBytes);
  save('session-import.json',JSON.stringify({version:1,kind:source?'source-roundtrip':'prepared-native',target,sessionSha256:sha(sessionBytes),dumpSha256:sha(dumpBytes),captureSha256:sha(captureBytes),originalProfileSha256:sha(profileBytes),resolvedProfileSha256:sha(resolved),freshness:'supplied-capture-not-live-attested'},null,2)+'\n');
- return {...run,dump:dumpFile,capture:captureFile,profile:profileFile};
+ if(callerInputs)save('captured-caller-inputs.json',JSON.stringify(callerInputs,null,2)+'\n');
+ return {...run,dump:dumpFile,capture:captureFile,profile:profileFile,...(callerInputs?{callerInputs}:{})};
 }

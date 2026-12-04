@@ -173,6 +173,7 @@ async function playwright(): Promise<{ chromium: typeof import('playwright-core'
  *  <out>/result.json under `check`, the receipt and images into <out>/check. */
 export async function checkGenerated(r: FigmaToReactResult, dumpPath: string,
   options: { token?: string; chromiumPath?: string; fonts?: string; capture?: string; pinned?: boolean;
+    callerInputs?: import('./design-consumer-caller.js').CapturedCallerInputs;
     /** The check itself; injected only by tests. */
     runCheck?: (args: import('./design-consumer-check.js').ConsumerCheckArgs) => Promise<any> } = {}): Promise<CheckOutcome> {
   const fonts = options.fonts ? consumerFontManifest(readConsumerFonts(path.resolve(options.fonts))).fonts.map(({ file: _file, ...face }) => face) : null;
@@ -188,6 +189,7 @@ export async function checkGenerated(r: FigmaToReactResult, dumpPath: string,
     rmSync(out, { recursive: true, force: true }); // this command's own subdirectory, rewritten each run
     const runCheck = options.runCheck ?? (await import('./design-consumer-check.js')).runConsumerCheck;
     const receipt = await runCheck({ dump: dumpPath, contract: r.contractFile, generated: r.generatedDir, component: r.component, out, token: options.token,
+      ...(options.callerInputs?{callerInputs:options.callerInputs}:{}),
       package: { name: r.packageName, tarball: path.join(r.outDir, r.tarball), tarballSha256: r.tarballSha256 },
       ...(options.chromiumPath ? { chromiumPath: options.chromiumPath } : {}),
       ...(options.fonts ? { fonts: path.resolve(options.fonts) } : {}),
@@ -233,6 +235,8 @@ export function reportCheck(r: { component: string; setName: string; tarball: st
 }
 
 export interface FigmaToReactRun {
+  capturedCallerInputs?: boolean;
+  callerInputs?: import('./design-consumer-caller.js').CapturedCallerInputs;
   dump?: string; url?: string; out: string; name?: string; expectRequest?: string; fonts?: string; nativeStrokes?: string; allowFailures?: boolean;
   /** The Sync Runner's <set>.capture.json: reference images for the check instead of Figma's REST exports. */
   capture?: string;
@@ -279,6 +283,7 @@ export function writeInto(generatedDir: string, into: string): { dir: string; wr
 export async function runFigmaToReact(run: FigmaToReactRun, deps: { loadEngine: EngineLoader; toolchain?: Toolchain; label: string;
   log?: (line: string) => void; error?: (line: string) => void }): Promise<number> {
   const log = deps.log ?? ((line: string) => console.log(line)), error = deps.error ?? ((line: string) => console.error(line));
+  if(run.capturedCallerInputs&&!run.callerInputs)throw Error('figma-session-import-caller-inputs-not-bound');
   const profile = run.profile ? await profileConventions(run.profile) : undefined;   // read and refused before any fetch
   if (run.into && existsSync(run.into) && !statSync(run.into).isDirectory()) throw Error(`figma-to-react-into-not-a-directory: ${run.into}`);
   // Both command entrypoints authenticate the manifest before fetching or writing.
@@ -343,7 +348,7 @@ export async function runFigmaToReact(run: FigmaToReactRun, deps: { loadEngine: 
   log(`packaged ${r.component || r.setName} → ${path.join(run.out, r.tarball)} (sha256 ${r.tarballSha256.slice(0, 12)})`);
   if (r.skipped.length) log(`  not proposed: ${r.skipped.map((s: { setName: string; reason: string }) => `${s.setName} (${s.reason})`).join('; ')}`);
   log(`checking ${r.component} in a clean consumer (npm install, vite build, Chromium, Figma images; duration depends on variant count)…`);
-  const outcome = await checkGenerated(r, dumpPath, { token: process.env.FIGMA_TOKEN || undefined, ...(run.fonts ? { fonts: run.fonts } : {}),
+  const outcome = await checkGenerated(r, dumpPath, { ...(run.callerInputs?{callerInputs:run.callerInputs}:{}), token: process.env.FIGMA_TOKEN || undefined, ...(run.fonts ? { fonts: run.fonts } : {}),
     ...(run.capture ? { capture: run.capture } : {}), ...(run.pinned ? { pinned: true } : {}) });
   const report = reportCheck(r, run.out, outcome, run.allowFailures === true, deps.label);
   for (const line of report.lines) log(line);

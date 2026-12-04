@@ -45,3 +45,25 @@ test('distant fractional SVG paths preserve exact local geometry across scroll',
  assert.deepEqual(changed,{refused:'isolated-capture-scroll-changed-subject'});
  }finally{await browser.close();}
 });
+
+import {enterState,leaveState} from './design-consumer-check.js';
+import {captureObservedSubject} from './design-consumer-observed-capture.js';
+test('real hover and pressed paint remain active through below-viewport capture without clicking',async()=>{
+ const browser=await chromium.launch();try{const page=await browser.newPage({viewport:{width:320,height:240}});
+ for(const interaction of ['hover','active'] as const){
+  await page.setContent('<!doctype html><style>body{margin:0}#cell{position:absolute;left:12px;top:764px}button{width:90px;height:36px;border:0;background:blue;box-shadow:0 0 0 5px blue}button:hover{background:red;box-shadow:0 0 0 5px red}button:active{background:lime;box-shadow:0 0 0 5px lime}#spacer{height:2000px;pointer-events:none}</style><div id="cell"><button>Toggle</button></div><div id="spacer"></div>');
+  await page.evaluate(()=>{document.querySelector('button')!.addEventListener('click',()=>document.body.dataset.clicked='yes');});
+  await page.evaluate(()=>scrollTo(0,0));
+  const cell=page.locator('#cell'),root=cell.locator('button');assert((await root.boundingBox())!.y>240);
+  assert.equal((await enterState(page,cell,interaction)).reached,true,JSON.stringify(await root.evaluate(el=>{const b=el.getBoundingClientRect();return{box:b.toJSON(),hit:document.elementFromPoint(b.x+b.width/2,b.y+b.height/2)?.outerHTML,scrollY,hover:el.matches(':hover')};})));
+  const color=interaction==='hover'?'rgb(255, 0, 0)':'rgb(0, 255, 0)',position=await page.evaluate(()=>scrollY);
+  assert.equal(await root.evaluate(el=>getComputedStyle(el).backgroundColor),color);
+  const result=await captureObservedSubject(page,'#cell > button','#cell');assert('bytes'in result,JSON.stringify(result));
+  assert.equal(await root.evaluate((el,pseudo)=>el.matches(pseudo),interaction==='hover'?':hover':':active'),true);
+  assert.equal(await root.evaluate(el=>getComputedStyle(el).backgroundColor),color);assert.equal(await page.evaluate(()=>scrollY),position);
+  const pixels=PNG.sync.read(result.bytes);assert.deepEqual([...pixels.data.subarray(0,4)],interaction==='hover'?[255,0,0,255]:[0,255,0,255]);
+  await leaveState(page,interaction);assert.equal(await root.evaluate(el=>el.matches(':hover,:active')),false);
+  assert.equal(await page.locator('body').getAttribute('data-clicked'),null);
+ }
+ }finally{await browser.close();}
+});

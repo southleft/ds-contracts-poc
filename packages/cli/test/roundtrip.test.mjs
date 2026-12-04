@@ -350,6 +350,24 @@ test('session-bound imports preserve source and profile bytes and refuse stale o
   assert.equal(receipt.target.nodeId,'1:2');assert.equal(receipt.originalProfileSha256,hash(profile));
   assert.equal(f.read('session.json'),original);assert.equal(f.read('profile.json'),profile);
   assert.deepEqual(JSON.parse(fs.readFileSync(bound.profile)),JSON.parse(profile));
+
+  const callers={...args,capturedCallerInputs:true,out:join(f.dir,'with-callers')};
+  await assert.rejects(bindSessionImport(callers,f.dir),/source-preview-not-pinned/);
+  const pinned=JSON.parse(original),html='<!doctype html><button>Label</button>';
+  pinned.native.variants[0].id='1:3';pinned.policy.nativeBaselineSha256=hash(pinned.native);
+  pinned.profile.appearance={variants:[{key:'default',props:{children:'Label',disabled:true}}]};
+  pinned.bundle.components[pinned.bundle.root].appearance.sources.code={pairing:{sha256:hash(pinned.profile)},previewSha256:hash(html)};
+  (await import('../src/roundtrip/model.mjs')).seal(pinned.bundle);pinned.policy.contractSha256=hash(pinned.bundle);
+  mkdirSync(join(f.dir,'capture'));f.save('capture/preview.html',html);f.save('session.json',pinned);
+  const supplied=await bindSessionImport(callers,f.dir);
+  assert.equal(supplied.callerInputs.rows[0].children,'Label');assert(!Object.hasOwn(supplied.callerInputs.rows[0],'disabled'));
+  assert.equal(supplied.callerInputs.previewSha256,hash(html));assert.equal(supplied.callerInputs.sourceSessionSha256,hash(f.read('session.json')));
+  const badCaller={...callers,out:join(f.dir,'bad-caller')};
+  f.save('capture/preview.html',html+'changed');await assert.rejects(bindSessionImport(badCaller,f.dir),/source-preview-bytes-changed/);f.save('capture/preview.html',html);
+  f.save('source.tsx','changed');await assert.rejects(bindSessionImport(badCaller,f.dir),/source-changed/);f.save('source.tsx','authored behavior');
+  f.save('capture.json',{...capture,nodeId:'returned-root'});await assert.rejects(bindSessionImport(badCaller,f.dir),/target-mismatch/);f.save('capture.json',capture);
+  pinned.profile.appearance.variants[0].props.children='changed';f.save('session.json',pinned);await assert.rejects(bindSessionImport(badCaller,f.dir),/source-profile-changed/);
+  assert(!existsSync(badCaller.out));f.save('session.json',JSON.parse(original));
   const refused={...args,out:join(f.dir,'refused')};
   for(const invalid of [{conventions:['unknown-rule']},{behavior:{}}]){
     f.save('profile.json',invalid);await assert.rejects(bindSessionImport(refused,f.dir),/profile-/);

@@ -148,9 +148,11 @@ the captured text font; those are source-owned context, not text observed in an
 empty canvas frame. Different content fonts or nondefault inherited text styles,
 occupied hosts and ambiguous declarations refuse. Generated React preserves
 controlled state and uncontrolled keyboard toggling; Figma remains a static state
-snapshot. The frozen public children probe runs the closed default and reports
-`children-slot-discarded`: even when both drawn states pass, this is not a passing
-public baseline or eligibility for prepared-native creation.
+snapshot. The public children probe checks both declared visibility states, clears
+caller content, and exercises Enter/Space with uncontrolled and fixed controlled
+state. Each activation must emit exactly one zero-argument callback. Missing
+visible/hidden coverage, discarded content or broken interaction still fails
+`children-slot-discarded`; image/text/font checks remain separate and unchanged.
 
 ## Reviewed React ↔ Figma edits: `roundtrip`
 
@@ -418,8 +420,11 @@ Use the checkout or a complete maintainer-supplied kit; an npm tag is not this b
 | `--allow-failures` | Exit 0 even when a variant fails; the report still says FAIL. |
 | `--require-pass` | Exit nonzero for every non-pass, including incomplete verification, before copying with `--into`. Conflicts with `--allow-failures`. |
 | `--from-session <dir>` | Bind the dump and capture to a ready source roundtrip or observed prepared native session. Requires `--dump`, `--capture`, `--profile` and a new output directory. |
+| `--captured-caller-inputs` | With `--from-session`, check using the original pinned source's explicit string children, joined by exact native variant ID and axes. Requires the original ready source session; returned roots and unpinned sessions refuse. |
 
 It writes `<out>/<name>.tgz` (install it with `npm install <path>`), `<out>/request.json`, `<out>/result.json` and the check's receipt and images in `<out>/check`. It is the same engine, generator and packager as the reference repo's `npm run figma:to-react`; `npm run cli:figma-to-react:smoke:check` proves the installed package reproduces that command's pinned output.
+
+Captured caller inputs affect only the clean consumer check, never generated defaults or package bytes. This bounded path accepts text children matching the contract's existing text-control default; per-variant labels, multiple text properties and other caller props are unsupported. The receipt records the source/session/capture hashes and exact rows. Without the option, baseline behavior is unchanged.
 
 To import a fresh selected-family export from an existing round trip:
 

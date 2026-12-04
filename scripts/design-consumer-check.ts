@@ -1,3 +1,4 @@
+import {applyCapturedCallerInputs} from './design-consumer-caller.js';
 import { CONSUMER_VITE_CONFIG } from './design-consumer-vite-config.js';
 import {consumerSlotNames,probeConsumerSlot,visibleSlotCases} from './design-consumer-slots.js';
 import {probeConsumerChildren,consumerChildrenProblems} from './design-consumer-children.js';
@@ -234,7 +235,7 @@ export function residualClass(maskedPct: number | null, maskCoveragePct: number)
   return maskedPct <= IMAGE_LIMIT_PERCENT ? 'text-only' : 'beyond-text';
 }
 
-type Args = { dump: string; contract: string; generated: string; component: string; out: string; token?: string; keepBuiltConsumer?: boolean; fonts?: string;
+type Args = { callerInputs?: import('./design-consumer-caller.js').CapturedCallerInputs; dump: string; contract: string; generated: string; component: string; out: string; token?: string; keepBuiltConsumer?: boolean; fonts?: string;
   /** A plugin capture (<set>.capture.json): its PNGs are the reference images instead of Figma's REST exports. */
   capture?: string;
   /** The just-generated archive. When present, check these bytes without repackaging. */
@@ -540,6 +541,7 @@ export async function enterState(page: PageLike, cell: LocatorLike, interaction:
   const root = cell.locator(':scope > *').first();
   if (interaction === 'focus-visible') { await page.keyboard.press('Tab'); return { restPaint, reached: await cell.evaluate(focusVisibly) }; }
   // A real pointer, as extract/figma/visual-parity/render.ts does it.
+  await root.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }));
   await root.scrollIntoViewIfNeeded();
   const box = await root.boundingBox();
   if (!box) return { restPaint, reached: false };
@@ -601,14 +603,15 @@ function App() {
   const [text, setText] = useState(null);
   const [variantOverride, setVariantOverride] = useState(null);
   const [scopedVariantOverride, setScopedVariantOverride] = useState(null);
-  window.__consumer = { setText, setVariantOverride, setScopedVariantOverride };
+  const [probeEpoch, setProbeEpoch] = useState(0);
+  window.__consumer = { setText, setVariantOverride, setScopedVariantOverride, remount: () => setProbeEpoch(n => n + 1) };
   return <div>
     {CASES.map(cell => {
       const props = { ...cell.mount };
       if (text !== null && cell.textProp) props[cell.textProp] = text;
       if (variantOverride) Object.assign(props, variantOverride);
       if (scopedVariantOverride?.keys.includes(cell.key)) Object.assign(props, scopedVariantOverride.props);
-      return <div data-cell={cell.key} key={cell.key} style={{ display: 'block', width: 'fit-content', margin: 8, padding: 4, minWidth: 1, minHeight: 1 }}><CellBoundary cell={cell.key} reset={JSON.stringify(props)}><${component} {...props} /></CellBoundary></div>;
+      return <div data-cell={cell.key} key={cell.key + ':' + probeEpoch} style={{ display: 'block', width: 'fit-content', margin: 8, padding: 4, minWidth: 1, minHeight: 1 }}><CellBoundary cell={cell.key} reset={JSON.stringify(props)}><${component} {...props} /></CellBoundary></div>;
     })}
   </div>;
 }
@@ -806,7 +809,7 @@ export async function runConsumerCheck(args: ConsumerCheckArgs): Promise<any> {
   if (args.package && sha256(packageBytes!) !== args.package.tarballSha256)
     throw Error('consumer-package-sha256-mismatch');
   const dump = JSON.parse(readFileSync(args.dump, 'utf8')), contract = JSON.parse(readFileSync(args.contract, 'utf8'));
-  const cases = deriveCases(dump, contract, args.component);
+  const cases = applyCapturedCallerInputs(deriveCases(dump, contract, args.component),contract,args.callerInputs,sha256(readFileSync(args.dump)),args.capture?sha256(readFileSync(args.capture)):undefined);
   for (const c of cases) c.mount = mountProps(contract, c.props);
   const problems: string[] = [...[...unmapped].map(entry => `variant-mapping-missing:${entry}`)];
   const domContent: Record<string, DomContent> = {};
@@ -833,6 +836,7 @@ export async function runConsumerCheck(args: ConsumerCheckArgs): Promise<any> {
   } cpSync(args.generated, path.join(inputs, 'generated'), { recursive: true });
   const work = mkdtempSync(path.join(tmpdir(), 'ds-contracts-consumer-'));
   const receipt: any = { version: 1, kind: 'design-led-clean-consumer-check', acceptedContract: null, qualification: 'unqualified',
+    ...(args.callerInputs?{callerInputs:args.callerInputs}:{}),
     component: args.component, fileKey: fileKey ?? null, capture: { background: 'transparent', comparisonBackgrounds: ['white', 'black'], framing: 'observed-paint-extents-paired-render-origins-v4', figmaBoundsUnitPx: FIGMA_BOUNDS_UNIT_PX, deviceScaleFactor: 1, nativeRaster: FIGMA_REST_FULL_BOUNDS }, generatedSha256: {}, cases: [], behavior: {}, images: {}, problems, limitations: [
       'one component set is mounted and scored; the child components it composes are packaged and render inside it (inputs.contractGraph names each, and whether it is a real contract or a stub), but are not mounted or scored on their own; instance swaps are not exercised',
       'declared behavior beyond text props, variant props and the interaction states a designer drew as a state axis (hover, pressed, keyboard focus, disabled — docs/23 §D.41) is not exercised',
@@ -1134,10 +1138,11 @@ export async function runConsumerCheck(args: ConsumerCheckArgs): Promise<any> {
         if (rendered.length !== cases.length) problems.push(`array-prop-items-not-rendered:${prop}`);
       }
       // Behavior: React children. If the contract declares no slot, the component
-      // must not silently accept and discard them; if it declares one, they must render.
+      // must not silently discard them. Declared disclosures must render them when open,
+      // hide them when closed, and preserve their native keyboard/state contract.
       {
         const slotNames = consumerSlotNames(contract.anatomy);
-        receipt.behavior.children = await probeConsumerChildren(page,contract,consumer,lib.name,args.component,cases.map(c=>c.key));
+        receipt.behavior.children = await probeConsumerChildren(page,contract,consumer,lib.name,args.component,cases.map(c=>c.key),cases);
         problems.push(...consumerChildrenProblems(receipt.behavior.children));
         receipt.behavior.namedSlots = [];
         for (const name of slotNames.filter(name => name !== 'children')) {

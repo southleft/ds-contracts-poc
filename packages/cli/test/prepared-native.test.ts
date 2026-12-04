@@ -287,6 +287,7 @@ test('prepared import target authenticates the journal, ignores derived reports 
   requested:[{nodeId:first.nodeId,name:'Control',type:first.type}],pulled:[],unresolved:[],cycles:[]}},Control:{nodeId:first.nodeId,setName:'Control',type:first.type,variants}};
  const write=(name:string,value:unknown)=>{const file=path.join(f.root,name);fs.writeFileSync(file,JSON.stringify(value));return file;};
  const args={dump:write('dump.json',dump),capture:write('capture.json',{fileKey:first.fileKey,nodeId:first.nodeId,variants}),profile:write('profile.json',{conventions:[]}),out:path.join(f.root,'bound')};
+ await assert.rejects(bindSessionImport({...args,capturedCallerInputs:true},f.out),/caller-inputs-require-original-source/);
  await assert.rejects(bindSessionImport(args,f.out,async(file,bytes)=>{
   const result=await profileConventions(file,bytes);run.jobs.dispatch(run.id,'component-readback');return result;
  }),/observed-target-required/);
