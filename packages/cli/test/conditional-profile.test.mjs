@@ -139,6 +139,15 @@ test("invalid conditions, aliases and dependencies refuse before browser capture
     assert.throws(() => inspectProfile(bad, policy.root), error);
   }
 });
+test('spin sampling requires an explicit fixed SVG wrapper', t => {
+  const { P, policy } = profile(t), icon = P.appearance.parts.icon;
+  Object.assign(icon, { assetContainer: true, sampleSpin: true });
+  assert.doesNotThrow(() => inspectProfile(P, policy.root));
+  for (const patch of [{ sampleSpin: false }, { sampleSpin: 'spin' }, { assetContainer: false }, { kind: 'text' }, { sizing: ['hug', 'fixed'] }, { textNode: true }, { leafBox: true }]) {
+    const bad = structuredClone(P); Object.assign(bad.appearance.parts.icon, patch);
+    assert.throws(() => inspectProfile(bad, policy.root), /invalid spin sampling declaration/);
+  }
+});
 test("equal geometry retains variant provenance without weakening native checks", () => {
   const variants = [ { key: "off", axes: { State: "off" } }, { key: "on", axes: { State: "on" } } ];
   const profile = {
