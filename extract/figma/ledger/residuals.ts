@@ -616,7 +616,7 @@ if (process.argv.includes('--check')) {
     console.error(
       `STALE: ${'RESIDUALS.md'} does not match a rebuild from its committed sources.\n` +
         'Every number in it is READ from an artifact; one of those artifacts moved.\n' +
-        'Rebuild it and commit:  npm run residuals:uui',
+        'Rebuild it and commit:  node --import tsx extract/figma/ledger/residuals.ts',
     );
     process.exit(1);
   }

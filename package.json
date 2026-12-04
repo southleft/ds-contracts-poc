@@ -178,7 +178,6 @@
     "fidelity:uui:fresh": "node scripts/fidelity-uui-fresh.mjs",
     "eventz:fidelity": "tsx examples/eventz-vars/fidelity-score.mts",
     "ledger:uui": "tsx extract/figma/ledger/build.ts",
-    "residuals:uui": "tsx extract/figma/ledger/residuals.ts",
     "ledger:fresh": "tsx extract/figma/ledger/build.ts --check && tsx extract/figma/ledger/residuals.ts --check",
     "capability:report": "node scripts/build-capability-report.mjs",
     "capability:fresh": "node scripts/build-capability-report.mjs --check",

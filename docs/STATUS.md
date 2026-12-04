@@ -17,4 +17,5 @@ Current step: November 25's signed one-component approach and the owner's Decemb
 - [x] Land native Button declaration retention (#650); its installed fixture is a foundation, not a third accepted component.
 - [ ] Qualify original Button spinner capture and installed round trip, including its declared style/state limits. Initial-phase sampling and centered text capture passed source and installed checks (#651); full native return remains pending.
 - [ ] Obtain outside-user feedback; this rehearsal is not independent usability evidence.
-- [ ] Retain measured Button hover/focus/disabled previews and declared click target through native import; fixture/browser checks precede original-component qualification.
+- [x] Retain measured Button hover/focus/disabled previews and declared click target through native import (#652); fixture/browser proof is separate from original-component qualification.
+- [ ] Draw disabled appearance through its real Boolean input without duplicate preview cases; preserve the original declaration and verify installed output. Optional caller-label baseline checks and the full original SVG return remain unresolved.

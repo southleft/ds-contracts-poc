@@ -14,6 +14,8 @@ import {generatedTypeErrors,mountGenerated} from './react-test-runtime.js';
 import {chromium} from 'playwright-core';
 import {mintedTokenCss} from './mint-tokens.js';
 import {flattenTokens} from './tokens.js';
+import {nativeDisabledDrawing} from './figma-native-button-drawing.js';
+import {deriveCases,duplicateCaseKeys} from '../scripts/design-consumer-check.js';
 const tokens={primitives:{surface:{$type:'color',$value:'#000000'}},semantic:{},light:{},dark:{},brands:{default:{}}},icons=new Map([['spinner',fs.readFileSync('assets/icons/spinner.svg','utf8')]]);
 const engine=createFigmaEngine({tokens,icons,conventions:new Set(['native-button-inputs'])});
 function fixture(){const c=ContractSchema.parse(JSON.parse(fs.readFileSync('contracts/button.contract.json','utf8')));c.props=c.props.filter(p=>['disabled','loading','children'].includes(p.name));c.props.push({name:'tone',type:{enum:['quiet','strong']},default:'quiet',bindings:{code:{prop:'appearance'},figma:{kind:'VARIANT',property:'Tone',values:{quiet:'Subtle',strong:'Bold'}}}});c.states=[];c.bindings.figma={anchors:{fileKey:null,componentSetKey:null}};c.anatomy.root={layout:{display:'inline-flex',direction:'row',align:'center'},parts:c.anatomy.root.parts};c.anatomy.root.layoutByProp={prop:'tone',map:{strong:{direction:'column'}}};c.anatomy.root.parts!.loadingSpinner={shape:{kind:'ellipse',width:14,height:14},tokens:{'background-color':'{surface}'},visibleWhen:{prop:'loading'},animation:'spin'};return c;}
@@ -30,13 +32,55 @@ async function stateful(){
  const result=convert(n.dump),back=ContractSchema.parse(result.contract);
  return {...n,back,result,convert,values,renderer};
 }
+test('disabled drawing preserves source, nested token substitutions and replay identity',async()=>{
+ const c=fixture();c.states=['disabled'];c.bindings.figma.statePreviews=true;
+ c.anatomy.root.parts!.label.states={disabled:{color:'{palette.{tone}.foreground}'}};
+ const input=c.props.find(p=>p.name==='disabled')!;input.bindings.figma.property='Unavailable';
+ const before=JSON.stringify(c),drawn=nativeDisabledDrawing(c);
+ assert.equal(JSON.stringify(c),before);assert.deepEqual(drawn.states,[]);assert.equal(drawn.bindings.figma.statePreviews,undefined);
+ assert.deepEqual(drawn.anatomy.root.parts!.label.tokensByProp,[{prop:'disabled',map:{true:{color:'{palette.{tone}.foreground}'}}}]);
+ assert.equal(drawn.props.find(p=>p.name==='disabled')!.bindings.figma.property,'Unavailable');assert.deepEqual(nativeDisabledDrawing(drawn),drawn);ContractSchema.parse(drawn);
+ const plain=fixture();assert.equal(nativeDisabledDrawing(plain),plain);
+ const {c:source,back,renderer,values}=await stateful(),bytes=JSON.stringify(source);
+ renderer.compileComponentData(source,new Map([[source.id,source]]));assert.equal(JSON.stringify(source),bytes);assert.equal(nativeDisabledDrawing(back),back);
+ const passive=structuredClone(source);passive.semantics={element:'div'};assert.equal(nativeDisabledDrawing(passive),passive);
+ const plainEngine=createFigmaEngine({tokens:values,icons}),scope=new Map([[passive.id,passive]]);
+ assert.deepEqual(renderer.compileComponentData(passive,scope),plainEngine.compileComponentData(passive,scope));
+});
+test('disabled drawing refuses competing paint and input mappings before mutating a contract',()=>{
+ for(const change of [(c:any)=>c.anatomy.root.statesByProp=[{prop:'tone',state:'disabled',map:{quiet:{opacity:'{fade}'}}}],
+  (c:any)=>c.anatomy.root.declaredStates={disabled:{opacity:'.5'}},(c:any)=>c.anatomy.root.stylesWhen=[{prop:'disabled',styles:{opacity:'.7'}}],
+  (c:any)=>c.anatomy.root.tokensByProp={prop:'disabled',map:{true:{opacity:'{other}'}}},(c:any)=>c.anatomy.root.literalsByProp=[{prop:'disabled',map:{true:{opacity:'.7'}}}],
+  (c:any)=>c.anatomy.root.tokensByCombination=[{props:['disabled','tone'],rows:[]}],(c:any)=>c.anatomy.root.literalsByCombination=[{props:['disabled','tone'],rows:[]}],
+  (c:any)=>c.bindings.figma.statePreviewRows=[{state:'disabled',props:{}}],(c:any)=>c.props.find((p:any)=>p.name==='disabled').default=true,
+  (c:any)=>c.props.find((p:any)=>p.name==='disabled').bindings.figma.values={false:'Ready',true:'Blocked'},
+  (c:any)=>c.props.find((p:any)=>p.name==='disabled').bindings.code.values={true:false,false:true},
+  (c:any)=>c.props.find((p:any)=>p.name==='disabled').name='blocked',
+  (c:any)=>c.props.find((p:any)=>p.name==='disabled').bindings.code.prop='isDisabled']){
+  const c=fixture();c.states=['disabled'];c.bindings.figma.statePreviews=true;c.anatomy.root.states={disabled:{opacity:'{fade}'}};change(c);const before=JSON.stringify(c);
+  assert.throws(()=>engine.compileComponentData(c,new Map([[c.id,c]])),/NATIVE_DISABLED_DRAWING_UNSUPPORTED/);assert.equal(JSON.stringify(c),before);
+ }
+ for(const patch of [{literals:{opacity:'1'}},{declared:{opacity:'1'}},{literalsByProp:[{prop:'tone',map:{strong:{opacity:'1'}}}]},
+  {stylesWhen:[{prop:'loading',styles:{opacity:'1'}}]},
+  {tokensByCombination:[{props:['tone','other'],rows:[{values:['strong','a'],tokens:{opacity:'{other}'}}]}]},
+  {literalsByCombination:[{props:['tone','other'],rows:[{values:['strong','a'],literals:{opacity:'1'}}]}]}]){
+  const c=fixture();c.states=['disabled'];c.anatomy.root.states={disabled:{opacity:'{fade}'}};Object.assign(c.anatomy.root,patch);const before=JSON.stringify(c);
+  assert.throws(()=>nativeDisabledDrawing(c),/disabled paint precedence/);assert.equal(JSON.stringify(c),before);
+ }
+ const shorthand=fixture();shorthand.states=['disabled'];shorthand.anatomy.root.states={disabled:{'border-color':'{surface}'}};shorthand.anatomy.root.tokens={'border-top-color':'{surface}'};
+ assert.throws(()=>nativeDisabledDrawing(shorthand),/disabled paint precedence/);
+});
 test('state previews retain their measured styles and declared hit target through the production importer',async t=>{
  const {c,dump,back,result,values}=await stateful();
- assert.equal(dump.variants.length,14);assert.deepEqual(back.states,c.states);assert.deepEqual(back.props,nativeButtonStamp(c)!.props);
+ const drawn=nativeDisabledDrawing(c);
+ assert.equal(dump.variants.length,12);assert.deepEqual(back.states,['hover','focus-visible']);assert.deepEqual(back.props,nativeButtonStamp(drawn)!.props);
+ assert.deepEqual(duplicateCaseKeys(deriveCases({[dump.setName]:dump},back,back.name)),[]);
+ assert(dump.variants.filter((v:any)=>v.variantProperties.Disabled==='True').every((v:any)=>v.opacity===.4));
+ assert.deepEqual(back.anatomy.root.stylesWhen,[{prop:'disabled',styles:{opacity:'0.4'}}]);
  assert.equal(back.a11y?.minHitArea,44);assert.equal(back.a11y?.focusVisible,true);
  assert.deepEqual(back.anatomy.root.statesByProp,[{prop:'tone',state:'hover',map:{quiet:{'background-color':'{palette.quiet.hover}'},strong:{'background-color':'{palette.strong.hover}'}}}]);
  assert.equal(back.anatomy.root.states?.['focus-visible']?.['outline-color'],'{focus}');
- assert.deepEqual(nativeButtonStamp(back),nativeButtonStamp(c));
+ assert.deepEqual(nativeButtonStamp(back),nativeButtonStamp(drawn));
  const {figma,root}=createFigmaMock(),context=vm.createContext({figma,console:{log(){},warn(){},error(){}}});
  const replayTokens={...values,primitives:{...values.primitives,...result.mintedTokens?.tree}},replay=createFigmaEngine({tokens:replayTokens,icons,conventions:new Set(['native-button-inputs'])});
  for(const script of [replay.buildTokensScript(null),replay.buildComponentScript(back,new Map([[back.id,back]]))])await vm.runInContext(`(async()=>{${script}\n})()`,context);

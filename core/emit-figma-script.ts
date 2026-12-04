@@ -43,6 +43,7 @@ import { materializeFlowRows, type GridFlowRows } from './grid-flow-rows.js';
 import { prepareNativeContractComparison, nativeContractComparisonRuntime, type NativeContractComparisonInput, type NativeContractSampleIdentity } from './native-contract-comparison.js';
 import { buttonStamp, buttonRetirementGuard, type ButtonStamp } from './figma-button-behavior.js';
 import {nativeButtonStamp,nativeButtonRetirementGuard,type NativeButtonStamp} from './figma-native-button.js';
+import {nativeDisabledDrawing} from './figma-native-button-drawing.js';
 import {checkableStamp,checkableRetirementGuard} from './figma-checkable-behavior.js';
 import { codeValueAxes, type CodeValueAxes } from './figma-code-values.js';
 import { componentLookupValue } from './code-values.js';
@@ -6853,6 +6854,7 @@ function compileComponentData(contract: Contract, byId: Map<string, Contract>, p
 }
 
 function compileComponentDataInner(contract: Contract, byId: Map<string, Contract>, permit?:typeof boundPaintPermit): ComponentData {
+  if(input.conventions?.has('native-button-inputs'))contract=nativeDisabledDrawing(contract);
   const retainedNativeButton=input.conventions?.has('native-button-inputs')?nativeButtonStamp(contract,byId):undefined;
   if(retainedNativeButton)contract={...contract,props:retainedNativeButton.props};
   const seenButtonPolicy = new Set<string>();
