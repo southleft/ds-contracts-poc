@@ -30,7 +30,6 @@
     "build": "npm run tokens && npm run schema && npm run generate",
     "typecheck": "tsc --noEmit",
     "storybook": "storybook dev -p 6006",
-    "figma:plan": "tsx scripts/generate-figma.ts",
     "parity": "tsx parity/diff.ts",
     "eval": "tsx evals/run.ts",
     "plugin:zip": "node scripts/build-plugin-zip.mjs",

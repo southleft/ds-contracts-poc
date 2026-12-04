@@ -96,7 +96,7 @@
  *     examples/<lib>/figma/00-tokens.figma.js for each example library. The
  *     committed scripts carry a WRONG-FILE guard on the anchored fileKey; re-
  *     emit into a scratch directory with FIGMA_FILE_KEY=byMp6lt0Ij9b2QbkDGFwBh
- *     (`npm run figma:plan` for first-party; each library's documented
+ *     (`node --import tsx scripts/generate-figma.ts` for first-party; each library's documented
  *     `figma:fresh` rebuild recipe) and run THOSE bytes — never commit the
  *     re-emitted scripts, never edit the committed ones.
  *  3. SET PER CONTRACT — for every manifest row, in manifest order, run the

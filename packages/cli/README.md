@@ -629,3 +629,28 @@ not a matching four-package distribution or a Figma companion installation.
 
 See the repository [release process](../../docs/27-release-process.md) for pack
 verification, publication approvals, provenance expectations, and rollback.
+
+### Synchronize a shared source change
+
+After one reviewed member token apply (or a declared local token edit), call
+`review_library_sync` with a new stable `operation` name. It reports changed
+physical files and every registered reader that needs refreshing. A shared file
+can affect more members than one token's declared consumers. Review that scope,
+then call `sync_library` with the returned `operation` and `digest` until its
+status is `synchronized`. Each call advances at most one member. On a known
+failure, repeat with `retry` set to that member ID; completed members retain their
+accepted native identity and are not recreated. `library_sync_status` reads the
+saved progress. Unknown native writes and cleanup failures refuse retry.
+
+This uses the existing token-refresh path. Known non-token source changes refuse
+before epoch acceptance; finish their existing source-review workflow first.
+Unsupported token values still refuse in the engine; an incompatible accepted
+epoch requires a new session rather than silently replacing partial work.
+The epoch pins all declared current inputs, imported capture inputs, runtime,
+and outside prerequisite receipts. Restore those inputs before retrying a stale
+epoch; do not silently replace partial work. An incomplete epoch blocks other
+member operations except inspection/status, including `read_component_changes`
+because that read replaces session review receipts. A later edit or restoration
+uses a new reviewed operation after completion. Historical completion does not
+check later canvas edits. Source apply happens once; synchronization does not
+repeat it or merge separate native variable collections.

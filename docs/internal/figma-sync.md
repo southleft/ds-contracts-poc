@@ -6,7 +6,7 @@ How the same contracts that generate code also generate — and will continuousl
 
 ## Phase 2 results (executed July 3, 2026)
 
-`npm run figma:plan` (`scripts/generate-figma.ts`) reads `tokens/` + `contracts/` and emits deterministic Plugin API scripts into `figma-sync/`. Those scripts are **transport-agnostic** — they run unchanged through any tool that executes Plugin API JS in the file. This run used the official Figma MCP's `use_figma` (the figma-console session had dropped); replaying them through figma-console's `figma_execute` is equivalent.
+`node --import tsx scripts/generate-figma.ts` (`scripts/generate-figma.ts`) reads `tokens/` + `contracts/` and emits deterministic Plugin API scripts into `figma-sync/`. Those scripts are **transport-agnostic** — they run unchanged through any tool that executes Plugin API JS in the file. This run used the official Figma MCP's `use_figma` (the figma-console session had dropped); replaying them through figma-console's `figma_execute` is equivalent.
 
 | Script | Result |
 |---|---|
@@ -108,4 +108,4 @@ For whole-library operations (fresh-file rebuild, mass re-sync), pasting scripts
 1. `npm run figma:serve` — serves `figma-sync/` locally with the runner manifest (tokens → batches → arrange) and a result sink.
 2. Press **Run all scripts** in the target file. The runner executes every script in dependency order (each SHA-256-verified against the manifest, refusing on mismatch), stops on first failure, streams per-script progress into the window, and POSTs per-script results to `figma-sync/.runner-result.json`.
 
-To target a fresh file, regenerate scripts with the guard retargeted: `FIGMA_FILE_KEY=<newFileKey> npm run figma:plan`. The 2026-07-06 fresh-file rebuild ran this way end to end (see docs/07 live checks).
+To target a fresh file, regenerate scripts with the guard retargeted: `FIGMA_FILE_KEY=<newFileKey> node --import tsx scripts/generate-figma.ts`. The 2026-07-06 fresh-file rebuild ran this way end to end (see docs/07 live checks).
