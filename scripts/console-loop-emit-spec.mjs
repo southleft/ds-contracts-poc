@@ -84,6 +84,6 @@ export function sha256(src) {
 }
 
 /** The gitignored rebuild target (see .gitignore: "regenerate with npm run
- *  console-loop:emit"). Anything the probe would read from under here is a
+ *  node --import tsx scripts/emit-console-loop-figma.ts"). Anything the probe would read from under here is a
  *  machine-local fact, never a committed one. */
 export const EMITTED_DIR = "parity/receipts/console-loop/emitted/";

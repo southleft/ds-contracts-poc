@@ -435,3 +435,10 @@ test('a hug-width row root also seeds its empty content slot above exact zero (Â
   assert.equal(comp.layoutMode, 'HORIZONTAL');
   assert.equal(comp.children![0].width, 0.01);
 });
+
+test('explicit div content wrappers own parent stretch without styling their caller children',async t=>{
+ const c=seed();delete c.anatomy.root.slot;c.anatomy.root.parts={body:{element:'div',slot:{name:'children'},layout:{display:'flex',direction:'column',alignSelf:'stretch'},literals:{height:'64px'}}};
+ const errors:string[]=[];validateContract(c,new Map([[c.id,c]]),errors,new Map());assert.deepEqual(errors,[]);assert.equal(compile(c).variants[0].spec.children![0].type,'slot');
+ for(const mutate of [(c:Contract)=>delete c.anatomy.root.parts!.body.element,(c:Contract)=>c.anatomy.root.parts!.body.element='section',(c:Contract)=>c.anatomy.root.parts!.body.declared={position:'absolute'},(c:Contract)=>c.anatomy.root.layout!.wrap=true]){const bad=structuredClone(c);mutate(bad);const errors:string[]=[];validateContract(bad,new Map([[bad.id,bad]]),errors,new Map());assert(errors.some(e=>e.includes('cross-axis-stretch-owner-unqualified')));}
+ const browser=await chromium.launch();t.after(()=>browser.close());for(const inline of [false,true]){const out=inline?{...emitReactInline(c,{tokens,icons:new Map(),contracts:new Map([[c.id,c]])}),css:''}:emitReact(c,{tokens:new Set(flattenTokens(primitives).keys()),icons:new Map(),contracts:new Map([[c.id,c]])}),page=await browser.newPage();await mountGenerated(page,c.name,out.tsx,out.css);await page.addStyleTag({content:':root{--gap8:8px}'});await page.evaluate('window.renderSubject({children:"Content"})');const host=page.locator('#root > div > div');assert.equal(await host.evaluate(n=>getComputedStyle(n).alignSelf),'stretch');assert.equal(await host.evaluate(n=>n.getBoundingClientRect().width),284);await page.close();}
+});

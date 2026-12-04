@@ -135,6 +135,7 @@ export function inspectProfile(P, root) {
     const file = P.component.behaviorContract;
     parent.authoredBehavior = { source: { path: file, sha256: fileHash(local(file)) }, declaration: read(file), captureProps: P.capture.props ?? {} };
     const authored = authoredBehavior(parent, P.appearance);
+    for(const [key,ref]of Object.entries(authored?.semantics.nativeDisclosure?.context??{}))assert(tokens[ref.slice(1,-1)]?.type===(key==='color'?'color':'dimension'),'missing source-owned content token');
     if(authored?.semantics.nativeTextInput?.sourceValueInk)assert(tokens[authored.semantics.nativeTextInput.sourceValueInk.slice(1,-1)]?.type==='color','missing source-owned value ink token');
     if (P.appearance.preview || P.appearance.variants.some(v => v.captureState !== undefined)) assert(authored?.semantics.nativeButton, 'state capture requires a native button declaration');
   }

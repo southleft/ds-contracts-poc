@@ -43,7 +43,7 @@
  *
  * COMMITTED INPUTS ONLY (2026-08-22). The first-party lane's own scripts live
  * under parity/receipts/console-loop/emitted/, a gitignored rebuild target, and
- * the receipts name wave numbers that `npm run console-loop:emit` no longer
+ * the receipts name wave numbers that `node --import tsx scripts/emit-console-loop-figma.ts` no longer
  * produces — so for 13 stems the EXPECTED side existed on one machine and not
  * on a clean clone (18 in-sync locally, 5 on CI; the eval was red from
  * 2026-08-13). The probe now NEVER reads that directory: for any receipt whose

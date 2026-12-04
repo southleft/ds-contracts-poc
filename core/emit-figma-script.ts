@@ -1,3 +1,4 @@
+import {nativeDisclosureStamp,disclosureCanvas,nativeDisclosureRetirementGuard} from './figma-native-disclosure.js';
 import {nativeTextInputStamp,nativeTextInputRetirementGuard} from './figma-native-text-input.js';
 import {compileNativeFillStack,NATIVE_FILL_STACK_RUNTIME,type NativeFillStack} from './native-fill-stack.js';
 import {inheritedNestedDrawingInk} from './nested-drawing-ink.js';
@@ -885,7 +886,7 @@ export interface ComponentData {
    *  "interactive". A wrong element is worse than a missing one: it changes
    *  what the generated component IS. Omitted when the contract declares no
    *  semantics, so a set drawn elsewhere keeps the inference. */
-  semantics?: { element?: string; role?: string } & Partial<ButtonStamp> & {nativeButton?:NativeButtonStamp;nativeTextInput?:ReturnType<typeof nativeTextInputStamp>};
+  semantics?: { element?: string; role?: string } & Partial<ButtonStamp> & {nativeButton?:NativeButtonStamp;nativeTextInput?:ReturnType<typeof nativeTextInputStamp>;nativeDisclosure?:ReturnType<typeof nativeDisclosureStamp>};
   /** Figma property name → the CONTRACT's prop name for it. Figma carries the
    *  design-facing spelling ("Content"), the contract carries the code-facing
    *  one ("children"), and nothing on the canvas relates the two — so the
@@ -6864,6 +6865,8 @@ function compileComponentDataInner(contract: Contract, byId: Map<string, Contrac
   if(retainedNativeButton)contract={...contract,props:retainedNativeButton.props};
   const retainedNativeTextInput=input.conventions?.has('native-text-input')?nativeTextInputStamp(contract,byId):undefined;
   if(retainedNativeTextInput)contract={...contract,props:retainedNativeTextInput.bindings.props};
+  const retainedDisclosure=input.conventions?.has('native-disclosure')?nativeDisclosureStamp(contract,byId):undefined;
+  if(retainedDisclosure)contract=disclosureCanvas(contract,retainedDisclosure);
   const seenButtonPolicy = new Set<string>();
   const validateButtonPolicy = (c: Contract): void => {
     if (seenButtonPolicy.has(c.id)) return;
@@ -8014,6 +8017,7 @@ function compileComponentDataInner(contract: Contract, byId: Map<string, Contrac
             ...buttonStamp(contract),
             ...(retainedNativeButton?{nativeButton:retainedNativeButton}:{}),
             ...(retainedNativeTextInput?{nativeTextInput:retainedNativeTextInput}:{}),
+            ...(retainedDisclosure?{nativeDisclosure:retainedDisclosure}:{}),
             ...(input.conventions?.has("native-checkable-behavior") && checkableStamp(contract, byId) ? {checkable:checkableStamp(contract, byId)} : {}),
             ...(contract.semantics.element ? { element: contract.semantics.element } : {}),
             ...(contract.semantics.role && !retainedNativeButton ? { role: contract.semantics.role } : {}),
@@ -11902,7 +11906,7 @@ ${opts.nativeComparisons ? NATIVE_COMPARISONS_RUNTIME : ''}async function syncOn
       key: existing.key,
     };
   }
-${buttonRetirementGuard(datas.some(d => !!d.semantics?.button))}${checkableRetirementGuard()}${nativeButtonRetirementGuard()}${nativeTextInputRetirementGuard()}${opts.propertyAmends ? '  return await amendInstanceProperties(existing,C,INSTANCE_PROPERTY_AMENDS.find(p=>p.before.contractId===C.contractId));\n' : ''}  // Retiring/renaming an internal omission option must not leave its retained
+${buttonRetirementGuard(datas.some(d => !!d.semantics?.button))}${checkableRetirementGuard()}${nativeButtonRetirementGuard()}${nativeTextInputRetirementGuard()}${nativeDisclosureRetirementGuard()}${opts.propertyAmends ? '  return await amendInstanceProperties(existing,C,INSTANCE_PROPERTY_AMENDS.find(p=>p.before.contractId===C.contractId));\n' : ''}  // Retiring/renaming an internal omission option must not leave its retained
   // history eligible to become a public enum option. Refuse before ANY writes
   // to this target. A new lineage is required; owner history is never deleted.
   if (existing) {

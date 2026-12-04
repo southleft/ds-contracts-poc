@@ -11,7 +11,7 @@
  * parity/receipts/console-loop/emitted/NN-<stem>.js, which .gitignore names a
  * rebuild target. Each `components/<stem>.json` receipt records the script
  * that built its cell by that path — and 12 of the 13 pinned stems name a
- * wave number that `npm run console-loop:emit` no longer produces (the receipt
+ * wave number that `node --import tsx scripts/emit-console-loop-figma.ts` no longer produces (the receipt
  * says 04-button.js; today's manifest says 06-button.js). So the probe's
  * EXPECTED side for those 13 stems was readable only on the one machine that
  * still had the leftover files: 18 in-sync there, 5 on a clean clone. The
@@ -67,7 +67,7 @@ const tokensAbs = path.join(ROOT, tokensRel);
 if (!existsSync(tokensAbs)) missing.push(`(lane tokens) -> ${tokensRel}`);
 if (missing.length) {
   console.error(
-    `✖ refusing to mint: ${missing.length} receipt(s) name an emit script that is not on this machine — run \`npm run console-loop:emit\` on the machine that built the cells, or re-pin the receipts to the scripts that exist:\n  ${missing.join("\n  ")}`,
+    `✖ refusing to mint: ${missing.length} receipt(s) name an emit script that is not on this machine — run \`node --import tsx scripts/emit-console-loop-figma.ts\` on the machine that built the cells, or re-pin the receipts to the scripts that exist:\n  ${missing.join("\n  ")}`,
   );
   process.exit(1);
 }
