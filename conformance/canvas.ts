@@ -242,7 +242,7 @@ export async function roundTrip(c: CaseEntry, verbose = false): Promise<CanvasMe
   const ch = c.observable.channel;
   const outDir = path.join(OUT_ROOT, outDirFor(c.id));
   const seedPath = path.join(HERE, 'seeds', `${c.id}.contract.json`);
-  if (!existsSync(seedPath)) throw new Error(`${c.id}: no seed at ${path.relative(REPO, seedPath)} — run npm run conformance:build`);
+  if (!existsSync(seedPath)) throw new Error(`${c.id}: no seed at ${path.relative(REPO, seedPath)} — run node --import tsx conformance/build.ts`);
   const contract = readJson<Record<string, unknown>>(path.join(outDir, 'enriched.contract.json'));
   const ext = readJson<{ mintedTokens?: Record<string, unknown> }>(path.join(outDir, 'enriched.extension.json'));
   const dtcgNested = readJson<Record<string, unknown>>(path.join(HERE, 'tokens', 'conformance.dtcg.json')) ?? {};

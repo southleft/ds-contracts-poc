@@ -44,3 +44,18 @@ test('disclosure refuses unsupported ownership, changed native metadata and inco
  for(const change of [(c:any)=>body(c).content={prop:'title'},(c:any)=>delete body(c).visibleWhen,(c:any)=>c.props.pop()]){const bad=structuredClone(projected);change(bad);const before=JSON.stringify(bad);assert.throws(()=>restoreNativeDisclosure(bad,retained,corpus));assert.equal(JSON.stringify(bad),before);}
  assert.throws(()=>restoreNativeDisclosure(structuredClone(projected),retained),/token unavailable/);const restored=structuredClone(projected);restoreNativeDisclosure(restored,retained,corpus,new Map(),true);const child:any={id:'child',semantics:{element:'span'},anatomy:{root:{}}};restored.anatomy.root.parts!.trigger.parts!.extra={component:{id:'child'}};const proposals=[{setName:dump.setName,contract:restored,notes:[]}],map=new Map([['child',child]]);assert.doesNotThrow(()=>settleInteractiveContent(proposals,map));assert.throws(()=>settleInteractiveContent(proposals,new Map()),/DEPENDENCY_UNRESOLVED/);assert.throws(()=>settleInteractiveContent([{...proposals[0],childStubs:[child]}],map),/DEPENDENCY_UNRESOLVED/);child.semantics.element='button';assert.throws(()=>settleInteractiveContent(proposals,map),/interactive child/);
 });
+
+
+test('observed disclosure text family is retained without a global fallback',async()=>{
+ const {dump}=await native(),before=JSON.stringify(dump),result=proposeFromDump(dump,options),back=ContractSchema.parse(result.contract);
+ assert.equal(back.anatomy.root.parts!.trigger.parts!.titleText.declared?.['font-family'],'Inter');
+ assert.deepEqual(proposeFromDump(dump,options),result);assert.equal(JSON.stringify(dump),before);
+ const retained=readNativeDisclosure(dump,true)!,projected=structuredClone(back);delete projected.events;delete body(projected).slot;
+ const title=(c:any)=>c.anatomy.root.parts.trigger.parts.titleText;
+ for(const mutate of [(c:any)=>title(c).declared['font-family']='Roboto',(c:any)=>title(c).declared['font-family']='',(c:any)=>title(c).tokens['font-family']='{font.other}',(c:any)=>title(c).literals={'font-family':'inherit'},(c:any)=>title(c).declaredStates={hover:{'font-family':'Roboto'}},(c:any)=>{delete title(c).declared['font-family'];c.anatomy.root.declared={'font-family':'Roboto'};}]){
+  const bad=structuredClone(projected);mutate(bad);const original=JSON.stringify(bad);assert.throws(()=>restoreNativeDisclosure(bad,retained,corpus),/projected text font|Declared value must/);assert.equal(JSON.stringify(bad),original);
+ }
+ const consistent=structuredClone(projected);restoreNativeDisclosure(consistent,retained,corpus);assert.equal(title(consistent).declared['font-family'],'Inter');
+ const inherited=structuredClone(projected);delete title(inherited).declared['font-family'];inherited.anatomy.root.declared={'font-family':'Inter'};restoreNativeDisclosure(inherited,retained,corpus);assert.equal(title(inherited).declared['font-family'],undefined);assert.equal(inherited.anatomy.root.declared['font-family'],'Inter');
+ for(const family of ['',undefined,'Roboto']){const bad=structuredClone(dump);let changed=false;function change(n:any){if(n.text&&!changed){if(family===undefined)delete n.text.fontFamily;else n.text.fontFamily=family;changed=true;}for(const child of n.children??[])change(child);}change(bad.variants[0]);assert(changed);assert.throws(()=>readNativeDisclosure(bad,true),/captured content font unavailable|content font ambiguity/);}
+});

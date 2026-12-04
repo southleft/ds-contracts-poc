@@ -56,7 +56,19 @@ export function restoreNativeDisclosure(c:Contract,retained:ReturnType<typeof re
  if(!retained)return;const {raw}=retained,next=structuredClone(c);if(next.semantics.element!=='div'||next.events?.length)return fail('projected root');
  const content=at(next,raw.content);if(content.parts||content.content||content.slot||content.component||content.icon||stable(content.visibleWhen)!==stable({prop:raw.event.toggles!.prop,equals:raw.event.toggles!.between[1]}))return fail('projected content');
  const surrogate=disclosureSurrogate(next,raw.trigger,raw.content);restoreNativeButton(surrogate,retained.retained,byId,defer);next.props=surrogate.props;
- for(const b of raw.bindings.parts){let p=next.anatomy.root;for(const key of b.path.slice(1)){p=p.parts?.[key]!;if(!p)return fail('projected part');}const {path,...patch}=b;Object.assign(p,structuredClone(patch));}
+ // Preserve observed text ownership under this profile; do not widen the shared font fallback.
+ const retainFamily=(path:string[])=>{
+  let p=next.anatomy.root,family:string|undefined;
+  const mentions=(v:unknown):boolean=>!!v&&typeof v==='object'&&Object.entries(v).some(([k,x])=>['font-family','font','all'].includes(k)||mentions(x));
+  for(let i=0;i<path.length;i++){
+   if(i)p=p.parts![path[i]];
+   if(p.tokens?.['font-family']!==undefined||p.literals?.['font-family']!==undefined||[p.tokens,p.literals,p.declared].some(h=>h&&['font','all'].some(k=>Object.hasOwn(h,k)))||['states','declaredStates','statesByProp','tokensByProp','literalsByProp','tokensByCombination','literalsByCombination','stylesWhen'].some(k=>mentions((p as any)[k])))return fail('projected text font');
+   if(p.declared?.['font-family']!==undefined)family=p.declared['font-family'];
+  }
+  if(family!==undefined&&family!==retained.fontFamily)return fail('projected text font');
+  if(family===undefined)p.declared={...p.declared,'font-family':retained.fontFamily};
+ };
+ for(const b of raw.bindings.parts){let p=next.anatomy.root;for(const key of b.path.slice(1)){p=p.parts?.[key]!;if(!p)return fail('projected part');}const {path,...patch}=b;Object.assign(p,structuredClone(patch));if(b.content)retainFamily(path);}
  for(const [channel,ref]of Object.entries(raw.context)){const token=ref.slice(1,-1),value=corpus?.has(token)?corpus.resolveLiteral(token):undefined;if(channel==='color'?!/^#[0-9a-f]{6}$/i.test(String(value)):!/^\d+(?:\.\d+)?px$/.test(String(value))||Number.parseFloat(String(value))<=0)return fail('source content token unavailable');}
  next.events=[structuredClone(raw.event)];at(next,raw.trigger).element='button';content.element='div';content.slot={name:'children',acceptsMode:'open'};content.tokens={...content.tokens,...raw.context};content.declared={...content.declared,'font-family':retained.fontFamily};
  const parsed=ContractSchema.parse(next);if(stable(nativeDisclosureStamp(parsed,byId,!defer))!==stable(raw))return fail('changed declaration');Object.assign(c,parsed);restored.add(c);
