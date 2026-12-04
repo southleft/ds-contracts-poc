@@ -157,14 +157,6 @@ const EXCLUDED: Record<string, string> = {
   "root:mint:code:check":
     "Superseded surface kept for the code-side mint path; core/mint-check.ts (mint:check, full lane) " +
     "is the gate the minting invariants are pinned in. Listed here so its absence is visible.",
-  "root:fidelity:uui:fresh":
-    "Byte-compares renders/fidelity.json against a re-derivation whose kernel runs canvas drawImage " +
-    "resampling inside Chromium, so its byte-identity across OSes is UNVERIFIED (catalog-visual keeps " +
-    "a separate baseline.linux.json for exactly this class of platform-sensitive score). Verified " +
-    "0-exit and drift-detecting on the recording platform (macOS arm64, 5.4s); it joins the " +
-    "catalog-visual lane the moment one Linux run reproduces the committed table byte-for-byte. The " +
-    "per-set fidelity FLOORS are already CI-enforced in the fast lane: accuracy:check reads the same " +
-    "committed fidelity.json and holds each set's mean above baseline minus 0.3.",
 };
 
 /** Tracked tests intentionally outside CI need a durable, file-specific reason. */

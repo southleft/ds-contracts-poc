@@ -16,6 +16,7 @@ export async function planLibrary(config, input) {
   const members = new Map(), targets = new Set();
   for (const component of input.components) {
     keys(component, ['id', 'tokenIds', 'profile', 'x', 'y', 'requires']);
+    assert(component.id !== 'library', 'reserved-library-component: library');
     assert(slug(component.id) && !members.has(component.id), 'duplicate-or-invalid-library-component');
     const p = component.profile;
     assert(object(p) && p.component?.id === component.id && !Object.hasOwn(p, 'system') && !Object.hasOwn(p, 'tokens') && !Object.hasOwn(p, 'figma') && object(p.capture) && !Object.hasOwn(p.capture, 'font'), 'library-shared-input-override');

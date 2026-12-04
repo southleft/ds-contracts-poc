@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { planLibrary, canonical } from './library-plan.mjs';
+import { createLibrarySession, executionTools } from './library-session.mjs';
 const assert = (ok, message) => { if (!ok) throw Error(message); };
 const hash = value => createHash('sha256').update(value).digest('hex');
 const read = file => {
@@ -11,6 +12,7 @@ const read = file => {
 };
 const schema = properties => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
 export const libraryTools = [
+  ...executionTools,
   { name: 'review_library_registration', description: 'Review a declared library: one shared system/font/token map, explicit member tokenIds and placements. Member profiles omit shared system/tokens/figma/capture.font. Validates explicit member prerequisite IDs; does not infer relationships from filenames. Does not execute source or write Figma.', inputSchema: schema({ library: { type: 'object', properties: { version: { const: 1 }, id: { type: 'string' }, name: { type: 'string' }, shared: { type: 'object', description: 'system, tokens, font, figma {fileKey,page}' }, components: { type: 'array', items: { type: 'object', description: 'id, tokenIds, profile, x, y, requires' } } }, required: ['version', 'id', 'name', 'shared', 'components'], additionalProperties: false } }) },
   { name: 'register_library', description: 'Save the exact reviewed library digest after rechecking all source inputs. Immutable declarations only: no capture, conversion or Figma write.', inputSchema: schema({ digest: { type: 'string', pattern: '^[a-f0-9]{64}$' } }) },
   { name: 'library_status', description: 'Read the saved library inventory and identify inputs changed since registration. Registration is not capture or conversion success.', inputSchema: schema({}) },
@@ -19,7 +21,7 @@ export const libraryTools = [
 export function createLibraryRegistry(config, componentWorkflow) {
   config = { ...config, root: fs.realpathSync(config.root), session: fs.existsSync(config.session) ? fs.realpathSync(config.session) : path.join(fs.realpathSync(path.dirname(path.resolve(config.session))), path.basename(config.session)) };
   const directory = config.session + '.library';
-  let draft, approved, closed = false, epoch = 0;
+  let execution, draft, approved, closed = false, epoch = 0;
   const saved = () => {
     assert(fs.realpathSync(directory) === directory, 'library-directory-changed');
     const value = JSON.parse(read(path.join(directory, 'library.json')));
@@ -38,18 +40,22 @@ export function createLibraryRegistry(config, componentWorkflow) {
     return [{ component: member.id, file: input.file }];
   }));
   return {
-    cancel: async () => { epoch++; draft = undefined; await componentWorkflow.cancel(); },
-    close: async () => { closed = true; epoch++; draft = undefined; await componentWorkflow.close(); },
+    cancel: async () => { epoch++; draft = undefined; try { await execution?.cancel(); } finally { await componentWorkflow.cancel(); } },
+    close: async () => { closed = true; epoch++; draft = undefined; try { await execution?.close(); } finally { await componentWorkflow.close(); } },
     async call(name, args = {}) {
       assert(!closed, 'library-host-closed');
       const tool = libraryTools.find(t => t.name === name);
       if (!tool) return componentWorkflow.call(name, args);
       assert(!approved || fs.existsSync(directory), 'registered-library-missing: restore it or use a new session');
-      assert(args && typeof args === 'object' && !Array.isArray(args) && Object.keys(args).every(k => Object.hasOwn(tool.inputSchema.properties, k)) && tool.inputSchema.required.every(k => Object.hasOwn(args, k)), 'invalid-library-arguments');
+      assert(args && typeof args === 'object' && !Array.isArray(args) && Object.keys(args).every(k => Object.hasOwn(tool.inputSchema.properties, k)) && (tool.inputSchema.required ?? []).every(k => Object.hasOwn(args, k)), 'invalid-library-arguments');
+      if (executionTools.some(t => t.name === name)) {
+        assert(fs.existsSync(directory), 'library-registration-required');
+        execution ??= createLibrarySession(config, saved); return execution.call(name, args);
+      }
       if (name === 'library_status') {
         if (!fs.existsSync(directory)) return { status: 'library-registration-required' };
         const { plan, digest } = saved();
-        return { status: 'registered-not-captured', digest, id: plan.id, name: plan.name, order: plan.order,
+        return { status: fs.existsSync(path.join(directory, '.execution-started')) ? 'registered-with-execution-record' : 'registered-not-captured', execution: fs.existsSync(path.join(directory, '.execution-started')) ? 'library_execution_status' : 'not-run', digest, id: plan.id, name: plan.name, order: plan.order,
           members: plan.members.map(m => ({ id: m.id, source: m.profile.source, variants: m.profile.appearance.variants.length, requires: m.requires, dependencies: m.profile.dependencies })),
           tokenConsumers: plan.tokenConsumers, inputReaders: plan.inputReaders, changedSinceRegistration: changes(plan), limits: plan.limits };
       }

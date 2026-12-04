@@ -1,16 +1,11 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { mkdirSync, rmdirSync, realpathSync, existsSync } from 'node:fs';
 import { serve } from './server.mjs';
 import { createRegisteredWorkflow, registrationTools } from './registration.mjs';
 import { createLibraryRegistry, libraryTools } from './library.mjs';
 
-export function acquireSession(session) {
-  mkdirSync(path.dirname(session), { recursive: true });
-  const lock = (existsSync(session) ? realpathSync(session) : path.join(realpathSync(path.dirname(session)), path.basename(session))) + '.mcp-lock';
-  try { mkdirSync(lock); } catch (error) { if (error.code === 'EEXIST') throw Error(`mcp-session-in-use: close its other MCP host; after a forced stop, verify no operation is running before removing ${lock}`); throw error; }
-  let held = true; return () => { if (held) { rmdirSync(lock); held = false; } };
-}
+import { acquireSession } from './lease.mjs';
+export { acquireSession } from './lease.mjs';
 
 export async function runMcp(args) {
   const flags = {};
