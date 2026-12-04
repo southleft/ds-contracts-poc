@@ -262,7 +262,7 @@ jobs:
         run: npm run react:native:declared:check
       - name: typecheck:recipe (the current recipe surface typechecks; frozen lineage files named, not edited)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: npm run typecheck:recipe
+        run: node scripts/typecheck-recipe.mjs
       - name: release-tag:check (AUD-U17 disposition — no premature RC tag locally or on origin until a release commit is named)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: npm run release-tag:check

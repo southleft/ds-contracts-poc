@@ -19,21 +19,24 @@ export const libraryTools = [
   { name: 'library_status', description: 'Read the saved library inventory and identify inputs changed since registration. Registration is not capture or conversion success.', inputSchema: schema({}) },
 ];
 
+export function readLibraryRegistration(config, approved) {
+  const directory=config.session+'.library';
+  assert(fs.realpathSync(directory) === directory, 'library-directory-changed');
+  const value = JSON.parse(read(path.join(directory, 'library.json')));
+  assert(value.digest === hash(canonical(value.plan)) && value.plan.root === config.root && value.plan.session === config.session, 'saved-library-mismatch');
+  if (approved) assert(value.digest === approved, 'registered-library-changed');
+  for (const member of value.plan.members) {
+    assert(/^[a-z0-9][a-z0-9-]{0,63}$/.test(member.id), 'invalid-saved-library-member');
+    assert(hash(read(path.join(directory, member.id + '.json'))) === hash(canonical(member.profile)), 'library-member-profile-changed');
+  }
+  return value;
+}
+
 export function createLibraryRegistry(config, componentWorkflow) {
   config = { ...config, root: fs.realpathSync(config.root), session: fs.existsSync(config.session) ? fs.realpathSync(config.session) : path.join(fs.realpathSync(path.dirname(path.resolve(config.session))), path.basename(config.session)) };
   const directory = config.session + '.library';
   let execution, draft, approved, closed = false, epoch = 0;
-  const saved = () => {
-    assert(fs.realpathSync(directory) === directory, 'library-directory-changed');
-    const value = JSON.parse(read(path.join(directory, 'library.json')));
-    assert(value.digest === hash(canonical(value.plan)) && value.plan.root === config.root && value.plan.session === config.session, 'saved-library-mismatch');
-    if (approved) assert(value.digest === approved, 'registered-library-changed');
-    for (const member of value.plan.members) {
-      assert(/^[a-z0-9][a-z0-9-]{0,63}$/.test(member.id), 'invalid-saved-library-member');
-      assert(hash(read(path.join(directory, member.id + '.json'))) === hash(canonical(member.profile)), 'library-member-profile-changed');
-    }
-    return value;
-  };
+  const saved = () => readLibraryRegistration(config,approved);
   if (fs.existsSync(directory)) approved = saved().digest;
   const changes = plan => plan.members.flatMap(member => member.inspection.registrationFiles.flatMap(input => {
     try { if (fs.realpathSync(input.file) === input.resolvedFile && input.resolvedFile.startsWith(config.root + path.sep) && hash(read(input.resolvedFile)) === input.sha256) return []; }

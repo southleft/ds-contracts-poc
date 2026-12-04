@@ -9,7 +9,7 @@
  * one. Their errors are NAMED here and tolerated — a receipt is not edited to
  * track checker evolution — while an error in a current file fails the gate.
  *
- *   npm run typecheck:recipe
+ *   node scripts/typecheck-recipe.mjs
  */
 import { spawnSync } from "node:child_process";
 

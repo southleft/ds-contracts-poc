@@ -406,6 +406,16 @@ native component adapter is available. A binding is not live native ownership pr
 Reference-bearing registrations pin the runtime before execution; incompatible older
 runtimes refuse instead of ignoring the reference declarations.
 
+For source-only engineering validation, use `roundtrip start --profile <registered-parent.json>
+--root <source-root> --out <new-session> --references <inspection-receipt>`. It reconstructs
+the coordinator's accepted child evidence, executes the original source, and checks the
+actual imported child, literal props and observed context before and after capture.
+The saved `reference-captured` state remains **native-adapter-pending**, with no Figma
+program. Retry an interrupted `reference-starting` session with the same arguments;
+changed child or parent inputs refuse. `roundtrip status --session <session>` rechecks
+the saved evidence. This is not a completed MCP composition or generated React result;
+native writes, source updates and return generation remain unavailable for this state.
+
 Use `library_component` with a registered `member`, existing `tool` name and its
 `arguments` to inspect, diagnose, read/review/apply/discard changes, synchronize code,
 or generate that member. Exact review digests still govern writes. Each member keeps
