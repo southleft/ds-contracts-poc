@@ -376,6 +376,19 @@ Their unobserved geometry is marked **can't compare** in `comparison.json`; the 
 reports its count separately. Native structure, bindings and template dimensions
 still undergo the same projection checks. React continues to own interaction behavior.
 
+## Library registration through MCP
+
+`review_library_registration` accepts a declared cohort with one `shared` system,
+token ownership map, font and Figma file/page. Each member supplies its `id`, selected
+`tokenIds`, component `profile`, placement (`x`, `y`) and explicit `requires` member
+IDs. Its profile omits the shared fields. The review returns the expanded profiles,
+input hashes, prerequisite order, token consumers and all physical input-file readers.
+Review those declarations and build commands, then `register_library` saves that digest
+atomically. `library_status` reports the inventory and inputs changed since registration.
+This foundation does not execute a library batch: registration is not capture success.
+Native collections remain scoped per component; shared source ownership does not imply
+deduplicated Figma variables. Existing single-component tools are unchanged.
+
 ## Figma-first MCP generation
 
 `generate_component_from_figma` works before source registration. Supply an operation
