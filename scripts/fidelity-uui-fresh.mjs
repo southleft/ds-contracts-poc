@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 // sidecar) via FIDELITY_RESCORE=committed, then byte-compares it against the
 // committed copy and refuses on drift. The render step itself is NOT
 // re-exercised here: a full render pass measures ~1.8 s/variant (~18 min over
-// 599 references), so rendering is exercised by `npm run fidelity:uui` only;
+// 599 references), so rendering is exercised by `npx tsx examples/untitled-ui/fidelity-score.mts` only;
 // this gate proves the committed table is exactly re-derivable from the
 // committed evidence, through the same scoring kernel, on any machine.
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -47,7 +47,7 @@ try {
     console.error(
       `REFUSED: Untitled UI fidelity evidence is stale: ${stale.join(", ")}. ` +
         "The committed table no longer re-derives from the committed renders, references, " +
-        "dumps, and geometry. Run `npm run fidelity:uui`, review the changed scores, and commit " +
+        "dumps, and geometry. Run `npx tsx examples/untitled-ui/fidelity-score.mts`, review the changed scores, and commit " +
         "renders/ — the accuracy ratchet (npm run accuracy:check) holds the per-set floors.",
     );
     process.exit(1);
