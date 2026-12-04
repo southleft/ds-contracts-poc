@@ -99,6 +99,7 @@ test("capture inventories and sessions survive profile serialization byte-identi
     capture: {
       font: { file: "font.woff2", family: "Test" },
       inputs: ["z.json", "helper.ts"],
+      props: { z: false, a: 0 },
     },
     figma: { fileKey: "test", page: "Test", prefix: "Test" },
   };

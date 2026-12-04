@@ -1,7 +1,7 @@
 export function bindingType(kind, field) {
-  return (field === "font-size" && kind === "text") || (field === "gap" && kind === "frame")
+  return (field === "font-size" && kind === "text") || (["gap", "outline-width"].includes(field) && kind === "frame")
     ? "dimension"
-    : (kind === "text" ? field === "color" : ["fill", "stroke"].includes(field))
+    : (kind === "text" ? field === "color" : ["fill", "stroke", "outline-color"].includes(field))
       ? "color"
       : null;
 }

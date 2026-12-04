@@ -17541,6 +17541,7 @@ function proposeFromDumpFencedImpl(
   const retainedNativeButton=readNativeButton(set,conventionSet(opts.conventions).has('native-button-inputs'));
   const retainedCheckable = readCheckableStamp(set,conventionSet(opts.conventions).has("native-checkable-behavior"));
   const structuralAvailabilitySource=set;
+  if(retainedNativeButton?.outline)set=retainedNativeButton.outline.set;
   if(set.detachedSnapshot){
     const s=set.detachedSnapshot;
     if(set.remoteSnapshot || s.kind!=='detached-main-snapshot' || !s.captureFileKey || s.captureFileKey!==opts.fileKey ||
@@ -18613,6 +18614,10 @@ function proposeFromDumpFencedImpl(
     for (const [state, group] of groups) {
       const target = (stateOverrides[state] ??= {});
       const byProp = (stateByProp[state] ??= {});
+      if (state === 'focus-visible' && retainedNativeButton?.outline) {
+        if (!ctx.mint) throw Error('FIGMA_NATIVE_OUTLINE_INVALID: observed offset requires token minting');
+        mintStateObservation(ctx,target,state,'outline-offset','px',group.map(v=>({variant:v.name,value:retainedNativeButton.outline!.offset})),where+'|pinned-outline');
+      }
       proposeStateDiffs(
         ctx, state, group, baseByName, baseChildNames, rootTokens, target,
         (root.parts as Record<string, unknown> | undefined) ?? {},

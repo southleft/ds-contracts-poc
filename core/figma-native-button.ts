@@ -1,3 +1,4 @@
+import {nativeOutline} from './figma-native-outline.js';
 /** Retain declared native button inputs on measured anatomy; never copy source styles. */
 import {ContractSchema,walkAnatomy,omittedCodeBindingConflicts,type Contract,type Part} from '../scripts/contract-schema.js';
 import {readCodeValueAxes,type CodeValueAxis} from './figma-code-values.js';
@@ -34,7 +35,8 @@ export function nativeButtonStamp(c:Contract,byId:ReadonlyMap<string,unknown>=ne
   if(path.some(s=>!/^[A-Za-z][\w]*$/.test(s)||['constructor','prototype','__proto__'].includes(s)))return fail('unsafe part path');
   const binding:Binding={path};
   if(part.content){if(!props.some(p=>p.type==='text'&&p.bindings.code.prop===part.content!.prop)||part.parts||part.component||part.icon||part.text)return fail('content ownership');binding.content=part.content;}
-  if(part.visibleWhen){if(part.parts)return fail('nested conditional host');const gate=part.visibleWhen;if(!props.some(p=>p.type==='boolean'&&p.name===gate.prop)||gate.equals!==undefined&&typeof gate.equals!=='boolean')return fail('unsupported visibility');binding.visibleWhen=gate;}
+  if((part.visibleWhen||part.content||part.animation)&&path.slice(1,-1).some((_,i)=>at(c.anatomy.root,path.slice(0,i+2)).visibleWhen))return fail('nested conditional host');
+  if(part.visibleWhen){const gate=part.visibleWhen;if(!props.some(p=>p.type==='boolean'&&p.name===gate.prop)||gate.equals!==undefined&&typeof gate.equals!=='boolean')return fail('unsupported visibility');binding.visibleWhen=gate;}
   if(part.animation){if(part.animation!=='spin')return fail('unsupported animation');if(graphics&&!part.icon&&!part.shape&&!part.component&&!Object.keys(part.parts??{}).length)return fail('missing animated graphic');binding.animation='spin';}
   if(Object.keys(binding).length>1)parts.push(structuredClone(binding));
  }
@@ -61,10 +63,10 @@ function parse(raw:any):NativeButtonStamp {
  const c=ContractSchema.safeParse({...base,props:raw.props,anatomy:{root}});if(!c.success)return fail(c.error.message);
  const stamp={...nativeButtonStamp(c.data,new Map(),true,false)!,...extras(raw,c.data.props)};if(stable(stamp)!==stable(raw))return fail('noncanonical binding');return stamp;
 }
-export function readNativeButton(set:DumpSet,enabled=false):{stamp:NativeButtonStamp;axes:CodeValueAxis[]}|undefined {
- const s=set.semantics as any;if(!s||!Object.hasOwn(s,'nativeButton'))return;
+export function readNativeButton(set:DumpSet,enabled=false):{stamp:NativeButtonStamp;axes:CodeValueAxis[];outline?:ReturnType<typeof nativeOutline>}|undefined {
+ const s=set.semantics as any;if(!s||!Object.hasOwn(s,'nativeButton')){if(s&&Object.hasOwn(s,'nativeOutline'))return fail('outline without button owner');return;}
  if(!enabled)return fail('profile convention required');
- if(!exact(s,['element','nativeButton'])||s.element!=='button'||['codeValueAxes','unsetVariantAxes','selectionApi','rootSlot','drawnVariants','templateVariableGraph'].some(k=>(set as any)[k]!==undefined))return fail('conflicting semantics');
+ if(!exact(s,['element','nativeButton',...Object.hasOwn(s,'nativeOutline')?['nativeOutline']:[]])||s.element!=='button'||['codeValueAxes','unsetVariantAxes','selectionApi','rootSlot','drawnVariants','templateVariableGraph'].some(k=>(set as any)[k]!==undefined))return fail('conflicting semantics');
  const stamp=parse(s.nativeButton),axes:CodeValueAxis[]=stamp.props.filter(p=>p.type!=='text').map(p=>({property:p.bindings.figma.property!,propName:p.name,codeProp:p.bindings.code.prop,required:p.required===true,default:String(p.default),values:(p.type==='boolean'?['false','true']:(p.type as {enum:string[]}).enum).map(v=>({value:v,label:p.bindings.figma.values?.[v]??v,code:p.type==='boolean'?v==='true':v}))}));
  assertNativeButtonPreview(set,stamp.props,stamp.preview);
  if(!set.variants.length)return fail('no observed variants');if(axes.length)readCodeValueAxes({...set,codeValueAxes:{version:1,axes}});
@@ -76,7 +78,7 @@ export function readNativeButton(set:DumpSet,enabled=false):{stamp:NativeButtonS
   if(b.content){const p=stamp.props.find(p=>p.bindings.code.prop===b.content!.prop)!;if(n.type!=='TEXT'||n.propRefs?.characters!==p.bindings.figma.property||n.text?.characters!==p.default)return fail('native text binding');}
   if(b.visibleWhen){const p=stamp.props.find(p=>p.name===b.visibleWhen!.prop)!,wanted=b.visibleWhen.equals??true;const label=row.variantProperties?.[p.bindings.figma.property!];if((!n.hidden)!==(label===p.bindings.figma.values![String(wanted)]))return fail('native visibility');}
  }
- return {stamp,axes:axes.filter(a=>stamp.props.find(p=>p.name===a.propName)!.type!=='boolean')};
+ return {stamp,outline:nativeOutline(set,stamp.preview?.states),axes:axes.filter(a=>stamp.props.find(p=>p.name===a.propName)!.type!=='boolean')};
 }
 export function restoreNativeButton(c:Contract,retained:ReturnType<typeof readNativeButton>,byId:ReadonlyMap<string,unknown>=new Map(),deferDependencies=false) {
  if(!retained)return;const {stamp}=retained,next=structuredClone(c);if(next.semantics.element!=='button'||next.events?.length||next.props.length!==stamp.props.length)return fail('projected root');
@@ -92,7 +94,7 @@ export function assertNativeButtonDependencies(c:object,byId:ReadonlyMap<string,
 export const nativeButtonRetirementGuard=()=>`  if (existing) {
     let prior; try { prior = JSON.parse(existing.getSharedPluginData('ds_contracts', 'semantics') || '{}'); } catch (_) { prior = null; }
     const stable = value => value && typeof value === 'object' ? Array.isArray(value) ? value.map(stable) : Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value;
-    if (prior && ('nativeButton' in prior || C.semantics?.nativeButton) && JSON.stringify(stable(prior.nativeButton)) !== JSON.stringify(stable(C.semantics?.nativeButton)))
+    if (prior && ['nativeButton','nativeOutline'].some(key => (key in prior || key in (C.semantics || {})) && JSON.stringify(stable(prior[key])) !== JSON.stringify(stable(C.semantics?.[key]))))
       throw Error('FIGMA_NATIVE_BUTTON_RETIREMENT_REFUSED: changed or removed retained inputs require a fresh lineage');
   }
 `.replace(/\n\s*/g,' ').trimEnd()+'\n';

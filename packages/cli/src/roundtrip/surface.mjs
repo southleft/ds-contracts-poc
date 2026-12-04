@@ -139,6 +139,7 @@ export function contractFromCapture(profile, capture, source) {
     contract: "0.3",
     component: profile.component,
     axes: profile.axes,
+    ...(profile.preview ? {preview: profile.preview} : {}),
     props: profile.props,
     variants: profile.variants.map((v) => ({
       ...v,
