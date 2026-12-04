@@ -41,7 +41,7 @@ export function restoreNativeTextInput(source:Contract,retained:ReturnType<typeo
  const next=structuredClone(source);if(next.semantics.element!=='label')return fail('projected root');next.semantics={element:'button'};
  restoreNativeButton(next,retained.retained,new Map(),true);
  const input=at(next.anatomy.root,retained.raw.path),child=input.parts?.placeholder;
- if(Object.keys(input.parts??{}).join()!=='placeholder'||!child||Object.keys(child).some(k=>!['content','element','tokens','literals','declared'].includes(k))||child.content?.prop!==retained.raw.attrs.placeholder.slice(1,-1))return fail('placeholder content');
+ if(Object.keys(input.parts??{}).join()!=='placeholder'||!child||Object.keys(child).some(k=>!['content','element','tokens','literals','declared','textAutoResize'].includes(k))||child.textAutoResize!==undefined&&child.textAutoResize!=='WIDTH_AND_HEIGHT'||child.content?.prop!==retained.raw.attrs.placeholder.slice(1,-1))return fail('placeholder content');
  const allowed=['color','font-family','font-size','font-weight','font-style','line-height','letter-spacing','text-align','text-transform','text-decoration'];
  for(const field of ['tokens','literals','declared'] as const)for(const [channel,value]of Object.entries(child[field]??{})){
   if(!allowed.includes(channel))return fail('placeholder channel');const key=channel==='color'?'placeholder-color':channel;
