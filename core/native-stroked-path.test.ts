@@ -60,3 +60,15 @@ test('stroke paint and weight must agree with contract literals or independently
   assert(!nativeStrokedPathPaintMatches(tokenSpec,values,4,{...bound,id:'other'}));
  }
 });
+
+test('vertical centerlines scale without dividing by their zero width',()=>{
+ const a={width:0,height:18,strokePath:{data:'M0 0L0 18',cap:'ROUND' as const,join:'MITER' as const,miterLimit:4,viewport:{width:24,height:24,x:12,y:3}}};
+ const b={width:0,height:36,strokePath:{...a.strokePath,data:'M0 0L0 36',viewport:{width:48,height:48,x:24,y:6}}};
+ assert(matches(a,b));assert(matches(a,{...b,strokePath:{...b.strokePath,constraints:{horizontal:'SCALE',vertical:'SCALE'}}}));
+ for(const patch of [{width:1e-50},{width:1},{height:0},{strokePath:{...b.strokePath,data:'M0 0L0 36Z'}},{strokePath:{...b.strokePath,viewport:{...b.strokePath.viewport,x:25}}}])assert(!matches(a,{...b,...patch}));
+});
+
+test('positive centerlines cannot collapse to a zero axis through float rounding',()=>{
+ const a={width:1,height:1,strokePath:{data:'M0 0L1 1',cap:'ROUND' as const,join:'MITER' as const,miterLimit:4,viewport:{width:20,height:20,x:0,y:0}}};
+ for(const axis of ['width','height'] as const){const b={...a,[axis]:0,strokePath:{...a.strokePath,data:axis==='width'?'M0 0L0 1':'M0 0L1 0',viewport:{...a.strokePath.viewport,[axis]:1e-50}}};assert(!matches(a,b));assert(!matches(b,a));}
+});

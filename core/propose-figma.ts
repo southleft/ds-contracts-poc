@@ -4,6 +4,7 @@ import { readButtonStamp, restoreButtonStamp } from './figma-button-behavior.js'
 import {readCheckableStamp,restoreCheckableStamp,assertCheckableDependencies} from './figma-checkable-behavior.js';
 import { containStrokeFlow } from './fixed-stroke-layout.js';
 import type { resolveButtonProfile } from './figma-button-profile.js';
+import {promoteStrokeGroup,strokeGroupInput} from './stroke-group-input.js';
 import {promoteNestedDrawingInk,nestedDrawingInkTarget,type DrawingInkOwner} from './nested-drawing-ink.js';
 import {selectedDrawingInkOverride} from './fixed-swap-drawing-ink.js';
 import {conventionSet,imperceptibleBlendView,spreadShadowOutlineView,type FontVerticalMetrics} from './profile-conventions.js';
@@ -2023,6 +2024,7 @@ export interface UnboundValue {
 
 export interface FigmaProposalResult {
   drawingInk?:DrawingInkOwner;
+  drawingStrokes?:DrawingInkOwner[];
   sourceInstanceParts?:SourceInstancePart[];
   sourceTextParts?:SourceTextPart[];
   characterBindings?:CharacterBinding[];
@@ -2616,6 +2618,7 @@ interface MintCapture {
  * This is token context only: it never opts into instanceOverrides behavior. */
 interface ChildIntrinsicContext {
   drawingInk?:DrawingInkOwner;
+  drawingStrokes?:DrawingInkOwner[];
   contractRevision: string;
   sourceFileKey: string;
   sourceKey: string;
@@ -11808,7 +11811,13 @@ function directInstanceInsideStroke(node:DumpNode,childId:string,ctx:Ctx) {
   }catch{return undefined;}
 }
 
+function directStrokeGroup(node:DumpNode,id:string,ctx:Ctx){
+ const parsed=ContractSchema.safeParse(ctx.contractsById?.get(id)),linked=resolveChildContract(node.instanceOf??node.name,nodeInstanceKeys(node),ctx);
+ if(!parsed.success||linked.id!==id||linked.mechanism!=='key')return;
+ return strokeGroupInput(node,parsed.data,ctx.childIntrinsicContexts?.get(id),ctx.fileKey,h=>qualifiedHostInk(h,true,ctx.capturedTokenEntries)??(!h.stroke?.var?h.stroke:undefined),ctx.capturedTokenEntries);
+}
 function directInstanceInk(node: DumpNode, childId: string, ctx: Ctx, allowInsideStroke=false) {
+  const strokes=directStrokeGroup(node,childId,ctx);if(strokes)return strokes.paint;
   const child=ContractSchema.safeParse(ctx.contractsById?.get(childId));
   const nested=child.success?nestedDrawingInkTarget(node,child.data,ctx.childIntrinsicContexts?.get(childId),ctx.fileKey):undefined;
   if(nested)return qualifiedHostInk(nested,false,ctx.capturedTokenEntries)??(!nested.fill?.var?nested.fill:undefined);
@@ -11855,6 +11864,7 @@ function directInstanceInk(node: DumpNode, childId: string, ctx: Ctx, allowInsid
 }
 
 function directInstanceStrokeWidth(node: DumpNode, childId: string, ctx: Ctx) {
+  const strokes=directStrokeGroup(node,childId,ctx);if(strokes)return strokes.weight;
   const d = directDrawingChild(node, childId, ctx), h = node.hostOverrides?.length === 1 ? node.hostOverrides[0] : undefined;
   if (!d || d.path.shape?.kind !== 'stroked-path' || !d.child.anatomy.root.overridable?.includes('stroke-width') ||
       d.path.literals?.['border-width'] !== 'inherit' || !directInstanceInk(node, childId, ctx) ||
@@ -11868,6 +11878,8 @@ function directInstanceStrokeWidth(node: DumpNode, childId: string, ctx: Ctx) {
  * observed square box is carried through the declared size channel. The
  * main's own box is the recorded viewport; comparisons are exact. */
 function directInstanceSize(node: DumpNode, childId: string, ctx: Ctx) {
+  const group=directStrokeGroup(node,childId,ctx);
+  if(group?.viewport&&node.bbox&&node.bbox.width>0&&node.bbox.width===node.bbox.height&&group.viewport.width===group.viewport.height&&group.sizeAllowed)return {observed:node.bbox.width,main:group.viewport.width};
   const d = directDrawingChild(node, childId, ctx), box = node.bbox, root = d?.child.anatomy.root;
   if (!d || !box || !root?.overridable?.includes('size') || !root.tokens?.width || !root.tokens?.height ||
       d.viewport.width !== d.viewport.height || !Number.isFinite(box.width) || box.width <= 0 ||
@@ -12064,7 +12076,7 @@ function carrySlotDefaultDrawingInk(m: Merged, part: Record<string,unknown>, slo
   const component:Record<string,unknown>={...item}, target:Record<string,string>={};
   mintInstanceInk(ctx,target,where,m.occ.map((o,i)=>({variant:o.variant,value:instanceInkValue(paints[i]!)})));
   const weights=m.occ.map(o=>directInstanceStrokeWidth(o.node,item.id,ctx));
-  if(weights.every(w=>w!==undefined))mintObservation(ctx,target,where,'stroke-width','px',m.occ.map((o,i)=>({variant:o.variant,value:weights[i]!})));
+  if(weights.every(w=>w!==undefined))mintObservation(ctx,target,where,'stroke-width','size',m.occ.map((o,i)=>({variant:o.variant,value:weights[i]!})));
   const strokes=m.occ.map(o=>directInstanceInsideStroke(o.node,item.id,ctx));
   if(strokes.some(Boolean)){
     const props=ctx.mint.axes.map(a=>a.propName),byVariant=new Map(m.occ.map((o,i)=>[o.variant,strokes[i]??null]));
@@ -14666,7 +14678,7 @@ function buildPartFromEvidence(
         ctx.notes.push(`${where}: identity-qualified direct-instance ink carried through the child's declared color override`);
         const weights = m.occ.map(o=>directInstanceStrokeWidth(o.node,inkId,ctx));
         if (weights.every(w=>w!==undefined)) {
-          mintObservation(ctx,target,where,'stroke-width','px',m.occ.map((o,i)=>({variant:o.variant,value:weights[i]!})));
+          mintObservation(ctx,target,where,'stroke-width','size',m.occ.map((o,i)=>({variant:o.variant,value:weights[i]!})));
           ctx.notes.push(`${where}: identity-qualified direct-instance stroke weights carried without deriving them from the box resize`);
         } else if (m.occ.some(o=>o.node.hostOverrides?.some(h=>h.fields.includes('strokeWeight')))) {
           ctx.notes.push(`${where}: direct-instance-stroke-weight-not-carried — every observed owner and uniform weight must be qualified; review`);
@@ -19502,6 +19514,7 @@ function proposeFromDumpFencedImpl(
   }
 
   const drawingInk=promoteNestedDrawingInk(root as Part,set,ctx.sourcePartsByNodeId);
+  const drawingStrokes=promoteStrokeGroup(root as Part,set,ctx.sourcePartsByNodeId,mintedTokens?.entries,ctx.capturedTokenEntries);
 
   // State-axis promotion, final attach — AFTER the mint pass so minted state
   // refs have landed in their records. States whose overrides all refused
@@ -20187,6 +20200,7 @@ function proposeFromDumpFencedImpl(
   const visibilityBindings=[...new Map((ctx.visibilityAuthored??[]).flatMap(row=>row.demands.map(d=>({fileKey:d.fileKey,setKey:set.key!,componentId:d.target.componentId,childPath:d.target.childPath,prop:row.prop,contractRevision:revisionOf(contract)}))).map(b=>[canonicalJson(b),b])).values()];
   return {
     ...(drawingInk?{drawingInk}:{}),
+    ...(drawingStrokes?{drawingStrokes}:{}),
     ...(ctx.sourceInstanceParts?.length?{sourceInstanceParts:ctx.sourceInstanceParts}:{}),
     ...(ctx.sourceTextParts?.length?{sourceTextParts:ctx.sourceTextParts}:{}),
     ...(draftPaintQualification?{draftPaintQualification}:{}),
@@ -20773,7 +20787,7 @@ function proposeBatchFromDumpInternal(
         }
         if (parsed.success && complete && parsed.data.bindings.figma.anchors.fileKey === opts.fileKey &&
             parsed.data.bindings.figma.anchors.componentSetKey === value.key && parsed.data.bindings.figma.anchors.nodeId === value.nodeId)
-          childIntrinsicContexts.set(parsed.data.id,{drawingInk:proposal.drawingInk,contractRevision:revisionOf(parsed.data),sourceFileKey:opts.fileKey,
+          childIntrinsicContexts.set(parsed.data.id,{drawingInk:proposal.drawingInk,drawingStrokes:proposal.drawingStrokes,contractRevision:revisionOf(parsed.data),sourceFileKey:opts.fileKey,
             sourceKey:value.key,sourceNodeId:value.nodeId,values:Object.freeze(Object.fromEntries(values)),
             rootPaints:new Map(value.variants.filter(v=>v.nodeId && value.variants.filter(other=>other.nodeId===v.nodeId).length===1)
               .map(v=>[v.nodeId!,structuredClone({name:v.name,type:v.type,nodeId:v.nodeId,componentKey:v.componentKey,sourceFillStack:v.sourceFillStack})]))});

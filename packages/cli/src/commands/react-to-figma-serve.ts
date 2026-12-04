@@ -28,7 +28,7 @@ export function servePrograms(sets: readonly ServedSet[], fileKey: string, drive
     const servers: ReturnType<typeof createServer>[] = [];
     const close = () => { for (const s of servers) s.close(); };
     const handle = (req: IncomingMessage, res: ServerResponse) => {
-      const send = (v: unknown) => { res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); res.end(JSON.stringify(v)); };
+      const send = (v: unknown, terminal = false) => { res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*', ...(terminal ? {connection:'close'} : {}) }); res.end(JSON.stringify(v)); };
       const u = new URL(req.url ?? '/', 'http://127.0.0.1');
       if (u.pathname === '/driver') return send({ driver });
       if (u.pathname === '/claim') { if (session) return send({ refused: 'a driver already holds this run' }); session = Math.random().toString(16).slice(2); log(opts.result ? '  the plugin connected; running…' : '  the plugin connected; writing…'); return send({ session }); }
@@ -39,11 +39,11 @@ export function servePrograms(sets: readonly ServedSet[], fileKey: string, drive
         if (!queue.length) {
           const all = sets.map((s) => outcomes.get(s.name)!), written = all.filter((o) => o.written).length;
           finished = true; close();
-          send({ done: true, ok: written === all.length, summary: `${written} of ${all.length} ${opts.result ? 'program(s) completed' : 'set(s) written'}${written < all.length ? '; each failure is named in the terminal' : ''}` });
+          send({ done: true, ok: written === all.length, summary: `${written} of ${all.length} ${opts.result ? 'program(s) completed' : 'set(s) written'}${written < all.length ? '; each failure is named in the terminal' : ''}` }, true);
           return resolve(all);
         }
         try { opts.beforeDispatch?.(); } catch (error) {
-          finished = true; close(); send({ refused: String(error) }); return reject(error);
+          finished = true; close(); send({ refused: String(error) }, true); return reject(error);
         }
         inFlight = queue.shift()!;
         return send({ id: inFlight.id, program: inFlight.program });

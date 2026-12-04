@@ -84,11 +84,12 @@ export function strokedPathGeometryIssue(shape: { width: number; height: number;
       !Number.isFinite(path.miterLimit) || path.miterLimit < 1 || path.miterLimit > 1000)
     return 'stroked-path-stroke-properties';
   const viewport = path.viewport;
+  if (shape.width === 0 && path.constraints) return 'stroked-path-constraints';
   if (path.constraints && !(shape.height === 0
       ? ['SCALE', 'STRETCH'].includes(path.constraints.horizontal) && ['SCALE', 'STRETCH'].includes(path.constraints.vertical)
       : ['MIN', 'MAX', 'CENTER'].includes(path.constraints.horizontal) && ['MIN', 'MAX', 'CENTER'].includes(path.constraints.vertical))) return 'stroked-path-constraints';
-  if (!Number.isFinite(shape.height) || shape.height < 0 || shape.height > 1e6) return 'stroked-path-viewport';
-  if (!viewport || [shape.width, viewport.width, viewport.height].some(value => !Number.isFinite(value) || value <= 0 || value > 1e6) ||
+  if (![shape.width,shape.height].every(n=>Number.isFinite(n)&&n>=0&&n<=1e6) || shape.width===0&&shape.height===0) return 'stroked-path-viewport';
+  if (!viewport || [viewport.width, viewport.height].some(value => !Number.isFinite(value) || value <= 0 || value > 1e6) ||
       [viewport.x, viewport.y].some(value => !Number.isFinite(value) || Math.abs(value) > 1e6))
     return 'stroked-path-viewport';
   const bounds = sourcePathBounds(path.data);
@@ -102,6 +103,7 @@ export function strokedPathGeometryIssue(shape: { width: number; height: number;
   const atOrigin = (origin: number, extent: number) => origin === 0 || extent > 0 &&
     Math.fround(extent + origin) === Math.fround(extent) &&
     Math.fround(extent - origin) === Math.fround(extent);
+  if (shape.width === 0 && bounds.width !== 0 || shape.height === 0 && bounds.height !== 0) return 'stroked-path-bounds-mismatch';
   if (!atOrigin(bounds.x, shape.width) || !atOrigin(bounds.y, shape.height) || !same(bounds.width, shape.width) || !same(bounds.height, shape.height))
     return 'stroked-path-bounds-mismatch';
   return undefined;

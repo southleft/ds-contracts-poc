@@ -12,7 +12,7 @@ import {emitNativePreparedLibraryReadbackScript,verifyNativePreparedLibraryReadb
 import type {NativeTokenContextInput} from './native-token-context.js';
 import type {NativePreparedLibrarySource} from './native-prepared-library.js';
 
-async function fixture(){
+async function fixture(group=false){
  const host=nativeFixtureHost({instanceVariantSelection:true,consumerVariableModes:true});host.figma.fileKey='CenterStrokeFixture';
  const prototype=Object.getPrototypeOf(host.figma.currentPage);
  prototype.setExplicitVariableModeForCollection=function(c:any,mode:string){this.explicitVariableModes={...this.explicitVariableModes,[c.id]:mode};};
@@ -23,11 +23,12 @@ async function fixture(){
  prototype._cloneForInstance=function(){const n=clone.call(this);for(const k of ['vectorPaths','isMask','blendMode','constraints','strokeCap','strokeJoin','strokeMiterLimit','dashPattern','strokeAlign'])if(this[k]!==undefined)n[k]=structuredClone(this[k]);if(n.type==='VECTOR')reflect(n);return n;};
  // Synthetic API model for one fixed centerline, not a visual reference.
  host.figma.createVector=()=>{const n=host.figma.createRectangle();n.type='VECTOR';n.isMask=false;n.blendMode='PASS_THROUGH';reflect(n);
-  let paths:any;Object.defineProperty(n,'vectorPaths',{get:()=>paths,set(v){assert.equal(v[0].data,'M 0 0 L 4 8 L 12 0');paths=structuredClone(v);n.resize(12,8);}});return n;};
+  let paths:any;Object.defineProperty(n,'vectorPaths',{get:()=>paths,set(v){assert(['M 0 0 L 4 8 L 12 0',...(group?['M 0 0 L 0 8']:[])].includes(v[0].data));paths=structuredClone(v);n.resize(v[0].data==='M 0 0 L 0 8'?0:12,8);}});return n;};
  const run=async(script:string)=>JSON.parse(JSON.stringify(await vm.runInNewContext('(async()=>{'+script+'\n})()',{figma:host.figma,console},{timeout:5000})));
  const base=(name:string)=>ContractSchema.parse({id:'test.'+name.toLowerCase(),name,version:'1.0.0',status:'draft',description:'Synthetic observer fixture',props:[],states:[],semantics:{element:'span'},anatomy:{root:{}},bindings:{figma:{anchors:{fileKey:'source',componentSetKey:name+'-key'}},code:{anchors:{importPath:'./'+name,export:name}}}});
  const child=base('Stroke'),parent=base('Holder');
  child.anatomy.root={declared:{position:'relative'},tokens:{width:'{size}',height:'{size}',color:'{ink}','stroke-width':'{width}'},overridable:['color','stroke-width'],parts:{path:{declared:{position:'absolute'},literals:{'border-color':'currentColor','border-width':'inherit'},shape:{kind:'stroked-path',width:12,height:8,strokePath:{data:'M0 0L4 8L12 0',cap:'ROUND',join:'ROUND',miterLimit:4,viewport:{width:24,height:24,x:2,y:4}}}}}};
+ if(group){const second=structuredClone(child.anatomy.root.parts!.path);second.shape!.width=0;second.shape!.strokePath!.data='M0 0L0 8';child.anatomy.root.parts!.second=second;}
  const callers:Record<string,Record<string,string>>={both:{color:'{callerInk}','stroke-width':'{callerWidth}'},color:{color:'{callerInk}'},weight:{'stroke-width':'{callerWidth}'},omitted:{}};
  parent.anatomy.root={layout:{display:'flex',direction:'row'},parts:Object.fromEntries(Object.entries(callers).map(([name,overrides])=>[name,{component:{id:child.id,overrides}}]))};
  const tokens={primitives:{size:{$type:'dimension',$value:'24px'},ink:{$type:'color',$value:'#123456'},width:{$type:'dimension',$value:'1.5px'},baseInk:{$type:'color',$value:'#336699'},baseWidth:{$type:'dimension',$value:'2.5px'},peerInk:{$type:'color',$value:'#336699'},peerWidth:{$type:'dimension',$value:'2.5px'}},semantic:{callerInk:{$type:'color',$value:'{baseInk}'},callerWidth:{$type:'dimension',$value:'{baseWidth}'}},light:{},dark:{},brands:{default:{}}};
@@ -81,4 +82,10 @@ test('declared centerline color-only, width-only and combined overrides preserve
  ] as const){const input=structuredClone(f.input);for(const c of input.graphComponents!)for(const v of c.variants)visit(v.spec,change);
   input.component=input.graphComponents!.at(-1)!;const result=verifyNativePreparedLibraryReadback(input,f.receipt);
   assert.equal(result.status,'refused',label);assert(result.problems.some(p=>p.startsWith('native-stroked-path-observation-caller-paint')),JSON.stringify(result));}
+});
+
+test('prepared independent strokes verify every caller binding and refuse missing group coverage',async()=>{
+ const f=await fixture(true);assert.equal(f.verify().status,'supported-structure-observed');assert.equal(f.receipt.nodes.filter((n:any)=>n.type==='VECTOR').length,10);
+ const changed=structuredClone(f.input),walk=(s:any)=>{if(s.instanceStrokeGroup)s.instanceStrokeGroup--;s.children?.forEach(walk);};changed.graphComponents!.forEach(c=>c.variants.forEach(v=>walk(v.spec)));changed.component=changed.graphComponents!.at(-1)!;
+ assert.equal(verifyNativePreparedLibraryReadback(changed,f.receipt).status,'refused');
 });

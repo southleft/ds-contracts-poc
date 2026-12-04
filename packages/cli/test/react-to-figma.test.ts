@@ -132,3 +132,19 @@ test('the server speaks the runner\'s protocol: the pinned driver, one claim, gu
   assert.match(wrap('KEY1', 'x'), /^if \(typeof figma\.fileKey !== 'string' \|\| figma\.fileKey !== "KEY1"\) throw new Error\('GUARD: not the run file'\);\nglobalThis\.DS_CREATE_ONLY = true;/);
   assert.ok(log.includes('  ✖ B: WRONG FILE: expected KEY1'), log.join('\n'));
 });
+
+test('terminal replies release keepalive connections before another run, including refusal recovery',()=>{
+ const source=new URL('../src/commands/react-to-figma-serve.ts',import.meta.url).href;
+ const script=`import{Agent,request,createServer}from'node:http';import assert from'node:assert/strict';import{servePrograms}from ${JSON.stringify(source)};
+ const probe=createServer();await new Promise(r=>probe.listen(0,'127.0.0.1',r));const port=probe.address().port;await new Promise(r=>probe.close(r));
+ const agent=new Agent({keepAlive:true,maxSockets:1});const call=(path,body)=>new Promise((resolve,reject)=>{const q=request({host:'127.0.0.1',port,path,method:body?'POST':'GET',agent},r=>{let text='';r.on('data',d=>text+=d);r.on('end',()=>resolve({body:JSON.parse(text),connection:r.headers.connection}));});q.on('error',reject);q.end(body?JSON.stringify(body):undefined);});
+ try{for(const mode of ['success','program-error','dispatch-error','success']){
+  let ready;const listening=new Promise(r=>ready=r);const run=servePrograms([{name:'case',tokens:'return null',component:'return null'}],'file','driver',{port,log:s=>{if(s.startsWith('serving '))ready();},beforeDispatch:()=>{if(mode==='dispatch-error')throw Error('stale input');}}).then(value=>({value}),error=>({error:String(error)}));await listening;
+  const claim=(await call('/claim')).body;assert(claim.session&&!claim.refused);let end;
+  for(;;){const next=await call('/next?session='+claim.session);if(next.body.done||next.body.refused){end=next;break;}await call('/result?session='+claim.session,{id:next.body.id,...(mode==='program-error'?{error:'fixture refusal'}:{value:{value:{createdNodeIds:[]}}})});}
+  assert.equal(end.connection,'close');const result=await run;
+  if(mode==='dispatch-error'){assert.equal(result.error,'Error: stale input');assert.equal(end.body.refused,'Error: stale input');}
+  else {assert.equal(end.body.ok,mode==='success');assert.deepEqual(result.value,[mode==='success'?{name:'case',written:true,nodes:0}:{name:'case',written:false,error:'fixture refusal'}]);}
+ }}finally{agent.destroy();}`;
+ const result=spawnSync(process.execPath,['--import','tsx','--input-type=module','-e',script],{encoding:'utf8',timeout:15000});assert.equal(result.status,0,result.stderr||String(result.error));
+});

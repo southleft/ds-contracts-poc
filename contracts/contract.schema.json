@@ -6855,10 +6855,6 @@
                   "minimum": 3,
                   "maximum": 9007199254740991
                 },
-                "width": {
-                  "type": "number",
-                  "exclusiveMinimum": 0
-                },
                 "rotation": {
                   "type": "number"
                 },
@@ -6904,9 +6900,13 @@
                   "type": "string",
                   "const": "stroked-path"
                 },
+                "width": {
+                  "type": "number",
+                  "minimum": 0
+                },
                 "height": {
                   "type": "number",
-                  "const": 0
+                  "minimum": 0
                 },
                 "strokePath": {
                   "type": "object",
@@ -7006,8 +7006,8 @@
                 }
               },
               "required": [
-                "width",
                 "kind",
+                "width",
                 "height",
                 "strokePath"
               ],

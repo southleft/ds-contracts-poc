@@ -153,6 +153,7 @@ export function capturedTokensFromDump(dump: Record<string, unknown>): CapturedT
     if (n.text?.fontSizeVar) dimensionVars.add(n.text.fontSizeVar);
     if (n.text?.lineHeightVar) dimensionVars.add(n.text.lineHeightVar);
     for (const c of n.children ?? []) walk(c);
+    for (const c of n.instanceStrokeGroup?.children??[]) walk({...c,name:'stroke',type:'VECTOR'});
   };
   for (const value of Object.values(dump)) {
     if (isDumpSet(value)) for (const variant of value.variants) walk(variant);

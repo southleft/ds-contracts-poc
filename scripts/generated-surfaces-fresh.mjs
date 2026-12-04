@@ -192,7 +192,7 @@ for (const lib of libs) {
         `${lib}: ${stale.length} committed file(s) are STALE vs a fresh generation (${stale.slice(0, 8).join(', ')}${stale.length > 8 ? ', …' : ''}) — ` +
           `re-generate and commit them. This is the exact class the MUI regen round opened on: the engine moved, the artifacts did not, and every other gate stayed green.` +
           (lib === 'untitled-ui'
-            ? ` NOTE: after regenerating, re-run \`npm run ledger:uui\` — examples/untitled-ui/LEDGER.md pins this tree's hash, byte count and its "(N dirs)" label.`
+            ? ` NOTE: after regenerating, re-run \`node --import tsx extract/figma/ledger/build.ts\` — examples/untitled-ui/LEDGER.md pins this tree's hash, byte count and its "(N dirs)" label.`
             : ''),
       );
     }
