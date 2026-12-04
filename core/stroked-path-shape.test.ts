@@ -294,3 +294,28 @@ test('matching parent aspect ratio retains existing native dimension and centerl
  const invalid=structuredClone(c);parent(invalid).literals!.width='100%';assert(errorsOf(invalid).some(e=>e.includes('stroked-path-parent-dimension-unsupported')));
  const changed=structuredClone(c);leaf(changed).shape!.strokePath!.data='M0 0L10 9';assert(errorsOf(changed).some(e=>e.includes('stroked-path-bounds-mismatch')));
 });
+
+test('vertical centerlines retain zero width, SCALE placement and native paint in both React consumers',async()=>{
+ const c=contract();parent(c).literals={width:'24px',height:'24px'};
+ const vertical={kind:'stroked-path' as const,width:0,height:18,strokePath:{data:'M0 0L0 18',cap:'ROUND' as const,join:'MITER' as const,miterLimit:4,viewport:{width:24,height:24,x:12,y:3}}};
+ leaf(c).shape=vertical;delete leaf(c).literalsByProp;leaf(c).literals={'border-color':'#334455','border-width':'2px'};
+ assert(ContractSchema.safeParse(c).success);assert.deepEqual(errorsOf(c),[]);
+ const node={...nativeNode(),width:0,height:18,strokeJoin:'MITER',relativeTransform:[[1,0,12],[0,1,3]],vectorPaths:[{data:'M0 0L0 18',windingRule:'NONE'}]};
+ const p={...nativeParent(),width:24,height:24};
+ assert.deepEqual(JSON.parse(JSON.stringify(reader.shape(node,p))),vertical);
+ for(const patch of [{width:-1},{height:0},{constraints:{horizontal:'MIN',vertical:'MIN'}},{constraints:{horizontal:'STRETCH',vertical:'STRETCH'}}])assert.equal(reader.shape({...node,...patch},p),null);
+ for(const patch of [{strokePath:{...vertical.strokePath,data:'M0 0L1e-50 18'}},{height:0},{width:-1},{strokePath:{...vertical.strokePath,data:'M1 0L1 18'}},{strokePath:{...vertical.strokePath,constraints:{horizontal:'MIN',vertical:'MIN'}}}])assert(strokedPathGeometryIssue({...vertical,...patch} as any));
+ for(const kind of ['rect','ellipse','path'])assert(!ContractSchema.safeParse({...c,anatomy:{root:{parts:{bad:{shape:{kind,width:0,height:18}}}}}}).success);
+ const contracts=new Map([[c.id,c]]),icons=new Map<string,string>(),engine=createFigmaEngine({tokens,icons});
+ const native=engine.compileComponentData(c,contracts);const specs:any[]=[];const visit=(s:any)=>{if(s.shape)specs.push(s.shape);for(const child of s.children??[])visit(child);};for(const v of native.variants)visit(v.spec);
+ assert(specs.length>0);for(const s of specs)assert.deepEqual(s,{...vertical,strokePath:{...vertical.strokePath,data:'M 0 0 L 0 18'}});
+ const browser=await chromium.launch();try{for(const inline of [false,true])for(const dpr of [1,2]){
+  const code=inline?{...emitReactInline(c,{contracts,icons,tokens}),css:''}:emitReact(c,{contracts,icons,tokens:new Set()});
+  const page=await browser.newPage({deviceScaleFactor:dpr});try{const render=await mountGenerated(page,c.name,code.tsx,code.css);await render({});
+   for(const size of [24,48]){const observed=await page.locator('#root path').evaluate((path,size)=>{
+    const host=document.querySelector('#root > * > *') as HTMLElement;host.style.width=size+'px';host.style.height=size+'px';const b=path.getBoundingClientRect(),h=host.getBoundingClientRect(),s=getComputedStyle(path);
+    return {x:b.x-h.x,y:b.y-h.y,width:b.width,height:b.height,weight:s.strokeWidth,color:s.stroke,cap:s.strokeLinecap};
+   },size);assert.deepEqual(observed,{x:size/2,y:size/8,width:0,height:size*3/4,weight:'2px',color:'rgb(51, 68, 85)',cap:'round'});}
+  }finally{await page.close();}
+ }}finally{await browser.close();}
+});

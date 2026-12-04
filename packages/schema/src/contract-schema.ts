@@ -2104,14 +2104,14 @@ const NativeLineShapeSchema = NonLineShapeSchema.omit({kind:true,width:true,heig
   for (const key of ['rotation','arc','arcByCombination','paths','pathsByProp','strokePath','sides','parentViewport'] as const)
     if (shape[key] !== undefined) ctx.addIssue({code:'custom',path:[key],message:'native-line-conflicting-geometry'});
 });
-/** Zero-height geometry is explicit; ordinary filled shapes remain positive. */
-const ZeroHeightStrokeShapeSchema = NonLineShapeSchema.omit({kind:true,height:true,strokePath:true}).extend({
-  kind: z.literal('stroked-path'), height: z.literal(0), strokePath: StrokedPathSchema,
+/** One zero axis is explicit; ordinary filled shapes remain positive. */
+const DegenerateStrokeShapeSchema = NonLineShapeSchema.omit({kind:true,width:true,height:true,strokePath:true}).extend({
+  kind:z.literal('stroked-path'),width:z.number().nonnegative(),height:z.number().nonnegative(),strokePath:StrokedPathSchema,
 }).superRefine((shape,ctx)=>{
   const issue=strokedPathGeometryIssue(shape);
   if(issue)ctx.addIssue({code:'custom',message:issue});
 });
-export const ShapeSchema = z.union([NonLineShapeSchema, NativeLineShapeSchema, ZeroHeightStrokeShapeSchema]);
+export const ShapeSchema = z.union([NonLineShapeSchema, NativeLineShapeSchema, DegenerateStrokeShapeSchema]);
 
 /** Vertex list for a regular n-gon inscribed in its box, as CSS clip-path
  *  percentages — vertex 0 at the top center, matching Figma's

@@ -45,8 +45,8 @@ export function nativeStrokedPathGeometryMatches(expected:Geometry,observed:Geom
   const height=ac.vertical==='STRETCH'?expected.height:expected.height*ry;
   const x=ac.horizontal==='STRETCH'?a.viewport.x:a.viewport.x*rx,y=ac.vertical==='STRETCH'?a.viewport.y:a.viewport.y*ry;
   const same=(a:number,b:number)=>Number.isFinite(a)&&Number.isFinite(b)&&Math.fround(a)===Math.fround(b);
-  if(width<=0||height<0||!same(width,observed.width)||!same(height,observed.height)||!same(x,b.viewport.x)||!same(y,b.viewport.y))return false;
-  return JSON.stringify(edges(a.data,width/expected.width,expected.height===0?1:height/expected.height))===JSON.stringify(edges(b.data,1,1));
+  if(width<0||height<0||width===0&&height===0||(expected.width===0)!==(observed.width===0)||(expected.height===0)!==(observed.height===0)||!same(width,observed.width)||!same(height,observed.height)||!same(x,b.viewport.x)||!same(y,b.viewport.y))return false;
+  return JSON.stringify(edges(a.data,expected.width===0?1:width/expected.width,expected.height===0?1:height/expected.height))===JSON.stringify(edges(b.data,1,1));
  }catch{return false;}
 }
 

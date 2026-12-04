@@ -1429,9 +1429,9 @@ export function validateContract(
               key === 'border-style' && value !== 'solid' || key === 'position' && value !== 'absolute' ||
               key === 'display' && !['block', 'none'].includes(value))
             errors.push(`${contract.id}: ${name}: stroked-path-unsupported-channel:${key}`);
-          if (key === 'border-width' && !value.startsWith('{') && !strokedPathDimensionOk(value) && !(value === 'inherit' && contract.anatomy.root.overridable?.includes('stroke-width') && contract.anatomy.root.tokens?.['stroke-width'] && p.length === 2 && Object.keys(contract.anatomy.root.parts ?? {}).length === 1))
+          if (key === 'border-width' && !value.startsWith('{') && !strokedPathDimensionOk(value) && !(value === 'inherit' && contract.anatomy.root.overridable?.includes('stroke-width') && contract.anatomy.root.tokens?.['stroke-width'] && p.length === 2 && Object.values(contract.anatomy.root.parts ?? {}).length <= 64 && Object.values(contract.anatomy.root.parts ?? {}).every(p=>p.shape?.kind==='stroked-path')))
             errors.push(`${contract.id}: ${name}: stroked-path-width-unsupported`);
-          if (key === 'border-color' && ['inherit', 'currentColor'].includes(value) && !(value === 'currentColor' && contract.anatomy.root.overridable?.includes('color') && contract.anatomy.root.tokens?.color && p.length === 2 && Object.keys(contract.anatomy.root.parts ?? {}).length === 1))
+          if (key === 'border-color' && ['inherit', 'currentColor'].includes(value) && !(value === 'currentColor' && contract.anatomy.root.overridable?.includes('color') && contract.anatomy.root.tokens?.color && p.length === 2 && Object.values(contract.anatomy.root.parts ?? {}).length <= 64 && Object.values(contract.anatomy.root.parts ?? {}).every(p=>p.shape?.kind==='stroked-path')))
             errors.push(`${contract.id}: ${name}: stroked-path-inherited-paint-unsupported`);
         }
         if (!['border-color', 'border-width'].every(key => key in (part.tokens ?? {}) || key in (part.literals ?? {})))

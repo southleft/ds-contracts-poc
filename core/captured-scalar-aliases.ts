@@ -53,7 +53,9 @@ export function scalarAliases(
       else unit(id, type);
     }
   };
+  const strokeIds=new Set<string>();
   const walk = (n: DumpNode) => {
+    if(n.sourceStrokeWeightBinding)strokeIds.add(n.sourceStrokeWeightBinding);
     const values: Record<string, unknown> = {
       width: n.localGeometry?.localSize.width ?? n.fixedSize?.width ?? n.bbox?.width,
       height: n.localGeometry?.localSize.height ?? n.fixedSize?.height ?? n.bbox?.height,
@@ -75,10 +77,11 @@ export function scalarAliases(
     observe(n, n.text?.fontSizeVar, n.text?.fontSize, 'dimension');
     observe(n, n.text?.lineHeightVar, n.text?.lineHeight, 'dimension', n.text?.lineHeightUnit !== undefined);
     for (const c of n.children ?? []) walk(c);
+    for (const c of n.instanceStrokeGroup?.children??[]) walk({...c,name:'stroke',type:'VECTOR'});
   };
   for (const s of Object.values(dump)) if (isDumpSet(s)) s.variants.forEach(walk);
   const roots = ordinary.filter(
-    ([, c]) => c.resolvedType === 'FLOAT' && ((c.selectedValue as any)?.type === 'VARIABLE_ALIAS' || c.aliasChain?.length),
+    ([id, c]) => c.resolvedType === 'FLOAT' && (strokeIds.has(id) || (c.selectedValue as any)?.type === 'VARIABLE_ALIAS' || c.aliasChain?.length),
   );
   if (!roots.length) return [];
   for (const [, c] of roots)

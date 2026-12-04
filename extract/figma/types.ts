@@ -5,7 +5,7 @@ import type { StrokedPath, Part } from '../../scripts/contract-schema.js';
 /** Canonical plugin capture includes consuming-node variable modes and values
  * and original open vector centerlines, which the REST producer cannot read.
  * flow-check pins the standalone script stamp. */
-export const PLUGIN_DUMP_VERSION = '1.83';
+export const PLUGIN_DUMP_VERSION = '1.84';
 /**
  * Design-side node-tree dump format (dump v1) — the shapes produced by
  * extract/figma/dump.plugin.js and consumed by extract/figma/propose.ts.
@@ -724,6 +724,12 @@ export interface DumpNode {
   effects?: DumpEffect[];
   /** Decor-shape geometry (dump v1.3, additive — see DumpShape). Absence in
    *  older dumps means not captured, never "no shape". */
+  sourceUnboundStroke?: true;
+  sourceStrokeWeightBinding?: string;
+  instanceStrokeGroup?: {nodeId:string;mainId:string;children:Array<{
+    target:NonNullable<DumpHostOverride['solidStrokeTarget']>;shape:DumpShape;stroke:DumpPaint;strokeWeight:number;weightUnbound?:true;sourceStrokeWeightBinding?:string;bound?:DumpNode['bound'];
+    sourceNormalStrokeComposition:NonNullable<DumpHostOverride['sourceNormalStrokeComposition']>;variableConsumers?:DumpHostOverride['variableConsumers'];
+  }>} ;
   shape?: DumpShape;
   /** ABSOLUTE placement for ALL node types (dump v1.7, additive) — the
    *  center-preserving spelling DumpShape placement uses, captured when the

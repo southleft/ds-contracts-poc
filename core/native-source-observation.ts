@@ -1690,7 +1690,7 @@ function verifyReadback(
           } }
         };
         descend(n,nodes.get(n.mainId));
-        if((spec.instanceInk?.paintKind==='stroke'||spec.instanceStrokeWeight)&&strokedOverrideTargets!==1)
+        if((spec.instanceInk?.paintKind==='stroke'||spec.instanceStrokeWeight)&&strokedOverrideTargets!==(spec.instanceStrokeGroup??1))
           issue('native-stroked-path-observation-caller-target',n);
         for(const key of Object.keys(spec.instanceTextAppearances??{}))if(textAppearanceMatches.get(key)!==1)issue('native-text-appearance-observation-target',n);
         for(const key of Object.keys(spec.instanceTextSizes??{}))if(textSizeMatches.get(key)!==1)issue('native-text-size-observation-target',n);

@@ -21,8 +21,10 @@ export function capturedAliasEntries(dump: Record<string, unknown>, pathFor: (na
   ignored: ReadonlySet<DumpVariableConsumer> = new Set()): CapturedTokenEntry[] {
   const ordinary = Object.values(dump).filter(isDumpSet).flatMap(capturedVariableConsumers).filter(([, c]) => !ignored.has(c));
   if (ordinary.some(([, c]) => !c || typeof c !== 'object')) throw Error('captured-alias-consumer-invalid');
+  const strokeOwners=new Set<DumpVariableConsumer>();
+  const strokes=(v:any)=>{if(!v||typeof v!=='object')return;if(v.sourceStrokeWeightBinding)for(const c of Object.values(v.variableConsumers??{}))strokeOwners.add(c as DumpVariableConsumer);Object.values(v).forEach(strokes);};strokes(dump);
   const scalars = scalarAliases(dump,pathFor,ordinary);
-  const aliases = ordinary.filter(([, c]) => c.resolvedType !== 'FLOAT' && ((c.selectedValue as {type?: string})?.type === 'VARIABLE_ALIAS' || c.aliasChain?.length));
+  const aliases = ordinary.filter(([, c]) => c.resolvedType !== 'FLOAT' && (strokeOwners.has(c) || (c.selectedValue as {type?: string})?.type === 'VARIABLE_ALIAS' || c.aliasChain?.length));
   if (!aliases.length) return scalars;
   const qualify = ([id, c]: [string, DumpVariableConsumer]) => {
     if (c.resolvedType !== 'COLOR' || !c.value || typeof c.value !== 'object') throw Error('captured-alias-type-unsupported:' + c.name);

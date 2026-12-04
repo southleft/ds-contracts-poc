@@ -2883,7 +2883,7 @@ function strokedPathIssue(data) {
 }
 
 
-function dumpStrokedPath(node, parent) {
+function dumpStrokedPath(node, parent, instance = false) {
   // Winding does not paint an unfilled region. Preserve the centerline and
   // let the captured parent retain its own clipping policy.
   const paths = node.vectorPaths, t = node.relativeTransform, network = node.vectorNetwork;
@@ -2891,9 +2891,10 @@ function dumpStrokedPath(node, parent) {
   const fills = paints(node.fills), strokes = paints(node.strokes), effects = paints(node.effects);
   const identity = value => Array.isArray(value) && value.length === 2 && value.every(row => Array.isArray(row) && row.length === 3 && row.every(Number.isFinite)) &&
     value[0][0] === 1 && value[0][1] === 0 && value[1][0] === 0 && value[1][1] === 1;
-  const anchored = node.height > 0 && node.constraints && ['MIN','MAX','CENTER'].includes(node.constraints.horizontal) && ['MIN','MAX','CENTER'].includes(node.constraints.vertical);
-  if (!parent || !['FRAME','COMPONENT'].includes(parent.type) || parent.layoutMode !== 'NONE' || !identity(parent.relativeTransform) ||
-      ![parent.width, parent.height, node.width].every(n => Number.isFinite(n) && n > 0 && n <= 1e6) || !Number.isFinite(node.height) || node.height < 0 || node.height > 1e6 ||
+  const anchored = node.width > 0 && node.height > 0 && node.constraints && ['MIN','MAX','CENTER'].includes(node.constraints.horizontal) && ['MIN','MAX','CENTER'].includes(node.constraints.vertical);
+  if (!parent || !['FRAME','COMPONENT',...(instance?['INSTANCE']:[])].includes(parent.type) || parent.layoutMode !== 'NONE' || !identity(parent.relativeTransform) ||
+      ![parent.width, parent.height].every(n => Number.isFinite(n) && n > 0 && n <= 1e6) ||
+      ![node.width,node.height].every(n => Number.isFinite(n) && n >= 0 && n <= 1e6) || node.width === 0 && node.height === 0 ||
       !anchored && (['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'].some(k => parent[k] !== 0) ||
       !paints(parent.strokes) || paints(parent.strokes).length || typeof parent.clipsContent !== 'boolean') ||
       !identity(t) || Math.abs(t[0][2]) > 1e6 || Math.abs(t[1][2]) > 1e6 ||
@@ -3533,6 +3534,30 @@ function dumpHostVectorStrokeGeometry(node, target) {
     opacity:node.opacity,blendMode:node.blendMode,effects:JSON.parse(JSON.stringify(node.effects))};
 }
 
+// Complete, ordered direct-child census, including unchanged usage paint.
+// A sparse overrides list cannot prove the other children are absent.
+async function captureDirectStrokeGroup(node, main) {
+  const empty = rows => Array.isArray(rows) && rows.every(p => p.visible === false);
+  if (!main || main.type !== 'COMPONENT' || !main.key || node.children.length < 2 || node.children.length > 64 ||
+      main.children.length !== node.children.length || node.clipsContent !== main.clipsContent || [main,node].some(n => n.layoutMode !== 'NONE' ||
+      n.opacity !== 1 || n.isMask || !empty(n.fills) || !empty(n.strokes) || !empty(n.effects) || n.cornerRadius !== 0 ||
+      [n.paddingTop,n.paddingRight,n.paddingBottom,n.paddingLeft].some(v => v !== 0))) return;
+  const children = [];
+  for (let i=0;i<node.children.length;i++) {
+    const child=node.children[i], source=main.children[i], shape=dumpStrokedPath(child,node,true);
+    if (child.type !== 'VECTOR' || source.type !== 'VECTOR' || child.visible !== true || source.visible !== true ||
+        child.opacity !== 1 || source.opacity !== 1 || !child.boundVariables || !shape || !dumpStrokedPath(source,main)) return;
+    const target=await dumpSolidFillTarget(node,child,'stroke'), stroke=await dumpPaint(child.strokes,null,'stroke',child);
+    const weight=child.boundVariables.strokeWeight, name=weight?.type==='VARIABLE_ALIAS'?await varNameById(weight.id,child):undefined;
+    if(weight&&!name)return;
+    const normal=SolidFillCapture.observeSolidFillComposition(child.strokes,true), rows=capturedVariableConsumers.get(child.id);
+    if (!target || !stroke || !normal) return;
+    children.push({target,shape,stroke,strokeWeight:child.strokeWeight,...(weight?{sourceStrokeWeightBinding:weight.id,bound:{strokeWeight:name}}:{weightUnbound:true}),sourceNormalStrokeComposition:normal,
+      ...(rows?{variableConsumers:Object.fromEntries(Object.entries(rows).filter(([,v])=>v!==null))}:{})});
+  }
+  return {nodeId:node.id,mainId:main.id,children};
+}
+
 // Native usage drawings: identity and ancestor visibility remain observations, not authored APIs.
 /** Capture one actual usage, never an inferred main-component API.
  * Caller controls and restores skipInvisibleInstanceChildren for a whole
@@ -3847,6 +3872,9 @@ async function dumpNode(node, nodePath, parent, captureChildren = true) {
     degrade('vector-mask-unsupported', nodePath, 'A vector mask changes subsequent siblings; its geometry cannot be carried as an ordinary filled path. Mask composition is not recovered.');
   }
   if (shape) out.shape = shape;
+  if(shape?.kind==='stroked-path'&&node.boundVariables?.strokeWeight?.type==='VARIABLE_ALIAS')out.sourceStrokeWeightBinding=node.boundVariables.strokeWeight.id;
+  if (shape?.kind === 'stroked-path' && node.boundVariables && Object.keys(node.boundVariables).length === 0 && node.strokeStyleId === '' &&
+      node.strokes.every(p => p.boundVariables && Object.keys(p.boundVariables).length === 0)) out.sourceUnboundStroke = true;
 
   // dump v1.7: ABSOLUTE placement for ALL node types (TEXT/FRAME/INSTANCE),
   // center-preserving, same spelling as dumpShape — the overlay-flattened class.
@@ -4646,6 +4674,8 @@ async function dumpNode(node, nodePath, parent, captureChildren = true) {
       // componentProperties can throw on detached/broken instances — dump v1
       // fixtures shipped without this field, so absence is always tolerated.
     }
+    const strokeGroup = await captureDirectStrokeGroup(node,main);
+    if(strokeGroup) out.instanceStrokeGroup=strokeGroup;
     out.instanceGeometry = observeInstanceGeometry(node.id, main && main.id, node.relativeTransform, node.width, node.height);
     if (!out.instanceGeometry) delete out.instanceGeometry;
     if (!out.instanceGeometry && typeof node.rotation === 'number' && Math.abs(node.rotation) > 1e-6) {
@@ -5062,7 +5092,7 @@ const dumps = {
     fileKey: figma.fileKey || null,
     extractedAt: new Date().toISOString().slice(0, 10),
     note: 'Node-tree dump (extract/figma/dump.plugin.js, dump v1.31) for design→contract proposal.',
-    dumpVersion: '1.83',
+    dumpVersion: '1.84',
   },
 };
 dumps._degradations = degradations;

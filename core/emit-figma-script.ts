@@ -226,6 +226,7 @@ export interface NodeSpec {
   instanceRootStroke?: {color:string;width:string;px:number;align?:'INSIDE';paint?:{r:number;g:number;b:number;a?:number}};
   instanceRootStrokeInput?: 'INSIDE';
   instanceInk?: { varName: string; writeProtocol: 'attached-v1'; paintKind?: 'stroke' };
+  instanceStrokeGroup?: number;
   instanceStrokeWeight?: { px: number; varName: string };
   instanceInsideStroke?: NonNullable<NonNullable<Part['component']>['sameInkInsideStroke']>['rows'][number]['stroke'];
   nativeContractSample?: NativeContractSampleIdentity;
@@ -5768,7 +5769,7 @@ function partToSpecInner(
       const inheritWidth = resolveLiterals(part, subst)['border-width'] === 'inherit';
       const ref = inheritWidth ? resolveTokens(contract.anatomy.root, subst)['stroke-width'] : resolveTokens(part, subst)['border-width'];
       const value = ref ? resolveLiteral(ref.slice(1, -1)) : resolveLiterals(part, subst)['border-width'];
-      if (inheritWidth) (spec.lits ??= {}).strokeWeight = px(value);
+      if (inheritWidth) { (spec.lits ??= {}).strokeWeight = px(value); if(ref)(spec.bindings??={}).strokeWeight=ref.slice(1,-1).replaceAll('.', '/'); }
       if (resolveLiterals(part, subst)['border-color'] === 'currentColor') {
         if (shapeContext.textFill) spec.stroke = shapeContext.textFill;
         else if (shapeContext.textFillLit) (spec.lits ??= {}).strokeColor = shapeContext.textFillLit;
@@ -5858,12 +5859,14 @@ function partToSpecInner(
       }
       if (channel === 'color' && dep.anatomy.root?.overridable?.includes('color')) {
         const paths = Object.values(dep.anatomy.root.parts ?? {});
-        const ink=paths.length === 1 && (paths[0].shape?.kind === 'path' && paths[0].literals?.['background-color'] === 'currentColor' ||
+        const strokeGroup=paths.length>1&&paths.length<=64&&paths.every(p=>p.shape?.kind==='stroked-path'&&p.literals?.['border-color']==='currentColor');
+        const ink=strokeGroup?paths[0]:paths.length === 1 && (paths[0].shape?.kind === 'path' && paths[0].literals?.['background-color'] === 'currentColor' ||
              paths[0].shape?.kind === 'stroked-path' && paths[0].shape.strokePath && paths[0].literals?.['border-color'] === 'currentColor') ? paths[0] : inheritedNestedDrawingInk(dep.anatomy.root);
         if (ink) {
           const tokenPath = ref.slice(1,-1).replace(/\{([^}]+)\}/g,(_,key:string)=>subst[key] ?? `{${key}}`);
           if (!parseLitColor(String(resolveLiteral(tokenPath)))) throw new Error('filled-path-instance-ink-unsupported:' + name);
           spec.instanceInk = {varName:tokenPath.replaceAll('.', '/'),writeProtocol:'attached-v1', ...(ink.shape?.kind === 'stroked-path' ? {paintKind:'stroke' as const} : {})};
+          if(strokeGroup)spec.instanceStrokeGroup=paths.length;
           continue;
         }
       }
@@ -5878,11 +5881,12 @@ function partToSpecInner(
       }
       if (channel === 'stroke-width' && dep.anatomy.root?.overridable?.includes('stroke-width')) {
         const paths = Object.values(dep.anatomy.root.parts ?? {});
-        if (paths.length === 1 && paths[0].shape?.kind === 'stroked-path' && paths[0].literals?.['border-width'] === 'inherit') {
+        if (paths.length > 0 && paths.length<=64 && paths.every(p=>p.shape?.kind==='stroked-path'&&p.literals?.['border-width']==='inherit')) {
           const tokenPath = ref.slice(1,-1).replace(/\{([^}]+)\}/g,(_,key:string)=>subst[key] ?? `{${key}}`);
           const value = resolveLiteral(tokenPath);
           if (!strokedPathDimensionOk(value)) throw Error('stroked-path-instance-weight-unsupported:' + name);
           spec.instanceStrokeWeight = {px:px(value),varName:tokenPath.replaceAll('.', '/')};
+          if(paths.length>1)spec.instanceStrokeGroup=paths.length;
           continue;
         }
       }
@@ -11223,11 +11227,14 @@ ${hasCallerSlots ? `  // Attach before populating caller slots. Moving an alread
     const previousSkip = figma.skipInvisibleInstanceChildren;
     try {
       figma.skipInvisibleInstanceChildren = false;
-      for (let depth = 0; ink.type !== 'VECTOR'; depth++) {
+      if(!spec.instanceStrokeGroup) for (let depth = 0; ink.type !== 'VECTOR'; depth++) {
         if (depth >= 16 || ink !== node && ink.type !== 'FRAME' || !ink.children || ink.children.length !== 1)
           throw new Error('filled-path-instance-ink-tree-mismatch:' + node.id);
         ink = ink.children[0];
       }
+    const inks=spec.instanceStrokeGroup?node.children:[ink];
+    if(!inks||spec.instanceStrokeGroup&&inks.length!==spec.instanceStrokeGroup||inks.some(n=>n.type!=='VECTOR'))throw Error('stroke-group-instance-tree-mismatch');
+    for(ink of inks) {
     if (spec.instanceInk) {
       if (spec.instanceInk.paintKind === 'stroke') ink.strokes = [boundPaint(spec.instanceInk.varName,ink)];
       else ink.fills = [boundPaint(spec.instanceInk.varName,ink)];
@@ -11239,6 +11246,7 @@ ${hasCallerSlots ? `  // Attach before populating caller slots. Moving an alread
       ink.strokeCap=stroke.cap;ink.strokeJoin=stroke.join;ink.strokeMiterLimit=stroke.miterLimit;ink.dashPattern=[];
     }
     if (spec.instanceStrokeWeight) { ink.strokeWeight = spec.instanceStrokeWeight.px; ink.setBoundVariable('strokeWeight',need(spec.instanceStrokeWeight.varName)); }
+    }
     } finally { figma.skipInvisibleInstanceChildren = previousSkip; }
   }
 ` : ''}${hasCallerSlots ? `
