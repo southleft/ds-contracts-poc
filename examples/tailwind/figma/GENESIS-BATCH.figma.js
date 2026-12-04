@@ -2494,6 +2494,15 @@ async function syncOne(C) {
       key: existing.key,
     };
   }
+  if (existing) {
+    let prior;
+    try { prior = JSON.parse(existing.getSharedPluginData('ds_contracts', 'semantics') || '{}'); } catch (_) { prior = null; }
+    if (!prior || typeof prior !== 'object' || Array.isArray(prior) ||
+        (('button' in prior || 'buttonAxis' in prior)))
+      throw Error('FIGMA_BUTTON_BEHAVIOR_RETIREMENT_REFUSED: malformed, changed or removed retained inputs require a fresh lineage');
+  }
+  if (existing) { let prior; try { prior = JSON.parse(existing.getSharedPluginData('ds_contracts', 'semantics') || '{}'); } catch (_) { prior = null; } const stable = value => value && typeof value === 'object' ? Array.isArray(value) ? value.map(stable) : Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value; if (prior && ('checkable' in prior || C.semantics?.checkable) && JSON.stringify(stable(prior.checkable)) !== JSON.stringify(stable(C.semantics?.checkable))) throw Error('FIGMA_CHECKABLE_RETIREMENT_REFUSED: changed or removed retained inputs require a fresh lineage'); }
+  if (existing) { let prior; try { prior = JSON.parse(existing.getSharedPluginData('ds_contracts', 'semantics') || '{}'); } catch (_) { prior = null; } const stable = value => value && typeof value === 'object' ? Array.isArray(value) ? value.map(stable) : Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value; if (prior && ('nativeButton' in prior || C.semantics?.nativeButton) && JSON.stringify(stable(prior.nativeButton)) !== JSON.stringify(stable(C.semantics?.nativeButton))) throw Error('FIGMA_NATIVE_BUTTON_RETIREMENT_REFUSED: changed or removed retained inputs require a fresh lineage'); }
   // Retiring/renaming an internal omission option must not leave its retained
   // history eligible to become a public enum option. Refuse before ANY writes
   // to this target. A new lineage is required; owner history is never deleted.
@@ -5521,6 +5530,15 @@ async function syncOne(C) {
       key: existing.key,
     };
   }
+  if (existing) {
+    let prior;
+    try { prior = JSON.parse(existing.getSharedPluginData('ds_contracts', 'semantics') || '{}'); } catch (_) { prior = null; }
+    if (!prior || typeof prior !== 'object' || Array.isArray(prior) ||
+        (('button' in prior || 'buttonAxis' in prior)))
+      throw Error('FIGMA_BUTTON_BEHAVIOR_RETIREMENT_REFUSED: malformed, changed or removed retained inputs require a fresh lineage');
+  }
+  if (existing) { let prior; try { prior = JSON.parse(existing.getSharedPluginData('ds_contracts', 'semantics') || '{}'); } catch (_) { prior = null; } const stable = value => value && typeof value === 'object' ? Array.isArray(value) ? value.map(stable) : Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value; if (prior && ('checkable' in prior || C.semantics?.checkable) && JSON.stringify(stable(prior.checkable)) !== JSON.stringify(stable(C.semantics?.checkable))) throw Error('FIGMA_CHECKABLE_RETIREMENT_REFUSED: changed or removed retained inputs require a fresh lineage'); }
+  if (existing) { let prior; try { prior = JSON.parse(existing.getSharedPluginData('ds_contracts', 'semantics') || '{}'); } catch (_) { prior = null; } const stable = value => value && typeof value === 'object' ? Array.isArray(value) ? value.map(stable) : Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value; if (prior && ('nativeButton' in prior || C.semantics?.nativeButton) && JSON.stringify(stable(prior.nativeButton)) !== JSON.stringify(stable(C.semantics?.nativeButton))) throw Error('FIGMA_NATIVE_BUTTON_RETIREMENT_REFUSED: changed or removed retained inputs require a fresh lineage'); }
   // Retiring/renaming an internal omission option must not leave its retained
   // history eligible to become a public enum option. Refuse before ANY writes
   // to this target. A new lineage is required; owner history is never deleted.
@@ -10489,6 +10507,15 @@ async function syncOne(C) {
       key: existing.key,
     };
   }
+  if (existing) {
+    let prior;
+    try { prior = JSON.parse(existing.getSharedPluginData('ds_contracts', 'semantics') || '{}'); } catch (_) { prior = null; }
+    if (!prior || typeof prior !== 'object' || Array.isArray(prior) ||
+        (('button' in prior || 'buttonAxis' in prior)))
+      throw Error('FIGMA_BUTTON_BEHAVIOR_RETIREMENT_REFUSED: malformed, changed or removed retained inputs require a fresh lineage');
+  }
+  if (existing) { let prior; try { prior = JSON.parse(existing.getSharedPluginData('ds_contracts', 'semantics') || '{}'); } catch (_) { prior = null; } const stable = value => value && typeof value === 'object' ? Array.isArray(value) ? value.map(stable) : Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value; if (prior && ('checkable' in prior || C.semantics?.checkable) && JSON.stringify(stable(prior.checkable)) !== JSON.stringify(stable(C.semantics?.checkable))) throw Error('FIGMA_CHECKABLE_RETIREMENT_REFUSED: changed or removed retained inputs require a fresh lineage'); }
+  if (existing) { let prior; try { prior = JSON.parse(existing.getSharedPluginData('ds_contracts', 'semantics') || '{}'); } catch (_) { prior = null; } const stable = value => value && typeof value === 'object' ? Array.isArray(value) ? value.map(stable) : Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value; if (prior && ('nativeButton' in prior || C.semantics?.nativeButton) && JSON.stringify(stable(prior.nativeButton)) !== JSON.stringify(stable(C.semantics?.nativeButton))) throw Error('FIGMA_NATIVE_BUTTON_RETIREMENT_REFUSED: changed or removed retained inputs require a fresh lineage'); }
   // Retiring/renaming an internal omission option must not leave its retained
   // history eligible to become a public enum option. Refuse before ANY writes
   // to this target. A new lineage is required; owner history is never deleted.
@@ -12492,6 +12519,15 @@ async function syncOne(C) {
       key: existing.key,
     };
   }
+  if (existing) {
+    let prior;
+    try { prior = JSON.parse(existing.getSharedPluginData('ds_contracts', 'semantics') || '{}'); } catch (_) { prior = null; }
+    if (!prior || typeof prior !== 'object' || Array.isArray(prior) ||
+        (('button' in prior || 'buttonAxis' in prior)))
+      throw Error('FIGMA_BUTTON_BEHAVIOR_RETIREMENT_REFUSED: malformed, changed or removed retained inputs require a fresh lineage');
+  }
+  if (existing) { let prior; try { prior = JSON.parse(existing.getSharedPluginData('ds_contracts', 'semantics') || '{}'); } catch (_) { prior = null; } const stable = value => value && typeof value === 'object' ? Array.isArray(value) ? value.map(stable) : Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value; if (prior && ('checkable' in prior || C.semantics?.checkable) && JSON.stringify(stable(prior.checkable)) !== JSON.stringify(stable(C.semantics?.checkable))) throw Error('FIGMA_CHECKABLE_RETIREMENT_REFUSED: changed or removed retained inputs require a fresh lineage'); }
+  if (existing) { let prior; try { prior = JSON.parse(existing.getSharedPluginData('ds_contracts', 'semantics') || '{}'); } catch (_) { prior = null; } const stable = value => value && typeof value === 'object' ? Array.isArray(value) ? value.map(stable) : Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value; if (prior && ('nativeButton' in prior || C.semantics?.nativeButton) && JSON.stringify(stable(prior.nativeButton)) !== JSON.stringify(stable(C.semantics?.nativeButton))) throw Error('FIGMA_NATIVE_BUTTON_RETIREMENT_REFUSED: changed or removed retained inputs require a fresh lineage'); }
   // Retiring/renaming an internal omission option must not leave its retained
   // history eligible to become a public enum option. Refuse before ANY writes
   // to this target. A new lineage is required; owner history is never deleted.
@@ -14547,6 +14583,15 @@ async function syncOne(C) {
       key: existing.key,
     };
   }
+  if (existing) {
+    let prior;
+    try { prior = JSON.parse(existing.getSharedPluginData('ds_contracts', 'semantics') || '{}'); } catch (_) { prior = null; }
+    if (!prior || typeof prior !== 'object' || Array.isArray(prior) ||
+        (('button' in prior || 'buttonAxis' in prior)))
+      throw Error('FIGMA_BUTTON_BEHAVIOR_RETIREMENT_REFUSED: malformed, changed or removed retained inputs require a fresh lineage');
+  }
+  if (existing) { let prior; try { prior = JSON.parse(existing.getSharedPluginData('ds_contracts', 'semantics') || '{}'); } catch (_) { prior = null; } const stable = value => value && typeof value === 'object' ? Array.isArray(value) ? value.map(stable) : Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value; if (prior && ('checkable' in prior || C.semantics?.checkable) && JSON.stringify(stable(prior.checkable)) !== JSON.stringify(stable(C.semantics?.checkable))) throw Error('FIGMA_CHECKABLE_RETIREMENT_REFUSED: changed or removed retained inputs require a fresh lineage'); }
+  if (existing) { let prior; try { prior = JSON.parse(existing.getSharedPluginData('ds_contracts', 'semantics') || '{}'); } catch (_) { prior = null; } const stable = value => value && typeof value === 'object' ? Array.isArray(value) ? value.map(stable) : Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value; if (prior && ('nativeButton' in prior || C.semantics?.nativeButton) && JSON.stringify(stable(prior.nativeButton)) !== JSON.stringify(stable(C.semantics?.nativeButton))) throw Error('FIGMA_NATIVE_BUTTON_RETIREMENT_REFUSED: changed or removed retained inputs require a fresh lineage'); }
   // Retiring/renaming an internal omission option must not leave its retained
   // history eligible to become a public enum option. Refuse before ANY writes
   // to this target. A new lineage is required; owner history is never deleted.
@@ -16502,6 +16547,15 @@ async function syncOne(C) {
       key: existing.key,
     };
   }
+  if (existing) {
+    let prior;
+    try { prior = JSON.parse(existing.getSharedPluginData('ds_contracts', 'semantics') || '{}'); } catch (_) { prior = null; }
+    if (!prior || typeof prior !== 'object' || Array.isArray(prior) ||
+        (('button' in prior || 'buttonAxis' in prior)))
+      throw Error('FIGMA_BUTTON_BEHAVIOR_RETIREMENT_REFUSED: malformed, changed or removed retained inputs require a fresh lineage');
+  }
+  if (existing) { let prior; try { prior = JSON.parse(existing.getSharedPluginData('ds_contracts', 'semantics') || '{}'); } catch (_) { prior = null; } const stable = value => value && typeof value === 'object' ? Array.isArray(value) ? value.map(stable) : Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value; if (prior && ('checkable' in prior || C.semantics?.checkable) && JSON.stringify(stable(prior.checkable)) !== JSON.stringify(stable(C.semantics?.checkable))) throw Error('FIGMA_CHECKABLE_RETIREMENT_REFUSED: changed or removed retained inputs require a fresh lineage'); }
+  if (existing) { let prior; try { prior = JSON.parse(existing.getSharedPluginData('ds_contracts', 'semantics') || '{}'); } catch (_) { prior = null; } const stable = value => value && typeof value === 'object' ? Array.isArray(value) ? value.map(stable) : Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value; if (prior && ('nativeButton' in prior || C.semantics?.nativeButton) && JSON.stringify(stable(prior.nativeButton)) !== JSON.stringify(stable(C.semantics?.nativeButton))) throw Error('FIGMA_NATIVE_BUTTON_RETIREMENT_REFUSED: changed or removed retained inputs require a fresh lineage'); }
   // Retiring/renaming an internal omission option must not leave its retained
   // history eligible to become a public enum option. Refuse before ANY writes
   // to this target. A new lineage is required; owner history is never deleted.
@@ -18556,6 +18610,15 @@ async function syncOne(C) {
       key: existing.key,
     };
   }
+  if (existing) {
+    let prior;
+    try { prior = JSON.parse(existing.getSharedPluginData('ds_contracts', 'semantics') || '{}'); } catch (_) { prior = null; }
+    if (!prior || typeof prior !== 'object' || Array.isArray(prior) ||
+        (('button' in prior || 'buttonAxis' in prior)))
+      throw Error('FIGMA_BUTTON_BEHAVIOR_RETIREMENT_REFUSED: malformed, changed or removed retained inputs require a fresh lineage');
+  }
+  if (existing) { let prior; try { prior = JSON.parse(existing.getSharedPluginData('ds_contracts', 'semantics') || '{}'); } catch (_) { prior = null; } const stable = value => value && typeof value === 'object' ? Array.isArray(value) ? value.map(stable) : Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value; if (prior && ('checkable' in prior || C.semantics?.checkable) && JSON.stringify(stable(prior.checkable)) !== JSON.stringify(stable(C.semantics?.checkable))) throw Error('FIGMA_CHECKABLE_RETIREMENT_REFUSED: changed or removed retained inputs require a fresh lineage'); }
+  if (existing) { let prior; try { prior = JSON.parse(existing.getSharedPluginData('ds_contracts', 'semantics') || '{}'); } catch (_) { prior = null; } const stable = value => value && typeof value === 'object' ? Array.isArray(value) ? value.map(stable) : Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value; if (prior && ('nativeButton' in prior || C.semantics?.nativeButton) && JSON.stringify(stable(prior.nativeButton)) !== JSON.stringify(stable(C.semantics?.nativeButton))) throw Error('FIGMA_NATIVE_BUTTON_RETIREMENT_REFUSED: changed or removed retained inputs require a fresh lineage'); }
   // Retiring/renaming an internal omission option must not leave its retained
   // history eligible to become a public enum option. Refuse before ANY writes
   // to this target. A new lineage is required; owner history is never deleted.
@@ -21533,6 +21596,15 @@ async function syncOne(C) {
       key: existing.key,
     };
   }
+  if (existing) {
+    let prior;
+    try { prior = JSON.parse(existing.getSharedPluginData('ds_contracts', 'semantics') || '{}'); } catch (_) { prior = null; }
+    if (!prior || typeof prior !== 'object' || Array.isArray(prior) ||
+        (('button' in prior || 'buttonAxis' in prior)))
+      throw Error('FIGMA_BUTTON_BEHAVIOR_RETIREMENT_REFUSED: malformed, changed or removed retained inputs require a fresh lineage');
+  }
+  if (existing) { let prior; try { prior = JSON.parse(existing.getSharedPluginData('ds_contracts', 'semantics') || '{}'); } catch (_) { prior = null; } const stable = value => value && typeof value === 'object' ? Array.isArray(value) ? value.map(stable) : Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value; if (prior && ('checkable' in prior || C.semantics?.checkable) && JSON.stringify(stable(prior.checkable)) !== JSON.stringify(stable(C.semantics?.checkable))) throw Error('FIGMA_CHECKABLE_RETIREMENT_REFUSED: changed or removed retained inputs require a fresh lineage'); }
+  if (existing) { let prior; try { prior = JSON.parse(existing.getSharedPluginData('ds_contracts', 'semantics') || '{}'); } catch (_) { prior = null; } const stable = value => value && typeof value === 'object' ? Array.isArray(value) ? value.map(stable) : Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value; if (prior && ('nativeButton' in prior || C.semantics?.nativeButton) && JSON.stringify(stable(prior.nativeButton)) !== JSON.stringify(stable(C.semantics?.nativeButton))) throw Error('FIGMA_NATIVE_BUTTON_RETIREMENT_REFUSED: changed or removed retained inputs require a fresh lineage'); }
   // Retiring/renaming an internal omission option must not leave its retained
   // history eligible to become a public enum option. Refuse before ANY writes
   // to this target. A new lineage is required; owner history is never deleted.
