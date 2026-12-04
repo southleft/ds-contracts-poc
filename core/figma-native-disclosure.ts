@@ -62,6 +62,7 @@ export function restoreNativeDisclosure(c:Contract,retained:ReturnType<typeof re
   const mentions=(v:unknown):boolean=>!!v&&typeof v==='object'&&Object.entries(v).some(([k,x])=>['font-family','font','all'].includes(k)||mentions(x));
   for(let i=0;i<path.length;i++){
    if(i)p=p.parts![path[i]];
+   if(p.textAppearanceByCombination!==undefined||p.textAppearanceOverride!==undefined)return fail('projected text font');
    if(p.tokens?.['font-family']!==undefined||p.literals?.['font-family']!==undefined||[p.tokens,p.literals,p.declared].some(h=>h&&['font','all'].some(k=>Object.hasOwn(h,k)))||['states','declaredStates','statesByProp','tokensByProp','literalsByProp','tokensByCombination','literalsByCombination','stylesWhen'].some(k=>mentions((p as any)[k])))return fail('projected text font');
    if(p.declared?.['font-family']!==undefined)family=p.declared['font-family'];
   }
