@@ -71,6 +71,8 @@ export function inspectProfile(P, root) {
     assert(P.appearance.variants.some(v => matches(v, c)), 'profile condition matches no variant');
   };
   for (const [id, p] of Object.entries(P.appearance.parts ?? {})) {
+    assert(p.fieldBox===undefined||p.fieldBox===true&&p.kind==='frame'&&p.element==='input'&&!p.assetContainer&&!p.leafBox&&!p.textNode,'invalid native field box: '+id);
+    assert(p.fieldPlaceholder===undefined||p.fieldPlaceholder===true&&p.kind==='text'&&p.element==='input::placeholder'&&!p.textNode&&!p.presentWhen&&p.sizing?.every(s=>s==='hug'),'invalid native field placeholder: '+id);
     assert(p.sampleSpin === undefined || p.sampleSpin === true && p.kind === 'frame' && p.assetContainer === true &&
       p.sizing?.length === 2 && p.sizing.every(x => x === 'fixed') && !p.textNode && !p.leafBox, 'invalid spin sampling declaration: ' + id);
     assert(p.leafBox === undefined || p.leafBox === true && p.kind === 'frame' && !p.assetContainer && !p.textNode, 'invalid leaf box declaration: ' + id);
@@ -131,9 +133,11 @@ export function inspectProfile(P, root) {
     const file = P.component.behaviorContract;
     parent.authoredBehavior = { source: { path: file, sha256: fileHash(local(file)) }, declaration: read(file), captureProps: P.capture.props ?? {} };
     const authored = authoredBehavior(parent, P.appearance);
+    if(authored?.semantics.nativeTextInput?.sourceValueInk)assert(tokens[authored.semantics.nativeTextInput.sourceValueInk.slice(1,-1)]?.type==='color','missing source-owned value ink token');
     if (P.appearance.preview || P.appearance.variants.some(v => v.captureState !== undefined)) assert(authored?.semantics.nativeButton, 'state capture requires a native button declaration');
   }
   if (P.appearance.preview || P.appearance.variants.some(v => v.captureState !== undefined)) assert(parent.authoredBehavior, 'state capture requires a declaration');
+  if(Object.values(P.appearance.parts??{}).some(p=>p.fieldBox||p.fieldPlaceholder))assert(parent.authoredBehavior&&authoredBehavior(parent,P.appearance)?.semantics.nativeTextInput,'native field capture requires a declaration');
   components[parent.id] = parent;
   for (const dep of Object.values(P.instances))
     assert(components[dep.component], "missing-component-contract: " + dep.component);

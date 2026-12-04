@@ -2,8 +2,8 @@
  * UA BASELINE BACKFILL — measure the library-free control baseline and write
  * it into captures taken before the baseline was fixed.
  *
- *   npm run extract:computed:ua-baseline:backfill            # write
- *   npm run extract:computed:ua-baseline:backfill -- --check # refuse if any
+ *   node --import tsx extract/computed/ua-baseline-backfill.ts            # write
+ *   node --import tsx extract/computed/ua-baseline-backfill.ts --check # refuse if any
  *                                                            # committed truth
  *                                                            # has no baseline
  *
@@ -82,7 +82,7 @@ if (CHECK) {
     console.error(
       `\n✖ ${missing.length} committed capture(s) carry NO UA baseline, so \`fuse.control-element-delta\` would subtract the IN-PAGE control and cancel library-authored facts:\n  ` +
         missing.map((m) => path.relative(REPO, m.truthPath)).join('\n  ') +
-        `\n\nRemedy: npm run extract:computed:ua-baseline:backfill`,
+        `\n\nRemedy: node --import tsx extract/computed/ua-baseline-backfill.ts`,
     );
     process.exit(1);
   }
