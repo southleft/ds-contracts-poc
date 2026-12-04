@@ -496,6 +496,8 @@ export interface DumpVariableConsumer {
 }
 
 export interface DumpNode {
+  /** Positive blend/smoothing observations for an owned outline and its parent. */
+  nativeOutlineGeometry?: {nodeId:string;blendMode:string;cornerSmoothing:number};
   /** REST v1.70 / plugin v1.81: original paired-frame coordinates, including
    * a zero-width parent that ordinary positive localGeometry cannot carry. */
   reflectedHugGeometry?: import('./reflected-hug-geometry.js').ReflectedHugGeometry;

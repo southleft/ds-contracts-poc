@@ -12,14 +12,15 @@ export async function readNative(context) {
   const displayName = key => key.replace(/#[0-9]+:[0-9]+(?::[0-9]+)?$/, '');
   const exact = x => JSON.stringify(x, (_, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b))) : v);
   const semantics = JSON.parse(set.getSharedPluginData('ds_contracts', 'semantics') || '{}');
-  if (authored || semantics && Object.hasOwn(semantics, 'checkable')) {
+  if (authored || semantics && ['checkable','nativeButton','nativeOutline'].some(k => Object.hasOwn(semantics, k))) {
     if (!authored || exact(semantics) !== exact(authored.semantics) || exact(JSON.parse(set.getSharedPluginData('ds_contracts', 'propNames') || '{}')) !== exact(authored.propNames))
       throw Error('authored behavior metadata changed');
     const definitions = Object.fromEntries(Object.entries(set.componentPropertyDefinitions).map(([key, d]) => [displayName(key), {
       type: d.type, defaultValue: d.defaultValue, ...(d.type === 'VARIANT' ? { variantOptions: [...d.variantOptions].sort() } : {}),
     }]));
     if (Object.keys(set.componentPropertyDefinitions).length !== Object.keys(definitions).length || exact(definitions) !== exact(authored.propertyDefinitions)) throw Error('authored behavior properties changed');
-    for (const root of set.children) {
+    if (exact(JSON.parse(set.getSharedPluginData('ds_contracts', 'statePreviewAxis') || 'null')) !== exact(authored.statePreviewAxis ?? null)) throw Error('authored state preview changed');
+    for (const root of authored.semantics.checkable ? set.children : []) {
       let host = root;
       for (const name of authored.semantics.checkable.path.slice(1, -1)) {
         const matches = host.children.filter(n => n.name === name);
@@ -36,7 +37,9 @@ export async function readNative(context) {
       stable(Object.fromEntries(Object.entries(axes).map(([k, v]) => [k, String(v)])))
     )
       throw Error("native variant properties changed");
+    const outline = authored?.semantics.nativeOutline ? context.outline('read', root, null, context) : null;
     for (const child of root.findAll()) {
+      if (child === outline?.node) continue;
       if (child.getSharedPluginData("ds_contracts_roundtrip_v1", "part")) continue;
       let p = child,
         owned = false;
@@ -145,6 +148,7 @@ export async function readNative(context) {
           tokens.gap = id;
         }
       }
+      if (part === 'root' && outline) { Object.assign(styles, outline.styles); Object.assign(tokens, outline.tokens); }
       parts[part] = {
         id: n.id,
         styles,

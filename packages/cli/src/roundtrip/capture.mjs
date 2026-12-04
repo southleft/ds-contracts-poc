@@ -177,6 +177,12 @@ export function observe({ P, variant }) {
         "stroke-in-layout": !!num(s.borderTopWidth),
       });
     }
+    if (P.appearance.preview && id === 'root') {
+      const active = s.outlineStyle !== 'none' && num(s.outlineWidth) > 0;
+      if (active && (s.outlineStyle !== 'solid' || num(s.outlineOffset) < 0 || s.overflow !== 'visible' || s.mixBlendMode !== 'normal' || !/^\d+(?:\.\d+)?px$/.test(s.borderTopLeftRadius) || [s.borderTopRightRadius,s.borderBottomLeftRadius,s.borderBottomRightRadius].some(r => r !== s.borderTopLeftRadius))) throw Error('unsupported source outline');
+      Object.assign(styles, {'outline-style': active ? 'solid' : 'none', 'outline-color': active ? color(s.outlineColor) : null,
+        'outline-width': active ? num(s.outlineWidth) : null, 'outline-offset': active ? num(s.outlineOffset) : null});
+    }
     const conditional = p.bindingVariants?.find(b => Object.entries(b.axes).every(([k, value]) => variant.axes[k] === value));
     parts[id] = { styles, tokens: { ...p.bindings, ...conditional?.bindings } };
   }
@@ -271,6 +277,18 @@ export async function capture(P, root, out, reader, { onGenerated = () => {} } =
     for (const variant of P.appearance.variants) {
       await page.evaluate((p) => window.render(p), variant.props ?? {});
       await page.waitForTimeout(100);
+      if (P.appearance.preview) {
+        await page.mouse.move(0, 0); await page.evaluate(() => { document.body.tabIndex = -1; document.body.focus(); });
+        const subject = page.locator(P.appearance.parts.root.selector);
+        if (variant.captureState === 'hover') await subject.hover();
+        if (variant.captureState === 'focus-visible') await page.keyboard.press('Tab');
+        await page.evaluate(() => document.body.removeAttribute('tabindex'));
+      }
+      const assertState = async () => {
+        if (P.appearance.preview) assert(await page.locator(P.appearance.parts.root.selector).evaluate((n, state) =>
+          n.matches(':hover') === (state === 'hover') && n.matches(':focus-visible') === (state === 'focus-visible'), variant.captureState), 'source state was not reached');
+      };
+      await assertState();
       if (spins.length) await page.evaluate(sampleDeclaredSpin, spins.map(([, p]) => p.selector));
       const v = await page.evaluate(observe, { P, variant });
       for (const [slot, dep] of Object.entries(P.instances)) if (dep.colorByAxis !== undefined && !v.parts[slot].absent) {
@@ -286,6 +304,7 @@ export async function capture(P, root, out, reader, { onGenerated = () => {} } =
       delete v.assets;
       capture.variants.push(v);
       await page.locator(P.appearance.parts.root.selector).screenshot({ path: path.join(out, variant.key + ".png") });
+      await assertState();
       if (spins.length) assert.equal(await page.evaluate(() => document.getAnimations().length), 0, 'animation restarted during capture');
     }
 

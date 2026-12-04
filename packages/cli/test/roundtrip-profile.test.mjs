@@ -8,6 +8,8 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { runRoundtrip } from '../src/roundtrip/index.mjs';
 import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { authoredButton } from '../src/roundtrip/authored-button.mjs';
 
 function profile(t) {
   const f = fixture(t);
@@ -35,6 +37,26 @@ function profile(t) {
   };
   return { ...f, P };
 }
+
+test('native source inputs require the original export, complete domain and explicit state sampling',()=>{
+ const c=JSON.parse(readFileSync(new URL('../../../contracts/button.contract.json',import.meta.url))),component={behavior:{source:{export:'Button'}},authoredBehavior:{captureProps:{children:'Button'}},instances:{spinner:{replaceable:false}}};
+ const descriptor=authoredButton(component,c).statePreviewAxis,inputs=c.props.filter(p=>p.type!=='text'),values=p=>p.type==='boolean'?[false,true]:p.type.enum,label=(p,v)=>p.type==='boolean'?(v?'True':'False'):p.bindings.figma.values?.[String(v)]??String(v);
+ const a={axes:inputs.map(p=>({name:p.bindings.figma.property,prop:p.bindings.code.prop,default:p.default,values:values(p).map(v=>({figma:label(p,v),code:v}))})),props:[{name:'Label',figma:'Label',prop:'children',type:'text',default:'Button'}],preview:descriptor,
+  parts:{root:{kind:'frame',element:'button'},label:{kind:'text',parent:'root',binds:{text:'Label'}},loadingSpinner:{kind:'frame',parent:'root',sampleSpin:true,presentWhen:[{Loading:'True'}]}},variants:[]};
+ let rows=[{axes:{State:'Default'},props:{}}];for(const p of inputs)rows=rows.flatMap(row=>values(p).map(v=>({axes:{...row.axes,[p.bindings.figma.property]:label(p,v)},props:{...row.props,[p.bindings.code.prop]:v}})));
+ rows.sort((a,b)=>Number(inputs.every(p=>b.props[p.name]===p.default))-Number(inputs.every(p=>a.props[p.name]===p.default)));
+ for(const state of descriptor.states)for(const option of a.axes.find(x=>x.name===descriptor.primary).values){const axes={...descriptor.pinned,[descriptor.primary]:option.figma,State:state};rows.push({axes,props:Object.fromEntries(a.axes.map(x=>[x.prop,x.values.find(v=>v.figma===axes[x.name]).code])),captureState:state==='Hover'?'hover':'focus-visible'});}
+ a.variants=rows;assert.equal(rows.length,56);assert.equal(authoredButton(component,c,a).semantics.nativeOutline.version,1);
+ for(const change of [p=>p.variants.pop(),p=>p.variants.push(p.variants[0]),p=>p.variants.reverse(),p=>p.variants[0].props.disabled=null,p=>p.variants[0].props.loading=0,
+  p=>p.variants[0].props.children='Changed',p=>p.variants[0].captureState='hover',p=>p.variants.at(-1).captureState=undefined,p=>p.axes[0].values.pop(),p=>p.parts.loadingSpinner.sampleSpin=false,
+  p=>{delete p.parts.loadingSpinner.sampleSpin;p.parts.loadingSpinner.styles={};},p=>p.parts.loadingSpinner.presentWhen=[{Loading:'False'}],p=>p.parts.label.parent='loadingSpinner']){
+  const bad=structuredClone(a);change(bad);assert.throws(()=>authoredButton(component,c,bad));
+ }
+ for(const value of [undefined,'Other']){const bad=structuredClone(component);bad.behavior.source.export=value;assert.throws(()=>authoredButton(bad,c,a),/public export/);}
+ const two=structuredClone(c),view=structuredClone(a),caption=structuredClone(c.props.find(p=>p.type==='text'));caption.name='caption';caption.bindings.code.prop='caption';caption.bindings.figma.property='Caption';two.props.push(caption);two.anatomy.root.parts.caption={content:{prop:'caption'}};
+ view.parts.caption={kind:'text',parent:'root',binds:{text:'Caption'}};view.props.push({name:'Caption',figma:'Caption',prop:'caption',type:'text',default:'Button'});assert.doesNotThrow(()=>authoredButton(component,two,view));
+ view.parts.caption.binds.text='Label';view.parts.label.binds.text='Caption';assert.throws(()=>authoredButton(component,two,view),/text owner/);
+});
 
 test('built CLI drains a large inspection report before exiting its pipe', async t => {
   const f = profile(t); f.P.story = 'story.tsx'; f.P.stylesheet = 'style.css';

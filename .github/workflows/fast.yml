@@ -271,7 +271,7 @@ jobs:
         run: npm run deploy:pin:check
       - name: extract:computed:draft:exam (the config drafter re-derives all 165 committed entries; a derivation the corpus contradicts fails)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: npm run extract:computed:draft:exam
+        run: npx tsx extract/computed/draft-config.ts --exam
 
       # Sits immediately before docs:check because docs:check GATES every "N/N
       # pass" claim in the documentation against evals/results.json — so if that

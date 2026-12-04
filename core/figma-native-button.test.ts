@@ -16,11 +16,53 @@ import {mintedTokenCss} from './mint-tokens.js';
 import {flattenTokens} from './tokens.js';
 import {nativeDisabledDrawing} from './figma-native-button-drawing.js';
 import {deriveCases,duplicateCaseKeys} from '../scripts/design-consumer-check.js';
+import {nativeOutline} from './figma-native-outline.js';
 const tokens={primitives:{surface:{$type:'color',$value:'#000000'}},semantic:{},light:{},dark:{},brands:{default:{}}},icons=new Map([['spinner',fs.readFileSync('assets/icons/spinner.svg','utf8')]]);
 const engine=createFigmaEngine({tokens,icons,conventions:new Set(['native-button-inputs'])});
 function fixture(){const c=ContractSchema.parse(JSON.parse(fs.readFileSync('contracts/button.contract.json','utf8')));c.props=c.props.filter(p=>['disabled','loading','children'].includes(p.name));c.props.push({name:'tone',type:{enum:['quiet','strong']},default:'quiet',bindings:{code:{prop:'appearance'},figma:{kind:'VARIANT',property:'Tone',values:{quiet:'Subtle',strong:'Bold'}}}});c.states=[];c.bindings.figma={anchors:{fileKey:null,componentSetKey:null}};c.anatomy.root={layout:{display:'inline-flex',direction:'row',align:'center'},parts:c.anatomy.root.parts};c.anatomy.root.layoutByProp={prop:'tone',map:{strong:{direction:'column'}}};c.anatomy.root.parts!.loadingSpinner={shape:{kind:'ellipse',width:14,height:14},tokens:{'background-color':'{surface}'},visibleWhen:{prop:'loading'},animation:'spin'};return c;}
 async function native(c=fixture(),renderer=engine){const stamp=nativeButtonStamp(c)!;const {figma,root}=createFigmaMock(),context=vm.createContext({figma,console:{log(){},warn(){},error(){}}});const run=(s:string)=>vm.runInContext(`(async()=>{${s}\n})()`,context,{timeout:20000});await run(renderer.buildTokensScript(null));await run(renderer.buildComponentScript(c,new Map([[c.id,c]])));const node=root.findOne((n:any)=>n.type==='COMPONENT_SET');assert(node);const dump=JSON.parse(JSON.stringify((await run(fs.readFileSync('extract/figma/dump.plugin.js','utf8').replace(/^const TARGET_SETS = \[[^\n]*\];$/m,`const TARGET_SETS = ${JSON.stringify([node.name])};`)))[node.name]));return {c,stamp,dump,run,node,read:async()=>JSON.parse(JSON.stringify((await run(fs.readFileSync('extract/figma/dump.plugin.js','utf8').replace(/^const TARGET_SETS = \[[^\n]*\];$/m,`const TARGET_SETS = ${JSON.stringify([node.name])};`)))[node.name]))};}
 const propose=(set:any)=>ContractSchema.parse(proposeFromDump(set,{corpus:tokenCorpusFromJson({...tokens,brandDefault:{}}),contractIdByName:new Map(),fileKey:null,projectionMode:'exact',mintUnbound:false,conventions:['native-button-inputs']}).contract);
+
+test('owned pinned outlines preserve observed gaps and refuse malformed geometry or retirement',async()=>{
+ const {dump,convert,renderer,c,run,node}=await stateful(),set=structuredClone(dump);set.semantics.nativeOutline={version:1};
+ for(const root of set.variants.filter((v:any)=>v.variantProperties.State==='Focus Visible')){
+  const w=root.bbox.width,h=root.bbox.height,offset=3,id=root.nodeId+'-outline';root.clipsContent=false;root.nativeOutlineGeometry={nodeId:root.nodeId,blendMode:'NORMAL',cornerSmoothing:0};root.cornerRadius=4;delete root.cornerRadii;
+  root.children.push({name:'__ds_outline__',type:'FRAME',nodeId:id,nativeOutlineGeometry:{nodeId:id,blendMode:'NORMAL',cornerSmoothing:0},cornerRadius:7,stroke:{hex:'0044ff'},strokeWeight:2,strokeAlign:'OUTSIDE',sourceEmptyFill:true,
+   sourceFillStack:{version:1,order:'bottom-to-top',complete:true,paints:[]},sourceStrokeStack:{complete:true,paints:[{paint:{type:'SOLID',color:{r:0,g:68/255,b:1}}}]},sourceStrokePattern:{complete:true,dashes:[]},
+   abs:{x:-offset,y:-offset,right:-offset,bottom:-offset,width:w+6,height:h+6,constraints:{horizontal:'STRETCH',vertical:'STRETCH'}},
+   localGeometry:{nodeId:id,parentId:root.nodeId,transform:[[1,0,-offset],[0,1,-offset]],localSize:{width:w+6,height:h+6},parentSize:{width:w,height:h}}});
+  delete root.stroke;delete root.strokeWeight;root.sourceStrokeStack={version:1,order:'bottom-to-top',complete:true,paints:[]};delete root.sourceStrokePattern;delete root.bound;
+ }
+ const before=JSON.stringify(set),result=convert(set),back=ContractSchema.parse(result.contract);assert.equal(JSON.stringify(set),before);
+ const orphan=structuredClone(set);delete orphan.semantics.nativeButton;assert.throws(()=>readNativeButton(orphan,true),/outline without button owner/);
+ assert.equal(nativeOutline(set,['focus-visible'])!.offset,3);assert.equal(nativeOutline(dump,['focus-visible']),undefined);
+ const ref=back.anatomy.root.states!['focus-visible']['outline-offset'];assert(result.mintedTokens!.entries.some((e:any)=>e.ref===ref&&e.value==='3px'));
+ assert.match(emitReact(back,{tokens:new Set(result.mintedTokens!.entries.map((e:any)=>e.ref.slice(1,-1)).concat([...flattenTokens(tokens.primitives).keys()],['focus','edge','fade','palette.quiet.hover','palette.strong.hover'])),icons,contracts:new Map([[back.id,back]])}).css,/outline-offset: var\(--imported-/);
+ const focus=(s:any)=>s.variants.find((v:any)=>v.variantProperties.State==='Focus Visible'),ring=(s:any)=>focus(s).children.find((n:any)=>n.name==='__ds_outline__');
+ for(const change of [(s:any)=>focus(s).clipsContent=true,(s:any)=>focus(s).cornerRadii=[1,2,3,4],(s:any)=>ring(s).hidden=true,(s:any)=>ring(s).opacity=.5,
+  (s:any)=>ring(s).children=[{}],(s:any)=>ring(s).sourceFillStack.paints=[{}],(s:any)=>ring(s).sourceStrokePattern.dashes=[2],(s:any)=>ring(s).strokeAlign='INSIDE',
+  (s:any)=>ring(s).abs.right=0,(s:any)=>ring(s).abs.width+=1,(s:any)=>ring(s).cornerRadius=8,(s:any)=>ring(s).localGeometry.transform[0][0]=2,
+  (s:any)=>ring(s).stroke.hex='ffffff',(s:any)=>ring(s).stroke.alpha=.2,(s:any)=>ring(s).nativeOutlineGeometry.cornerSmoothing=.5,(s:any)=>delete ring(s).nativeOutlineGeometry,
+  (s:any)=>focus(s).nativeOutlineGeometry.blendMode='MULTIPLY',(s:any)=>delete focus(s).sourceStrokeStack,(s:any)=>ring(s).fill={hex:'ffffff'},
+  (s:any)=>ring(s).strokeWeights={top:1,right:2,bottom:2,left:2},(s:any)=>ring(s).bound={strokeTopWeight:'edge'},(s:any)=>focus(s).children.push(structuredClone(ring(s))),
+  (s:any)=>focus(s).children=focus(s).children.filter((n:any)=>n.name!=='__ds_outline__')]){const bad=structuredClone(set);change(bad);assert.throws(()=>convert(bad),/FIGMA_NATIVE_OUTLINE_INVALID/);}
+ const semantics=node.getSharedPluginData('ds_contracts','semantics');node.setSharedPluginData('ds_contracts','semantics',JSON.stringify({...JSON.parse(semantics),nativeOutline:{version:1}}));
+ await assert.rejects(run(renderer.buildComponentScript(c,new Map([[c.id,c]]))),/RETIREMENT_REFUSED/);node.setSharedPluginData('ds_contracts','semantics',semantics);
+});
+
+test('one conditional carrier can contain decorative geometry without admitting nested gates',async()=>{
+ const c=fixture(),carrier=c.anatomy.root.parts!.loadingSpinner!;delete carrier.shape;carrier.parts={drawing:{shape:{kind:'ellipse',width:14,height:14}}};
+ assert.doesNotThrow(()=>nativeButtonStamp(c));const {dump}=await native(c);assert.doesNotThrow(()=>readNativeButton(dump,true));
+ carrier.parts.drawing.visibleWhen={prop:'loading'};assert.throws(()=>nativeButtonStamp(c),/nested conditional host/);
+ delete carrier.parts.drawing.visibleWhen;carrier.parts.drawing.element='button';assert.throws(()=>nativeButtonStamp(c),/unsupported part semantics/);
+});
+
+test('capture positively records tagged outline blend and smoothing on both owners',async()=>{
+ const {node,read}=await native(),root=node.children[0],child=root.children[0];child.setSharedPluginData('ds_contracts_roundtrip_v1','outline','v1');
+ root.cornerSmoothing=0;root.blendMode='NORMAL';child.cornerSmoothing=.4;child.blendMode='MULTIPLY';
+ const dump=await read(),r=dump.variants.find((v:any)=>v.nodeId===root.id),n=r.children.find((v:any)=>v.nodeId===child.id);
+ assert.deepEqual(r.nativeOutlineGeometry,{nodeId:root.id,blendMode:'NORMAL',cornerSmoothing:0});assert.deepEqual(n.nativeOutlineGeometry,{nodeId:child.id,blendMode:'MULTIPLY',cornerSmoothing:.4});
+});
 
 async function stateful(){
  const c=fixture();c.states=['hover','focus-visible','disabled'];c.bindings.figma.statePreviews=true;
@@ -157,7 +199,7 @@ test('restored button dependency validation rejects missing, provisional and int
  const child={id:'child',semantics:{element:'span'},anatomy:{root:{}}},wrapper={id:'wrapper',semantics:{element:'span'},anatomy:{root:{component:{id:'child'}}}},map=new Map([['child',child],['wrapper',wrapper]]);
  for(const id of ['child','wrapper']){c.anatomy.root.parts.extra={component:{id}};assert.doesNotThrow(()=>settleInteractiveContent([{setName:dump.setName,contract:c,notes:[]}],map));assert.throws(()=>settleInteractiveContent([{setName:dump.setName,contract:c,notes:[],childStubs:[child]}],map),/DEPENDENCY_UNRESOLVED/);}
  child.semantics.element='button';assert.throws(()=>settleInteractiveContent([{setName:dump.setName,contract:c,notes:[]}],map),/interactive child/);
- for(const change of [(c:any)=>c.anatomy.root.component={id:'other'},(c:any)=>c.anatomy.root.parts.loadingSpinner.parts={},(c:any)=>c.bindings.figma.statePreviews=true]){const c=fixture();change(c);assert.throws(()=>nativeButtonStamp(c));}
+ for(const change of [(c:any)=>c.anatomy.root.component={id:'other'},(c:any)=>c.anatomy.root.parts.loadingSpinner.parts={child:{visibleWhen:{prop:'loading'}}},(c:any)=>c.bindings.figma.statePreviews=true]){const c=fixture();change(c);assert.throws(()=>nativeButtonStamp(c));}
 });
 
 test('parent-first native button imports only with complete passive dependency closure',async()=>{

@@ -1,3 +1,4 @@
+import { outlineFrame } from './outline.mjs';
 import { instancePaint } from './instance-paint.mjs';
 import { radiusPatch } from "./source-radius-patch.mjs";
 import { tokenValue } from "./token-value.mjs";
@@ -8,7 +9,7 @@ import { canonical } from "./surface.mjs";
 import { makePlan } from "./surface.mjs";
 import { resolveBundle } from "./model.mjs";
 import { authoredBehavior } from './authored-behavior.mjs';
-export async function runtime(R, figma, read = readNative, patch = patchNative, value = tokenValue, geometry = gapGeometry, sourcePatch = radiusPatch, instanceColor = instancePaint) {
+export async function runtime(R, figma, read = readNative, patch = patchNative, value = tokenValue, geometry = gapGeometry, sourcePatch = radiusPatch, instanceColor = instancePaint, outline = outlineFrame) {
   if (figma.fileKey !== R.fileKey) throw Error("wrong target file");
   if(R.tokenLineage!==undefined&&typeof R.tokenLineage!=='boolean')throw Error('invalid figma.tokenLineage');
   if(R.tokenLineage)for(const [id,t] of Object.entries(R.bundle.system.tokens)) {
@@ -80,7 +81,7 @@ export async function runtime(R, figma, read = readNative, patch = patchNative, 
         components[n.getSharedPluginData("ds_contracts_roundtrip_v1", "contract-id")] = n;
     const tokenFor = (a) => (a ? (Object.keys(vars).find((id) => vars[id]?.id === a.id) ?? null) : null);
     const paints = (n) => n.fills?.filter((p) => p.visible !== false && p.type === "SOLID") ?? [];
-    const shot = (sourceTokens = B.system.tokens) => read({ B, parent, board, collections, vars, components, tokenFor, paints, stable, hex, tokenValue: value, sourceTokens, authored: R.authored, instanceColor });
+    const shot = (sourceTokens = B.system.tokens) => read({ B, parent, board, collections, vars, components, tokenFor, paints, stable, hex, tokenValue: value, sourceTokens, authored: R.authored, instanceColor, outline });
     const before = await shot();
     if (R.action === "read") return before;
     const applyTokens = () => {
@@ -242,6 +243,7 @@ export async function runtime(R, figma, read = readNative, patch = patchNative, 
           }
         }
         const r = nodes.root;
+        if (R.authored?.semantics.nativeOutline) outline('create', r, v.parts.root.styles, {figma, track, vars, rgb, tokens: v.parts.root.tokens});
         r.name = Object.entries(v.axes)
           .map(([k, x]) => k + "=" + x)
           .join(", ");
@@ -259,6 +261,7 @@ export async function runtime(R, figma, read = readNative, patch = patchNative, 
       set.setSharedPluginData("ds_contracts_roundtrip_v1", "contract-id", B.root);
       set.setSharedPluginData("ds_contracts_roundtrip_v1", "contract-revision", parent.revision);
       components[B.root] = set;
+      if (R.authored?.statePreviewAxis) set.setSharedPluginData('ds_contracts', 'statePreviewAxis', JSON.stringify(R.authored.statePreviewAxis));
       if (R.authored) for (const key of ['semantics', 'propNames']) set.setSharedPluginData('ds_contracts', key, JSON.stringify(R.authored[key]));
       for (const prop of parent.appearance.props) {
         const part = Object.keys(parent.appearance.parts).find(
@@ -310,5 +313,5 @@ export function emitSystem(bundle, options) {
   const plan = resolveBundle(bundle),
     parent = bundle.components[bundle.root];
   if (!options?.fileKey || !options?.page || !options?.prefix) throw Error("missing Figma target");
-  return `return (${runtime.toString()})(${canonical({ action: "create", bundle, plan, appearance: plan.status === "ready" ? makePlan(parent.appearance) : null, ...options, authored: plan.status === 'ready' ? authoredBehavior(parent) : undefined })},figma,(${readNative.toString()}),(${patchNative.toString()}),(${tokenValue.toString()}),(${gapGeometry.toString()}),(${radiusPatch.toString()}),(${instancePaint.toString()}));\n`;
+  return `return (${runtime.toString()})(${canonical({ action: "create", bundle, plan, appearance: plan.status === "ready" ? makePlan(parent.appearance) : null, ...options, authored: plan.status === 'ready' ? authoredBehavior(parent) : undefined })},figma,(${readNative.toString()}),(${patchNative.toString()}),(${tokenValue.toString()}),(${gapGeometry.toString()}),(${radiusPatch.toString()}),(${instancePaint.toString()}),(${outlineFrame.toString()}));\n`;
 }

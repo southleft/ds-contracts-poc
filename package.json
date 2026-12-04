@@ -111,7 +111,6 @@
     "extract:figma:mcp": "tsx extract/figma/mcp/cli.ts",
     "extract:figma:mcp:receipt": "tsx extract/figma/mcp/receipt.ts",
     "extract:computed": "tsx extract/computed/run.ts",
-    "extract:computed:draft:exam": "tsx extract/computed/draft-config.ts --exam",
     "extract:computed:regate": "tsx extract/computed/regate.ts",
     "extract:computed:drift": "tsx extract/computed/drift-check.ts",
     "extract:computed:drift:remeasure": "tsx extract/computed/drift-check.ts --remeasure",

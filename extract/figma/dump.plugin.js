@@ -1757,6 +1757,9 @@ async function dumpNode(node, nodePath, parent, captureChildren = true) {
   }
 
   // dump v1.2: channels with NO dump projection are named receipts.
+  if (node.getSharedPluginData('ds_contracts_roundtrip_v1','outline') === 'v1' ||
+      ('children' in node && node.children.some(child => child.getSharedPluginData('ds_contracts_roundtrip_v1','outline') === 'v1')))
+    out.nativeOutlineGeometry = {nodeId:node.id,blendMode:node.blendMode,cornerSmoothing:node.cornerSmoothing};
   if ('blendMode' in node && node.blendMode !== 'NORMAL' && node.blendMode !== 'PASS_THROUGH') {
     degrade('blend-mode-unsupported', nodePath, 'blendMode ' + node.blendMode + ' (CSS mix-blend-mode) has no dump v1 projection — node renders as NORMAL');
   }

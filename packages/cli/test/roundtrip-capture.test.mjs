@@ -3,6 +3,16 @@ import assert from "node:assert/strict";
 import { runInNewContext } from "node:vm";
 import { observe, randomScript, sampleDeclaredSpin } from "../src/roundtrip/capture.mjs";
 
+test('state observation captures real focus geometry and clears inactive outline values',async t=>{
+ const {chromium}=await import('playwright-core'),browser=await chromium.launch();t.after(()=>browser.close());const page=await browser.newPage();
+ await page.setContent('<style>button{display:inline-flex;border-radius:4px;outline:none;outline-offset:3px}button:hover{background:rgb(1,2,3)}button:focus-visible{outline:2px solid rgb(4,5,6)}</style><button>Action</button>');
+ const P={appearance:{preview:{},parts:{root:{kind:'frame',selector:'button',sizing:['hug','hug']}}},dependencies:{},instances:{}},read=()=>page.evaluate(observe,{P,variant:{key:'probe',axes:{}}});
+ const initial=await read();assert.equal(initial.parts.root.styles['outline-offset'],null);await page.keyboard.press('Tab');const focus=(await read()).parts.root.styles;
+ assert.deepEqual(['outline-style','outline-color','outline-width','outline-offset'].map(k=>focus[k]),['solid','#040506',2,3]);
+ for(const css of ['outline-offset:-1px','outline-style:dotted','overflow:hidden','border-top-left-radius:2px','mix-blend-mode:multiply']){await page.locator('button').evaluate((n,s)=>n.style.cssText=s,css);await assert.rejects(read,/unsupported.*outline/);}
+ await page.locator('button').evaluate(n=>{n.style.cssText='';n.blur()});await page.mouse.move(0,0);assert.deepEqual((await read()).parts.root.styles,initial.parts.root.styles);
+});
+
 test("the pinned seed gives repeated app executions identical random content", () => {
   const run = (seed) => runInNewContext(randomScript(seed) + "[Math.random(),Math.random()].join(',')");
   assert.equal(run(1), run(1));

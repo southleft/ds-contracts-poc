@@ -130,8 +130,10 @@ export function inspectProfile(P, root) {
     assert(!Object.values(P.dependencies).some(d => d.export && d.props?.length), 'authored-behavior-invalid: dependency input injection');
     const file = P.component.behaviorContract;
     parent.authoredBehavior = { source: { path: file, sha256: fileHash(local(file)) }, declaration: read(file), captureProps: P.capture.props ?? {} };
-    authoredBehavior(parent, P.appearance);
+    const authored = authoredBehavior(parent, P.appearance);
+    if (P.appearance.preview || P.appearance.variants.some(v => v.captureState !== undefined)) assert(authored?.semantics.nativeButton, 'state capture requires a native button declaration');
   }
+  if (P.appearance.preview || P.appearance.variants.some(v => v.captureState !== undefined)) assert(parent.authoredBehavior, 'state capture requires a declaration');
   components[parent.id] = parent;
   for (const dep of Object.values(P.instances))
     assert(components[dep.component], "missing-component-contract: " + dep.component);
