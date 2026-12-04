@@ -161,6 +161,14 @@ bindings, but is not exposed as an instance-swap property or imported as a publi
 React slot. Omitted or `true` retains instance-swap exposure. Native readback refuses
 a fixed dependency that a designer subsequently exposes as an instance swap.
 
+A fixed SVG dependency may declare `componentByAxis: {"axis":"State",
+"values":{"Closed":"right","Open":"down"}}`. Each value selects a separately
+declared SVG dependency; `component` must match the first captured variant. The
+map must cover the complete declared axis, and every SVG must actually be observed.
+Capture checks the selected drawing, and native readback refuses a changed main
+component. Changing the selection map requires a fresh lineage. This carries icon
+identity only; it does not infer a trigger, callback or content-slot API.
+
 The captured contract identifies the React source file, its SHA-256 and component
 export as the behavior owner. `codeOnly` lists responsibilities kept in that source.
 Capture does not establish a behavior-test result or equivalence; run the component's own

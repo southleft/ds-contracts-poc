@@ -1,3 +1,4 @@
+import { instanceComponents, validateInstanceComponent } from './instance-component.mjs';
 import { validateInstancePaint } from './instance-paint.mjs';
 import { bindingType } from "./token-value.mjs";
 import { fileHash } from "./files.mjs";
@@ -113,6 +114,7 @@ export function inspectProfile(P, root) {
       requires: [],
     };
   }
+  for (const dep of Object.values(P.instances)) validateInstanceComponent(dep, P.appearance, components);
   const parent = {
     id: P.component.id,
     name: P.component.name,
@@ -140,7 +142,7 @@ export function inspectProfile(P, root) {
   if(Object.values(P.appearance.parts??{}).some(p=>p.fieldBox||p.fieldPlaceholder))assert(parent.authoredBehavior&&authoredBehavior(parent,P.appearance)?.semantics.nativeTextInput,'native field capture requires a declaration');
   components[parent.id] = parent;
   for (const dep of Object.values(P.instances))
-    assert(components[dep.component], "missing-component-contract: " + dep.component);
+    for (const id of instanceComponents(dep)) assert(components[id], "missing-component-contract: " + id);
   const B = seal({
     contract: "system-aware/0.1",
     root: parent.id,

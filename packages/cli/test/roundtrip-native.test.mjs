@@ -269,20 +269,23 @@ test("fixed dependencies retain native references through canonical closure and 
   } }, components: {
     glyph: { id: 'glyph', name: 'Glyph', kind: 'svg', requires: [],
       svg: '<svg width="16" height="16"><path d="M0 0L16 0L16 16L0 16Z"/></svg>' },
+    alternate: { id: 'alternate', name: 'Alternate', kind: 'svg', requires: [], svg: '<svg width="16" height="16"><path d="M0 0L16 0L0 16Z"/></svg>' },
     host: { id: 'host', name: 'Host', kind: 'component', requires: [],
       instances: { fixed: { component: 'glyph', colorToken: 'ink', replaceable: false },
+        changing: { component: 'glyph', colorToken: 'ink', replaceable: false, componentByAxis: {axis:'State',values:{hidden:'glyph',shown:'alternate'}} },
         optional: { component: 'glyph', colorToken: 'ink' } },
-      appearance: { contract: '0.3', component: { name: 'Host' }, props: [], axes: [],
+      appearance: { contract: '0.3', component: { name: 'Host' }, props: [], axes: [{name:'State',values:[{figma:'hidden'},{figma:'shown'}]}],
         variants: ['hidden', 'shown'].map(key => ({ key, axes: { State: key } })),
         parts: {
           root: { kind: 'frame', parent: null, order: 0, styles },
           fixed: { kind: 'frame', parent: 'root', order: 0, styles: { ...styles,
             visible: { base: { value: false }, when: [{ axes: { State: 'shown' }, value: true }] } } },
+          changing: { kind: 'frame', parent: 'root', order: 2, styles },
           optional: { kind: 'frame', parent: 'root', order: 1, styles },
         } },
     },
   } });
-  B.components.host.requires = [{ id: 'glyph', revision: B.components.glyph.revision }];
+  B.components.host.requires = ['glyph','alternate'].map(id => ({id,revision:B.components[id].revision}));
   seal(B);
   const original = JSON.stringify(B), { figma, root } = createFigmaMock({ fileKey: 'fixture', consumerVariableModes: true });
   figma.currentPage.loadAsync = async () => {};
@@ -293,7 +296,7 @@ test("fixed dependencies retain native references through canonical closure and 
   figma.createNodeFromSvg = text => {
     const frame = svg(text), vector = figma.createRectangle();
     vector.type = 'VECTOR'; vector.resize(16, 16);
-    vector.vectorPaths = [{ windingRule: 'NONZERO', data: 'M0 0L16 0L16 16L0 16Z' }];
+    vector.vectorPaths = [{ windingRule: 'NONZERO', data: text.includes('L16 16') ? 'M0 0L16 0L16 16L0 16Z' : 'M0 0L16 0L0 16Z' }];
     frame.appendChild(vector); return frame;
   };
   const context = vm.createContext({ figma, console: { log() {} } });
@@ -306,6 +309,9 @@ test("fixed dependencies retain native references through canonical closure and 
   assert.equal(Object.values(definitions).filter(p => p.type === 'INSTANCE_SWAP').length, 1);
   for (const [index, variant] of set.children.entries()) {
     const fixed = variant.findOne(n => n.name === 'fixed');
+    const changing=variant.findOne(n=>n.name==='changing').children[0];
+    assert.equal((await changing.getMainComponentAsync()).getSharedPluginData('ds_contracts_roundtrip_v1','contract-id'),index===0?'glyph':'alternate');
+    assert.equal(changing.componentPropertyReferences?.mainComponent,undefined);
     assert.equal(fixed.visible, index === 1);
     assert.equal(fixed.children[0].componentPropertyReferences?.mainComponent, undefined);
     assert.equal(fixed.children[0].width, 16);
@@ -316,20 +322,38 @@ test("fixed dependencies retain native references through canonical closure and 
     .replace('const INCLUDE_DEPENDENCIES = false;', 'const INCLUDE_DEPENDENCIES = true;');
   const dump = JSON.parse(JSON.stringify(await run(dumpCode)));
   assert.equal(dump._provenance.closure.requested.length, 1);
-  assert.equal(dump._provenance.closure.pulled.length, 1);
+  assert.equal(dump._provenance.closure.pulled.length, 2);
   const settings = { fileKey: 'fixture', hiddenCaptured: true, stampsObservable: true, mintUnbound: true,
     contractIdByName: new Map(), corpus: tokenCorpusFromJson({ primitives: {}, semantic: {}, light: {}, brandDefault: {} }) };
   const result = proposeBatchFromDump(dump, settings);
   assert.deepEqual(result.skipped, []);
-  assert.equal(result.proposals.length, 2);
+  assert.equal(result.proposals.length, 3);
   const host = result.proposals.find(p => p.setName === 'Host').contract;
   const child = result.proposals.find(p => p.setName === 'Glyph').contract;
   const parts = walkAnatomy(host);
-  assert.equal(parts.filter(p => p.part.component?.id === child.id).length, 1);
+  assert.equal(parts.filter(p => p.part.component?.id === child.id).length, 2);
+  const alternative=result.proposals.find(p=>p.setName==='Alternate').contract;
+  assert.equal(parts.filter(p=>p.part.component?.id===alternative.id).length,1);
+  const selected=parts.filter(p=>p.path.includes('changing')&&p.part.component);
+  assert.deepEqual(selected.map(p=>p.part.visibleWhen?.equals).sort(),['hidden','shown']);
   assert.equal(parts.filter(p => p.part.slot).length, 1);
   assert.deepEqual(host.anatomy.root.parts.fixed.visibleWhen, { prop: 'state', equals: 'shown' });
   assert.deepEqual(result, proposeBatchFromDump(dump, settings));
   assert.equal(JSON.stringify(B), original);
+  const variables=await figma.variables.getLocalVariablesAsync();
+  for(const collection of await figma.variables.getLocalVariableCollectionsAsync())collection.variableIds=variables.filter(v=>v.variableCollectionId===collection.id).map(v=>v.id);
+  const changed=set.children[1].findOne(n=>n.name==='changing').children[0], main=changed._mainComponent;
+  changed._mainComponent=set.children[0].findOne(n=>n.name==='changing').children[0]._mainComponent;
+  await assert.rejects(run(emitSystem(B,{...options,action:'read'})),/native dependency selection changed/);changed._mainComponent=main;
+  // Resolve the mock's paints after variable writes, as live Figma does.
+  const byId=new Map(variables.map(v=>[v.id,v]));
+  for(const vector of set.findAll(n=>n.type==='VECTOR')){let paints=vector.fills;Object.defineProperty(vector,'fills',{get(){return paints.map(p=>({...p,color:Object.values(byId.get(p.boundVariables?.color?.id)?.valuesByMode??{})[0]??p.color}));},set(p){paints=p;}});}
+  const baseline=await run(emitSystem(B,{...options,action:'read'}));
+  const update=structuredClone(B);update.components.alternate.source={sha256:'new-source-identity'};seal(update);update.components.host.requires=update.components.host.requires.map(d=>({...d,revision:update.components[d.id].revision}));seal(update);
+  const patched=await run(emitSystem(update,{...options,action:'patch',expected:baseline}));assert.equal(patched.status,'patched');
+  assert.equal(patched.after.variants[1].instances.changing.component,'alternate');
+  assert.equal((await run(emitSystem(update,{...options,action:'patch',expected:baseline}))).status,'unchanged');
+  const restored=await run(emitSystem(B,{...options,action:'patch',expected:patched.after}));assert.deepEqual(JSON.parse(JSON.stringify(restored.after)),JSON.parse(JSON.stringify(baseline)));
   B.components.host.instances.optional.replaceable = true;
   seal(B);
   // Explicit true leaves native property exposure unchanged.

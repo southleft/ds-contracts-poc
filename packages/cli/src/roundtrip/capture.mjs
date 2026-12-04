@@ -191,12 +191,14 @@ export function observe({ P, variant, fields = {} }) {
     const conditional = p.bindingVariants?.find(b => Object.entries(b.axes).every(([k, value]) => variant.axes[k] === value));
     parts[id] = { styles, tokens: { ...p.bindings, ...conditional?.bindings } };
   }
+  const selected = instance => { const c = instance.componentByAxis; if (!c) return instance.component; if (!Object.hasOwn(variant.axes, c.axis) || !Object.hasOwn(c.values, variant.axes[c.axis])) throw Error("unmapped instance component"); return c.values[variant.axes[c.axis]]; };
   for (const [id, d] of Object.entries(P.dependencies)) {
-    const slots = Object.entries(P.instances).filter(([, instance]) => instance.component === id);
-    const active = !slots.length || slots.some(([slot]) => !parts[slot]?.absent);
+    const slots = Object.entries(P.instances).filter(([, instance]) => [instance.component, ...Object.values(instance.componentByAxis?.values ?? {})].includes(id));
+    const active = !slots.length || slots.some(([slot, instance]) => !parts[slot]?.absent && selected(instance) === id);
     const matches = document.querySelectorAll(d.selector);
     if (!active) {
-      if (matches.length) throw Error('unexpected rendered dependency: ' + id);
+      const alternatives = slots.filter(([slot, instance]) => instance.componentByAxis && !parts[slot]?.absent && selected(instance) !== id && P.dependencies[selected(instance)].selector === d.selector).map(([slot]) => document.querySelector(P.appearance.parts[slot].selector)?.querySelector('svg'));
+      if ([...matches].some(node => !alternatives.includes(node))) throw Error('unexpected rendered dependency: ' + id);
       continue;
     }
     if (!matches.length) throw Error('missing rendered dependency: ' + id);
@@ -214,7 +216,7 @@ export function observe({ P, variant, fields = {} }) {
     if (parts[slot]?.absent) continue;
     const svg = document.querySelector(P.appearance.parts[slot].selector)?.querySelector("svg")?.cloneNode(true);
     svg?.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-    if (svg?.outerHTML !== assets[dependency.component]?.svg)
+    if (svg?.outerHTML !== assets[selected(dependency)]?.svg)
       throw Error("dependency instance differs from contract: " + slot);
   }
   return { key: variant.key, axes: variant.axes, parts, assets };

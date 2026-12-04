@@ -1,3 +1,4 @@
+import { instanceComponents, validateInstanceComponent } from './instance-component.mjs';
 import { validateInstancePaint } from './instance-paint.mjs';
 import assert from 'node:assert/strict';
 import { tokenValue, bindingType } from './token-value.mjs';
@@ -98,12 +99,13 @@ export function resolveBundle(B) {
     for (const [part, s] of Object.entries(c.instances ?? {})) {
       if (s.replaceable !== undefined && typeof s.replaceable !== 'boolean')
         gaps.push({ code: 'invalid-instance-replaceability', id: part, requiredBy: id });
-      if (!(c.requires ?? []).some((d) => d.id === s.component))
+      for (const component of instanceComponents(s)) if (!(c.requires ?? []).some((d) => d.id === component))
         gaps.push({
           code: 'undeclared-component-dependency',
-          id: s.component,
+          id: component,
           requiredBy: id,
         });
+      try { validateInstanceComponent(s, c.appearance, B.components); } catch (error) { gaps.push({ code: 'invalid-instance-component', id: part, requiredBy: id, reason: error.message }); }
       try { validateInstancePaint(s, c.appearance, B.system.tokens); } catch (error) { gaps.push({ code: 'invalid-instance-paint', id: part, requiredBy: id, reason: error.message }); }
       walkToken(s.colorToken);
       if (B.system.tokens[s.colorToken]?.type !== 'color')

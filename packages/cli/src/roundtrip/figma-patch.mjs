@@ -1,5 +1,5 @@
 export async function patchNative(context) {
-  const { R, figma, B, parent, vars, collections, components, stable, rgb, shot, before: initial, tokenValue, gapGeometry } = context;
+  const { R, figma, B, parent, vars, collections, components, stable, rgb, shot, before: initial, tokenValue, gapGeometry, componentFor } = context;
   let before = initial;
   const intended = JSON.parse(JSON.stringify(R.expected)),
     color = (id) =>
@@ -16,7 +16,9 @@ export async function patchNative(context) {
     for (const p of Object.values(v.parts))
       for (const [field, id] of Object.entries(p.tokens)) p.styles[field] = color(id);
     for (const [slot, d] of Object.entries(v.instances)) {
-      d.revision = B.components[parent.instances[slot].component].revision;
+      const component = componentFor(parent.instances[slot], v.axes);
+      if (d.component !== component) throw Error("dependency selection changed; fresh lineage required");
+      d.revision = B.components[component].revision;
       for (const vector of d.vectors) vector.color = color(d.colorToken);
     }
   }

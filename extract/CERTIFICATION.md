@@ -32,7 +32,7 @@
 | 10 | `npm run roundtrip:code` (29 matched · 22 code-absent · 0 mismatched) | ✅ pass | 1 s |
 | 11 | byte-check after code extraction receipts | ✅ byte-identical | — |
 | 12 | `npm run extract:figma:roundtrip` | ✅ pass | <1 s |
-| 13 | `npm run extract:figma:rest:roundtrip` | ✅ pass | 1 s |
+| 13 | `node --import tsx extract/figma/rest/roundtrip-rest.ts` | ✅ pass | 1 s |
 | 14 | `npm run extract:figma:mcp:receipt` | ✅ pass | <1 s |
 | 15 | byte-check after figma round-trip receipts | ✅ byte-identical | — |
 | 16 | `extract:figma:base:check` | ✅ pass | 1 s |
@@ -96,7 +96,7 @@ npm ci
 npm run build && git status --porcelain          # empty = golden holds
 npm run eval                                     # 99/99
 npm run extract:figma:gauntlet                   # census 1,618/1,618
-npm run roundtrip:code && npm run extract:figma:roundtrip && npm run extract:figma:rest:roundtrip
+npm run roundtrip:code && npm run extract:figma:roundtrip && node --import tsx extract/figma/rest/roundtrip-rest.ts
 for c in base cbds cbds:batch cbds:bridge canvas dialog composite tooltip overlap repeat theme; do npm run extract:figma:$c:check; done
 npm run emitters:check && npm run mint:check && npm run mint:code:check && npm run core:browser-check
 npm run parity && npm run catalog && npm run verify:catalog

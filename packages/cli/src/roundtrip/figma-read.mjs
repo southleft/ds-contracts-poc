@@ -160,6 +160,7 @@ export async function readNative(context) {
         const i = n.children[0],
           main = await i.getMainComponentAsync(),
           vectors = i.findAll((n) => n.type === "VECTOR");
+        if (parent.instances[part].componentByAxis && main.id !== components[context.componentFor(parent.instances[part], axes)].id) throw Error("native dependency selection changed: " + part);
         if (parent.instances[part].replaceable === false && i.componentPropertyReferences?.mainComponent)
           throw Error("fixed dependency exposed as instance swap: " + part);
         if (parent.instances[part].colorByAxis !== undefined) {
