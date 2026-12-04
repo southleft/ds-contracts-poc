@@ -1,3 +1,4 @@
+import { instancePaint } from './instance-paint.mjs';
 import assert from "node:assert/strict";
 import { values } from "./surface.mjs";
 
@@ -53,7 +54,7 @@ export function verifyProjection(B, native) {
     for (const [slot, d] of Object.entries(parent.instances)) {
       assert.equal(v.instances[slot]?.component, d.component, "missing component dependency: " + slot);
       assert.equal(v.instances[slot].revision, B.components[d.component].revision, "dependency revision differs");
-      assert.equal(v.instances[slot].colorToken, d.colorToken, "dependency binding differs");
+      assert.equal(v.instances[slot].colorToken, instancePaint(d, expected.axes), "dependency binding differs");
     }
   }
   for (const [id, t] of Object.entries(B.system.tokens)) {

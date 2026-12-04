@@ -1,7 +1,7 @@
 /**
  * COMPUTED-CAPTURE FLOOR — contradiction-resolution workflow (item 3).
  *
- *   npm run extract:computed:resolve -- --dir extract/computed/out/button \
+ *   node --import tsx extract/computed/resolve.ts --dir extract/computed/out/button \
  *     --apply "<item-id>[,<item-id>…]" [--to "{token.ref}"] [--config <file>]
  *
  * HUMAN-ACK SEMANTICS, no silent auto-resolution: every resolution names its

@@ -1,3 +1,4 @@
+import { instancePaint, observePaint } from './instance-paint.mjs';
 import { fileHash, declaredInputs } from "./files.mjs";
 import { inspectProfile } from "./profile.mjs";
 import assert from "node:assert/strict";
@@ -272,6 +273,10 @@ export async function capture(P, root, out, reader, { onGenerated = () => {} } =
       await page.waitForTimeout(100);
       if (spins.length) await page.evaluate(sampleDeclaredSpin, spins.map(([, p]) => p.selector));
       const v = await page.evaluate(observe, { P, variant });
+      for (const [slot, dep] of Object.entries(P.instances)) if (dep.colorByAxis !== undefined && !v.parts[slot].absent) {
+        const token = instancePaint(dep, variant.axes);
+        v.parts[slot].instancePaint = { token, ...await page.evaluate(observePaint, { selector: P.appearance.parts[slot].selector + ' > svg', paint: dep.paint ?? 'fills', expected: resolved(B, token) }) };
+      }
       for (const [part] of spins) if (!v.parts[part].absent)
         capture.gaps.push({ variant: variant.key, part, reason: 'Declared spin sampled at its initial phase; this still capture does not represent motion.' });
       for (const [id, asset] of Object.entries(v.assets)) {
