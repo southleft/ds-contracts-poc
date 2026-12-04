@@ -17,7 +17,13 @@ export function nativeDisclosureStamp(c:Contract,byId:ReadonlyMap<string,unknown
  if(stable(content.part.slot)!==stable({name:'children',acceptsMode:'open'})||stable(content.part.visibleWhen)!==stable({prop:state.name,equals:toggle.between[1]})||content.part.parts||content.part.content||content.part.icon||content.part.component)return fail('content owner');
  const context=Object.fromEntries(['color','font-size'].map(k=>[k,content.part.tokens?.[k]])) as Record<string,string>;
  if(Object.values(context).some(v=>typeof v!=='string'||!/^\{[A-Za-z][\w.-]*\}$/.test(v)))return fail('constant source content tokens');
- const textFamilies=tree.filter(x=>x.part.content).map(x=>x.part.declared?.['font-family']??DEFAULT_FONT_FAMILY),declared={...content.part.declared};if(declared['font-family']!==undefined){if(!textFamilies.length||textFamilies.some(f=>f!==declared['font-family']))return fail('content font differs from text');delete declared['font-family'];}
+ const hasFamily=(v:unknown):boolean=>!!v&&typeof v==='object'&&Object.entries(v).some(([k,x])=>['font-family','font','all'].includes(k)||hasFamily(x));
+ const familyAt=(path:string[])=>{let part=c.anatomy.root,family=DEFAULT_FONT_FAMILY;for(let i=0;i<path.length;i++){
+  if(i)part=part.parts![path[i]];if(['states','declaredStates','statesByProp','tokensByProp','literalsByProp','tokensByCombination','literalsByCombination','stylesWhen'].some(k=>hasFamily((part as any)[k])))return fail('conditional content font');
+  const own=[part.tokens?.['font-family'],part.declared?.['font-family'],part.literals?.['font-family']].filter((v):v is string=>v!==undefined);if(own.length>1)return fail('competing content font');if(own.length)family=own[0];
+ }return family;};
+ const textHosts=tree.filter(x=>x.part.content);if(!textHosts.length||textHosts.some(x=>familyAt(x.path)!==familyAt(content.path)))return fail('content font differs from text');
+ const declared={...content.part.declared};delete declared['font-family'];
  const overrides=(v:unknown):boolean=>!!v&&typeof v==='object'&&Object.entries(v).some(([k,x])=>['color','font-size','font-weight','font-family','font-style','line-height','letter-spacing','font','all'].includes(k)||overrides(x));
  if(['literals','declared','states','declaredStates','statesByProp','tokensByProp','literalsByProp','tokensByCombination','literalsByCombination','stylesWhen'].some(k=>overrides(k==='declared'?declared:(content.part as any)[k]))||Object.keys(content.part.tokens??{}).some(k=>!Object.hasOwn(context,k)&&/^(font|line-height|letter-spacing)/.test(k)))return fail('unsupported source text context');
  const bindings=nativeButtonStamp(disclosureSurrogate(c,event.trigger,content.path[1]),byId,dependencies)!;
