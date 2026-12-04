@@ -130,6 +130,16 @@ not infer behavior from an unannotated design. Required text remains required in
 React. Consumer checks supply authored string defaults for required text inputs;
 prepared native creation still requires a passing consumer check.
 
+The `native-text-input` convention retains one declared, label-wrapped
+`input[type=text]`, its placeholder/disabled/required bindings and uncontrolled
+native typing. A source profile declares `fieldBox: true` on the input frame and
+`fieldPlaceholder: true` on its `input::placeholder` text part, with the same
+selector and the input as parent. Pinned Chromium reads the actual placeholder;
+filled, clipped, differently styled placeholders, non-left-aligned fields and
+undeclared input attributes (including readonly and validation constraints) refuse. Typed-value ink may be one constant
+source token: it is retained explicitly, not measured on the empty Figma field.
+Controlled values, additional input types and inferred application logic are unsupported.
+
 ## Reviewed React ↔ Figma edits: `roundtrip`
 
 This opt-in workflow captures an existing React component with its real stylesheet,

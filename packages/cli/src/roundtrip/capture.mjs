@@ -1,3 +1,5 @@
+import { readFieldPlaceholders } from './capture-fields.mjs';
+import { authoredBehavior } from './authored-behavior.mjs';
 import { instancePaint, observePaint } from './instance-paint.mjs';
 import { fileHash, declaredInputs } from "./files.mjs";
 import { inspectProfile } from "./profile.mjs";
@@ -45,7 +47,7 @@ export async function sampleDeclaredSpin(selectors) {
   return declared.size;
 }
 
-export function observe({ P, variant }) {
+export function observe({ P, variant, fields = {} }) {
   const num = (s) => parseFloat(s) || 0,
     color = (s) => {
       if (!/^rgba?\([\d\s.,]+\)$/.test(s)) throw Error("unsupported computed color: " + s);
@@ -71,10 +73,11 @@ export function observe({ P, variant }) {
       continue;
     }
     if (matches.length !== 1) throw Error("ambiguous part: " + id);
-    const n = matches[0],
-      s = getComputedStyle(n);
+    const n = matches[0];
+    let s = getComputedStyle(n);
     let r = n.getBoundingClientRect(),
       text = n.textContent;
+    if(p.fieldPlaceholder){const f=fields[id];if(!f||!(n instanceof HTMLInputElement)||n.value||n.placeholder!==f.text||n.disabled!==f.disabled||n.required!==f.required||["x","y","width","height"].some(k=>r[k]!==f.host[k])||f.styles.fontStyle!=="normal")throw Error("native field changed during observation: "+id);r=f.range;text=f.text;s=f.styles;}
     if (p.textNode) {
       if (
         document.querySelector(P.appearance.parts[p.parent]?.selector) !== n ||
@@ -145,6 +148,8 @@ export function observe({ P, variant }) {
           ].some((x) => num(x))
         )
           throw Error("unsupported asset container: " + id);
+      } else if(p.fieldBox===true){
+        if(!(n instanceof HTMLInputElement)||n.type!=='text'||n.value||n.children.length||!['block','inline-block'].includes(s.display)||s.appearance!=='none'||[s.top,s.right,s.bottom,s.left].some(v=>!['auto','0px'].includes(v))||[s.marginTop,s.marginRight,s.marginBottom,s.marginLeft].some(v=>v!=='0px'))throw Error('unsupported native field box: '+id);
       } else if (p.leafBox === true) {
         if (s.display !== 'block' || n.children.length || n.textContent.trim() || !['div','span'].includes(n.tagName.toLowerCase()) ||
           !p.sizing.every(x => x === 'fixed') || [s.marginTop,s.marginRight,s.marginBottom,s.marginLeft].some(x => x !== '0px') ||
@@ -291,7 +296,10 @@ export async function capture(P, root, out, reader, { onGenerated = () => {} } =
       };
       await assertState();
       if (spins.length) await page.evaluate(sampleDeclaredSpin, spins.map(([, p]) => p.selector));
-      const v = await page.evaluate(observe, { P, variant });
+      const fields=await readFieldPlaceholders(page,P),field=authoredBehavior(B.components[B.root])?.semantics.nativeTextInput;
+      if(field){const observed=fields.placeholder,inputs={...P.capture.props,...variant.props};assert(observed,'missing observed native field');for(const key of ['disabled','required']){const prop=field.attrs[key].slice(1,-1),fallback=field.bindings.props.find(p=>p.bindings.code.prop===prop).default;assert.equal(observed[key],inputs[prop]??fallback,'native field attribute differs: '+key);}if(field.sourceValueInk){const rgb=observed.valueColor.match(/^rgb\((\d+), (\d+), (\d+)\)$/);assert(rgb&&'#'+rgb.slice(1).map(v=>Number(v).toString(16).padStart(2,'0')).join('')===resolved(B,field.sourceValueInk.slice(1,-1)),'source-owned value ink differs');}}
+      const v = await page.evaluate(observe, { P, variant, fields });
+      if(field)v.fieldInputs=fields;
       for (const [slot, dep] of Object.entries(P.instances)) if (dep.colorByAxis !== undefined && !v.parts[slot].absent) {
         const token = instancePaint(dep, variant.axes);
         v.parts[slot].instancePaint = { token, ...await page.evaluate(observePaint, { selector: P.appearance.parts[slot].selector + ' > svg', paint: dep.paint ?? 'fills', expected: resolved(B, token) }) };

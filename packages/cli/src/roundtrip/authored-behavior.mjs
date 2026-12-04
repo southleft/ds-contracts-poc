@@ -1,3 +1,4 @@
+import { authoredField } from './authored-field.mjs';
 import { authoredButton } from './authored-button.mjs';
 import assert from 'node:assert/strict';
 import { ContractSchema } from '../../../../scripts/contract-schema.ts';
@@ -13,6 +14,7 @@ export function authoredBehavior(component, appearance = component.appearance) {
   require(capsule.source?.path && hash(capsule.declaration) === capsule.source.sha256, 'declaration identity');
   const contract = ContractSchema.parse(JSON.parse(capsule.declaration));
   if (contract.semantics.element === 'button') return authoredButton(component, contract, appearance, {captured: appearance === component.appearance});
+  const field=authoredField(component,contract,appearance);if(field)return field;
   const stamp = checkableStamp(contract);
   require(stamp, 'unsupported declaration');
   require(component.behavior?.source.export === contract.bindings.code.anchors.export, 'public export');

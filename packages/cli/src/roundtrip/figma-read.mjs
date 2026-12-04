@@ -12,7 +12,7 @@ export async function readNative(context) {
   const displayName = key => key.replace(/#[0-9]+:[0-9]+(?::[0-9]+)?$/, '');
   const exact = x => JSON.stringify(x, (_, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b))) : v);
   const semantics = JSON.parse(set.getSharedPluginData('ds_contracts', 'semantics') || '{}');
-  if (authored || semantics && ['checkable','nativeButton','nativeOutline'].some(k => Object.hasOwn(semantics, k))) {
+  if (authored || semantics && ['checkable','nativeButton','nativeOutline','nativeTextInput'].some(k => Object.hasOwn(semantics, k))) {
     if (!authored || exact(semantics) !== exact(authored.semantics) || exact(JSON.parse(set.getSharedPluginData('ds_contracts', 'propNames') || '{}')) !== exact(authored.propNames))
       throw Error('authored behavior metadata changed');
     const definitions = Object.fromEntries(Object.entries(set.componentPropertyDefinitions).map(([key, d]) => [displayName(key), {
