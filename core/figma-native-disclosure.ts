@@ -22,6 +22,8 @@ export function nativeDisclosureStamp(c:Contract,byId:ReadonlyMap<string,unknown
   if(i)part=part.parts![path[i]];if(['states','declaredStates','statesByProp','tokensByProp','literalsByProp','tokensByCombination','literalsByCombination','stylesWhen'].some(k=>hasFamily((part as any)[k])))return fail('conditional content font');
   const own=[part.tokens?.['font-family'],part.declared?.['font-family'],part.literals?.['font-family']].filter((v):v is string=>v!==undefined);if(own.length>1)return fail('competing content font');if(own.length)family=own[0];
  }return family;};
+ const unsupportedContext=(v:unknown):boolean=>!!v&&typeof v==='object'&&Object.entries(v).some(([k,x])=>(/^(font|text)-/.test(k)&&!['font-family','font-size'].includes(k))||['font','all','line-height','letter-spacing','direction','writing-mode','white-space','word-spacing'].includes(k)||unsupportedContext(x));
+ let ancestor=c.anatomy.root;for(let i=0;i<content.path.length;i++){if(i)ancestor=ancestor.parts![content.path[i]];if(['tokens','literals','declared','states','declaredStates','statesByProp','tokensByProp','literalsByProp','tokensByCombination','literalsByCombination','stylesWhen'].some(k=>unsupportedContext((ancestor as any)[k])))return fail('unsupported inherited content context');}
  const textHosts=tree.filter(x=>x.part.content);if(!textHosts.length||textHosts.some(x=>familyAt(x.path)!==familyAt(content.path)))return fail('content font differs from text');
  const declared={...content.part.declared};delete declared['font-family'];
  const overrides=(v:unknown):boolean=>!!v&&typeof v==='object'&&Object.entries(v).some(([k,x])=>['color','font-size','font-weight','font-family','font-style','line-height','letter-spacing','font','all'].includes(k)||overrides(x));
