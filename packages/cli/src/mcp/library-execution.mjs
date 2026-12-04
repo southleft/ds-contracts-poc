@@ -1,0 +1,109 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { createHash, randomUUID } from 'node:crypto';
+import { canonical } from './library-plan.mjs';
+const assert = (v, m) => { if (!v) throw Error(m); };
+const hash = b => createHash('sha256').update(b).digest('hex');
+const read = file => { const fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK); try { const s = fs.fstatSync(fd); assert(s.isFile() && s.size <= 64e6, 'library-artifact-size-or-type'); return fs.readFileSync(fd); } finally { fs.closeSync(fd); } };
+const json = file => JSON.parse(read(file));
+const save = (file, value) => { const tmp = file + '.' + randomUUID(); try { fs.writeFileSync(tmp, canonical(value), { flag: 'wx', mode: 0o600 }); fs.renameSync(tmp, file); } finally { fs.rmSync(tmp, { force: true }); } };
+const matches = pins => pins.every(p => { try { return fs.realpathSync(p.file) === p.resolvedFile && hash(read(p.resolvedFile)) === p.sha256; } catch { return false; } });
+// Preparation receipts retain the existing component workflow acceptance boundary.
+export function createLibraryExecution(config, registration, createChild, acquire) {
+  const directory = config.session + '.library', journal = path.join(directory, '.execution.json'), marker = path.join(directory, '.execution-started');
+  const initial = registration(), binding = initial.digest;
+  const runtime = Object.fromEntries(config.runtime.map(f => [f, hash(read(f))]));
+  let busy = false, active, activeMember, epoch = 0, closed = false, known = fs.existsSync(journal), drain = Promise.resolve(), cleanupFailure;
+  const persist = state => { assert(fs.realpathSync(directory) === directory, 'library-directory-changed'); if (!fs.existsSync(marker)) fs.writeFileSync(marker, binding, { flag: 'wx', mode: 0o600 }); save(journal, state); known = true; };
+  const guard = () => {
+    assert(!closed && registration().digest === binding, 'library-execution-registration-changed');
+    for (const [file, sha] of Object.entries(runtime)) assert(hash(read(file)) === sha, 'library-runtime-changed');
+  };
+  const load = () => {
+    guard();
+    assert(!(known || fs.existsSync(marker)) || fs.existsSync(journal), 'library-execution-missing: restore the saved journal');
+    if (!fs.existsSync(journal)) return { version: 1, binding, runtime, members: Object.fromEntries(initial.plan.order.map(id => [id, { status: 'pending', attempts: [] }])) };
+    assert(read(marker).toString() === binding, 'library-execution-marker-changed'); const state = json(journal);
+    assert(state.version === 1 && state.binding === binding && canonical(state.runtime) === canonical(runtime) && canonical(Object.keys(state.members).sort()) === canonical([...initial.plan.order].sort()), 'library-execution-context-changed');
+    for (const value of Object.values(state.members)) {
+      assert(['pending', 'running', 'failed', 'uncertain', 'cleanup-required', 'succeeded'].includes(value.status) && Array.isArray(value.attempts), 'library-execution-invalid');
+      if (value.status === 'succeeded') assert(value.receipt?.native?.board && Array.isArray(value.receipt.files) && value.receipt.files.length > 3, 'library-success-receipt-missing');
+    }
+    return state;
+  };
+  const member = id => initial.plan.members.find(m => m.id === id);
+  const pins = id => member(id).inspection.registrationFiles;
+  const status = state => {
+    const values = {};
+    for (const id of initial.plan.order) {
+      const saved = state.members[id]; let stale = !matches(pins(id));
+      if (saved.status === 'succeeded') try { stale ||= canonical(receipt(id, path.join(directory, id))) !== canonical(saved.receipt); } catch { stale = true; }
+      const blockedBy = member(id).requires.filter(dep => values[dep].status !== 'succeeded');
+      const last = saved.attempts.at(-1);
+      values[id] = { status: saved.status === 'succeeded' && stale ? 'stale' : saved.status === 'running' && !(busy && activeMember === id) ? 'interrupted' : saved.status === 'pending' && blockedBy.length ? 'dependency-blocked' : saved.status, attempts: saved.attempts.length, ...(last ? { lastAttempt: { id: last.id, status: last.status, ...(last.error ? { error: last.error.slice(0, 1000) } : {}) } } : {}), ...(saved.receipt ? { native: { board: saved.receipt.native.board, component: saved.receipt.native.parent?.id } } : {}), inputsChanged: !matches(pins(id)), blockedBy };
+    }
+    return { status: Object.values(values).every(v => v.status === 'succeeded') ? 'prepared' : 'partial', members: values, receipt: journal, snapshot: 'Saved source/native session receipts; later canvas edits are not checked by this status.' };
+  };
+  const receipt = (id, session) => {
+    const s = json(path.join(session, 'session.json')), op = json(path.join(session, 'mcp-operation.json')), dispatch = json(path.join(session, 'mcp-dispatch.json'));
+    assert(s.stage === 'ready' && s.root === config.root && canonical(s.profile) === canonical(member(id).profile) && s.native?.board, 'library-child-not-ready');
+    const unchanged = value => Object.fromEntries(Object.entries(value).filter(([key]) => !['stage', 'native', 'policy', 'sourceUpdate'].includes(key)));
+    assert(op.before && canonical(unchanged(s)) === canonical(unchanged(op.before)), 'library-child-session-continuity');
+    const v = dispatch.result?.value, snapshot = v?.result?.snapshot ?? v?.result?.after ?? v?.result ?? v?.snapshot ?? v?.after ?? v;
+    assert(op.phase === 'complete' && op.action === 'accept' && op.profileHash === hash(read(path.join(directory, id + '.json'))) && op.fileKey === member(id).profile.figma.fileKey && canonical(op.native) === canonical(s.native) && dispatch.phase === 'result-saved' && !dispatch.cancelled && !dispatch.cancelledIntent && canonical(snapshot) === canonical(s.native) && dispatch.operationId === op.operationId && dispatch.result?.fileKey === op.fileKey && dispatch.codeSha256 === op.codeSha256 && op.codeSha256 === hash(op.code), 'library-child-acceptance-incomplete');
+    const files = ['session.json', 'mcp-operation.json', 'mcp-dispatch.json'].map(f => path.join(session, f));
+    const outputs = files.map(file => ({ file, resolvedFile: fs.realpathSync(file), sha256: hash(read(file)) }));
+    assert(outputs.every(p => p.file === p.resolvedFile), 'library-child-path-changed');
+    const inputs = (s.inputs ?? []).map(p => ({ ...p, resolvedFile: fs.realpathSync(p.file) }));
+    assert(inputs.length && inputs.every(p => p.resolvedFile.startsWith(config.root + path.sep)) && matches(inputs) && matches(pins(id)), 'library-child-inputs-changed');
+    return { native: s.native, files: [...outputs, ...inputs] };
+  };
+  return {
+    async cancel() { epoch++; try { await active?.cancel(); } finally { await drain; } },
+    async close() { closed = true; epoch++; try { await active?.cancel(); } finally { await drain; } },
+    status() { return status(load()); },
+    async advance({ retry } = {}) {
+      assert(!busy, 'library-operation-in-progress'); assert(!cleanupFailure, 'library-cleanup-required'); busy = true; const started = epoch;
+      drain = (async () => {
+      let release, child, state, id, childClosed = false;
+      const cleanup = async () => {
+        try { if (child && !childClosed) await child.close(); }
+        catch (error) { cleanupFailure = error; state.members[id].status = 'cleanup-required'; Object.assign(state.members[id].attempts.at(-1), { status: 'cleanup-required', error: error.message }); persist(state); throw error; }
+        finally { if (!cleanupFailure) { active = undefined; activeMember = undefined; release?.(); } busy = false; }
+      };
+      try {
+        state = load(); const view = status(state);
+        assert(!Object.values(state.members).some(v => v.status === 'cleanup-required'), 'library-cleanup-required');
+        if (retry !== undefined) {
+          assert(typeof retry === 'string' && Object.hasOwn(state.members, retry) && ['failed', 'interrupted'].includes(view.members[retry].status), 'library-retry-requires-failed-member');
+          id = retry;
+        } else id = initial.plan.order.find(key => view.members[key].status === 'pending' && !view.members[key].blockedBy.length);
+        if (!id) return view;
+        assert(!view.members[id].blockedBy.length, 'library-prerequisite-not-ready');
+        const session = path.join(directory, id); assert(!fs.existsSync(session) || fs.realpathSync(session) === session, 'library-child-directory-changed'); release = acquire(session); activeMember = id;
+        state.members[id].status = 'running'; state.members[id].attempts.push({ id: randomUUID(), status: 'running' }); persist(state);
+        assert(matches(pins(id)), 'library-member-inputs-changed: restore reviewed inputs before retry');
+        child = createChild({ ...config, session, profile: path.join(directory, id + '.json') }, () => { guard(); assert(epoch === started, 'library-operation-cancelled'); assert(matches(pins(id)), 'library-member-inputs-changed'); }); active = child;
+        const stateFile = path.join(session, 'session.json');
+        if (!(fs.existsSync(stateFile) && json(stateFile).stage === 'ready' && json(path.join(session, 'mcp-operation.json')).phase === 'complete')) await child.call('prepare_component', {});
+        guard(); assert(epoch === started, 'library-operation-cancelled');
+        state.members[id].receipt = receipt(id, session); await child.close(); childClosed = true;
+        guard(); assert(epoch === started, 'library-operation-cancelled'); state.members[id].status = 'succeeded';
+        state.members[id].attempts.at(-1).status = 'succeeded'; persist(state);
+        return { ...status(state), advanced: id };
+      } catch (error) {
+        if (state && id && state.members[id].status === 'running') {
+          let uncertain = /outcome-unknown|or-uncertain/.test(error.message);
+          const dispatchFile = path.join(directory, id, 'mcp-dispatch.json');
+          if (fs.existsSync(dispatchFile)) try { const dispatch = json(dispatchFile); uncertain ||= dispatch.phase === 'dispatching' || !dispatch.result; } catch { uncertain = true; }
+          const failed = uncertain ? 'uncertain' : 'failed';
+          state.members[id].status = failed; Object.assign(state.members[id].attempts.at(-1), { status: failed, error: error.message }); persist(state);
+          return { ...status(state), advanced: id, error: error.message.slice(0, 1000) };
+        }
+        throw error;
+      } finally { await cleanup(); }
+      })();
+      return drain;
+    },
+  };
+}

@@ -385,7 +385,13 @@ IDs. Its profile omits the shared fields. The review returns the expanded profil
 input hashes, prerequisite order, token consumers and all physical input-file readers.
 Review those declarations and build commands, then `register_library` saves that digest
 atomically. `library_status` reports the inventory and inputs changed since registration.
-This foundation does not execute a library batch: registration is not capture success.
+Registration is not capture success. `prepare_library` advances one eligible member per
+call; the assistant continues while members remain pending. `library_execution_status`
+shows saved outcomes and native identities. Retry a failed/interrupted member with its
+`retry` ID; successful work is retained and dependents wait. Unknown writes or failed
+cleanup require reconciliation, not journal deletion. Changed inputs report stale.
+Preparation uses the existing source/native workflow; it does not generate React,
+prove current canvas freshness, or synchronize a later shared edit across the library.
 Native collections remain scoped per component; shared source ownership does not imply
 deduplicated Figma variables. Existing single-component tools are unchanged.
 

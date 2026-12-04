@@ -29,6 +29,8 @@ test('library review orders explicit prerequisites and registers without executi
   const result = await w.call('register_library', { digest: first.digest }); assert.equal(result.execution, 'not-run');
   const reopened = createLibraryRegistry(f.config, f.fallback), status = await reopened.call('library_status');
   assert.equal(status.status, 'registered-not-captured'); assert.deepEqual(status.changedSinceRegistration, []); assert.deepEqual(status.tokenConsumers.semantic, ['parent']); assert.deepEqual(status.inputReaders[path.join(f.dir, 'tokens.json')], ['child', 'parent']); assert.deepEqual(status.inputReaders[path.join(f.dir, 'style.css')], ['child', 'parent']);
+  const execution = await reopened.call('library_execution_status'); assert.equal(execution.members.child.status, 'pending'); assert.equal(execution.members.parent.status, 'dependency-blocked'); assert.equal(f.calls(), 0);
+  await assert.rejects(reopened.call('prepare_library', { unexpected: true }), /invalid-library-arguments/);
   f.save('style.css', '.root{border-radius:8px}');
   assert.equal((await reopened.call('library_status')).changedSinceRegistration.length, 2);
   assert.equal(await w.call('component_status'), 'component'); assert.equal(f.calls(), 1);
@@ -50,11 +52,13 @@ test('cycles, unknown prerequisites, conflicting shared overrides, duplicate pla
     const library = structuredClone(f.library); modify(library);
     await assert.rejects(f.registry.call('review_library_registration', { library }), pattern);
   };
+  await assert.rejects(f.registry.call('prepare_library'), /registration-required/);
   await check(l => { l.components[1].requires = ['parent']; }, /dependency-cycle/);
   await check(l => { l.components[1].requires = ['absent']; }, /unknown-library-prerequisite/);
   await check(l => { l.components[0].profile.tokens = {}; }, /shared-input-override/);
   await check(l => { l.components[1].x = 0; }, /duplicate-library-placement/);
   await check(l => { l.components[0].tokenIds = ['unknown']; }, /library-token/);
+  await check(l => { l.components[0].id = 'library'; l.components[0].profile.component.id = 'library'; }, /reserved-library-component/);
   await check(l => { l.components[0].profile.source = '../../escape.tsx'; }, /outside-root/);
   await check(l => { l.components.push(l.components[0]); }, /duplicate-or-invalid/);
   assert.equal(f.calls(), 0); assert(!fs.existsSync(f.config.session + '.library'));
@@ -89,4 +93,10 @@ test('a registered host refuses missing library state instead of approving a rep
   await f.registry.call('register_library', { digest: review.digest });
   fs.renameSync(f.config.session + '.library', f.config.session + '.preserved');
   for (const [name, args] of [['library_status', {}], ['review_library_registration', { library: f.library }], ['register_library', { digest: review.digest }]]) await assert.rejects(f.registry.call(name, args), /registered-library-missing/);
+});
+test('execution metadata cannot collide with valid member names', async t => {
+  const f = fixture(t); f.library.components.forEach((m, i) => { m.id = i ? 'execution-started' : 'execution'; m.profile.component.id = m.id; m.requires = []; });
+  const review = await f.registry.call('review_library_registration', { library: f.library }); await f.registry.call('register_library', { digest: review.digest }); f.save('source.tsx', 'changed'); f.save('other.tsx', 'changed');
+  const w = createLibraryRegistry(f.config, f.fallback); assert.equal((await w.call('prepare_library')).members.execution.status, 'failed'); assert.equal((await w.call('prepare_library')).members['execution-started'].status, 'failed'); await w.close();
+  assert.equal((await createLibraryRegistry(f.config, f.fallback).call('library_execution_status')).members.execution.status, 'failed'); assert.equal(JSON.parse(fs.readFileSync(f.config.session + '.library/execution.json')).component.id, 'execution');
 });

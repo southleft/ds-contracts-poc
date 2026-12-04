@@ -167,7 +167,6 @@
     "conformance:canvas": "tsx extract/figma/conformance/run.ts",
     "catalog:visual:check": "tsx extract/figma/catalog-visual/run.ts",
     "extract:figma:roundtrip:uui": "tsx extract/figma/roundtrip-uui/run.ts",
-    "fidelity:uui:fresh": "node scripts/fidelity-uui-fresh.mjs",
     "eventz:fidelity": "tsx examples/eventz-vars/fidelity-score.mts",
     "ledger:fresh": "tsx extract/figma/ledger/build.ts --check && tsx extract/figma/ledger/residuals.ts --check",
     "capability:report": "node scripts/build-capability-report.mjs",
