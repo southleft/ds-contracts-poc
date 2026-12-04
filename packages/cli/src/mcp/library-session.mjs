@@ -1,3 +1,4 @@
+import {createLibrarySync} from './library-sync.mjs';
 import fs from 'node:fs';
 import {memberTool,createMemberRouter} from './library-member.mjs';
 import path from 'node:path';
@@ -7,6 +8,9 @@ import { figmaBackend } from './workflow.mjs';
 import { acquireSession } from './lease.mjs';
 export const executionTools = [
   memberTool,
+  {name:'review_library_sync',description:'Review changed declared token inputs and all affected registered readers. Requires existing ready members. Does not apply source edits or write Figma. A named epoch binds current inputs and runtime; incomplete epochs must finish first.',inputSchema:{type:'object',properties:{operation:{type:'string'}},required:['operation'],additionalProperties:false}},
+  {name:'sync_library',description:'Advance at most one member of the exact reviewed source-input epoch through existing synchronization. Preserve successes; retry a failed member explicitly. Does not repeat source apply or merge native variable collections.',inputSchema:{type:'object',properties:{operation:{type:'string'},digest:{type:'string'},retry:{type:'string'}},required:['operation','digest'],additionalProperties:false}},
+  {name:'library_sync_status',description:'Read saved per-member synchronization progress for a named epoch. Historical completion is not a fresh canvas comparison.',inputSchema:{type:'object',properties:{operation:{type:'string'}},required:['operation'],additionalProperties:false}},
   { name: 'prepare_library', description: 'Prepare at most one ready library member through the existing deterministic source capture and native writer. Continue calls while pending members remain. Failed members require explicit retry by ID; successes are preserved, dependents wait, unknown native writes refuse retry. Does not generate React or establish live canvas freshness.', inputSchema: { type: 'object', properties: { retry: { type: 'string', description: 'Failed or interrupted member ID to retry using its same saved session.' } }, additionalProperties: false } },
   { name: 'library_execution_status', description: 'Show saved preparation receipts, pending/failed/dependency-blocked/stale/uncertain outcomes. This is a saved session snapshot, not a fresh Figma comparison.', inputSchema: { type: 'object', properties: {}, additionalProperties: false } },
 ];
@@ -21,13 +25,23 @@ export function createLibrarySession(config, registration, connect = figmaBacken
     const file = path.join(directory, entry.name); return entry.isDirectory() ? files(file) : [file];
   });
   config = {...config,runtime:config.runtime??files(path.dirname(config.cli))};
-  const execution = createLibraryExecution(config, registration, (child, guard) => createRegisteredWorkflow(child, async (file, options) => {
+  const childFactory = (child, guard) => createRegisteredWorkflow(child, async (file, options) => {
     const b = await backend(file, options);
     return { ...b, ready: async key => { guard(); await b.ready(key); guard(); }, execute: async op => { guard(); return b.execute(op); } };
-  }), acquireSession);
+  },guard);
+  const execution=createLibraryExecution(config,registration,childFactory,acquireSession);
+  const sync=createLibrarySync(config,registration,(e,check)=>createLibraryExecution(config,()=>{if(registration().digest!==e.review.registrationDigest)throw Error('library-sync-registration-changed');return {digest:e.digest,plan:e.review.plan};},childFactory,acquireSession,{key:'sync-'+e.operation,sync:true,check}));
   return {
-    async cancel() { try { await execution.cancel(); } finally { await router?.cancel(); } },
-    async close() { try { try { await execution.close(); } finally { await router?.close(); } } finally { if (shared) await (await shared).close(); } },
-    async call(name,args) { if(busy)throw Error('library-operation-in-progress');const view=execution.status(),cleanup=fs.existsSync(path.join(config.session+'.library','.member-cleanup-required.json'))||Object.values(view.members).some(m=>m.status==='cleanup-required');if(name==='library_execution_status')return {...view,...(cleanup?{status:'cleanup-required',cleanupRequired:true}:{})};if(cleanup)throw Error('library-cleanup-required');busy=true;try { if(name===memberTool.name){router??=createMemberRouter(config,registration,backend);return await router.call(args);}return name==='prepare_library'?await execution.advance(args):execution.status(); }finally{busy=false;} },
+    async cancel() { try { await execution.cancel(); } finally { try{await router?.cancel();}finally{await sync.cancel();} } },
+    async close() { try { try { await execution.close(); } finally { try{await router?.close();}finally{await sync.close();} } } finally { if (shared) await (await shared).close(); } },
+    async call(name,args) {
+      if(busy)throw Error('library-operation-in-progress');const view=execution.status(),cleanup=fs.existsSync(path.join(config.session+'.library','.member-cleanup-required.json'))||Object.values(view.members).some(m=>m.status==='cleanup-required')||sync.cleanupRequired();
+      if(name==='library_execution_status')return {...view,...(cleanup?{status:'cleanup-required',cleanupRequired:true}:{})};if(name==='library_sync_status')return sync.status(args.operation);if(cleanup)throw Error('library-cleanup-required');
+      busy=true;try{
+        if(name==='review_library_sync')return sync.review(args.operation);if(name==='sync_library')return await sync.advance(args);
+        if(sync.incomplete()&&!(name===memberTool.name&&['component_status','inspect_component'].includes(args.tool)))throw Error('library-sync-incomplete: finish the accepted epoch before other component operations');
+        if(name===memberTool.name){router??=createMemberRouter(config,registration,backend);return await router.call(args);}return name==='prepare_library'?await execution.advance(args):execution.status();
+      }finally{busy=false;}
+    },
   };
 }

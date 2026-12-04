@@ -178,7 +178,7 @@ Use these five names everywhere. "Sync" is not one of them.
 | 1 | `ds-contracts promote --config <ds-library.json>` (`cli.ts:50-53`) | enriched contracts + minted tree | promoted contracts, `*-minted.dtcg.json` (source-aliased), `*.anchors.json` | the WHOLE promotion if any `{imported.*}` ref or alias fails to resolve (`packages/cli/src/promote.ts:28-29`) |
 | 2 | `ds-contracts figma bundle <contracts..> --out <file> --tokens <base[,minted]> \| <dir> \| slot=file,… [--modes] [--name] [--icons]` | contract files as RAW bytes + token set + icon SVGs | ONE `CONTRACTS-BUNDLE` JSON `{type, version: 1, tokenSet, icons?, contracts, codeOnlyFacts}` (`packages/cli/src/commands/figma.ts:639-646`); stdout lists every code-only fact per contract | missing provenance (`figma.ts:387-391`); drawable-empty anatomy (`:393`); any contract that does not compile against this token set — ONE list, nothing written (`:617-618`, quoted in §4.3) |
 | 2 | plugin **Build** tab (paste) · `figma push <bundle> --code <CODE>` · `figma claim-channel` + `figma publish` → **Changes** tab "Check for updates" → **Apply selected** | bundle | component sets + variable collections; each set stamped `ds_contracts/{contractId, specHash, version, canvasFingerprint, canvasSnapshot, canvasSetSnapshot, codeOnlyFacts, semantics}` — all eight keys written by the compiled script (`core/emit-figma-script.ts`); the drift check at `figma-sync/plugin/code.js:496-611` reads back five of them: `contractId`, `specHash`, `canvasFingerprint`, `canvasSnapshot`, `canvasSetSnapshot` | `planGenerate` validates every contract; all-or-nothing (`entry.ts:922`, quoted in §4.3) |
-| 2 (developer route) | `npm run figma:plan` / `ds-contracts generate --target figma-script` (`core/emitter.ts:92-109` registers `figma-script` beside `react`) | contracts + tokens | `figma-sync/01-tokens.js`, `figma-sync/NN-<name>.js` (byte-pinned by `evals/golden.json`) → plugin **Advanced → Paste a script** | — ; the plugin's everyday door is Build (`playground/src/components/HelpDrawer.tsx:92-99`) |
+| 2 (developer route) | `node --import tsx scripts/generate-figma.ts` / `ds-contracts generate --target figma-script` (`core/emitter.ts:92-109` registers `figma-script` beside `react`) | contracts + tokens | `figma-sync/01-tokens.js`, `figma-sync/NN-<name>.js` (byte-pinned by `evals/golden.json`) → plugin **Advanced → Paste a script** | — ; the plugin's everyday door is Build (`playground/src/components/HelpDrawer.tsx:92-99`) |
 
 **What the compile produces per contract** (`core/emit-figma-script.ts`):
 
@@ -348,7 +348,7 @@ they argue" ([18 — User Flows](18-user-flows.md)).
   `src/components/Button/Button.module.css:48`
   `background-color: var(--color-action-primary-background);`. `generate`
   refuses if `tokens.css` does not define that var (`generate.ts:179-199`).
-- **Contract → canvas (hop 2).** `npm run figma:plan` →
+- **Contract → canvas (hop 2).** `node --import tsx scripts/generate-figma.ts` →
   `figma-sync/01-tokens.js:12` carries the variable with per-mode alias and
   `codeSyntax: var(--…)`; the compile substitutes `{variant}` per combo
   (`emit-figma-script.ts:1908-1911`) and sets

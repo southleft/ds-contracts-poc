@@ -9,8 +9,8 @@ const json = file => JSON.parse(read(file));
 const save = (file, value) => { const tmp = file + '.' + randomUUID(); try { fs.writeFileSync(tmp, canonical(value), { flag: 'wx', mode: 0o600 }); fs.renameSync(tmp, file); } finally { fs.rmSync(tmp, { force: true }); } };
 const matches = pins => pins.every(p => { try { return fs.realpathSync(p.file) === p.resolvedFile && hash(read(p.resolvedFile)) === p.sha256; } catch { return false; } });
 // Preparation receipts retain the existing component workflow acceptance boundary.
-export function createLibraryExecution(config, registration, createChild, acquire) {
-  const directory = config.session + '.library', journal = path.join(directory, '.execution.json'), marker = path.join(directory, '.execution-started');
+export function createLibraryExecution(config, registration, createChild, acquire, options = {}) {
+  const directory = config.session + '.library', key=options.key??'execution'; assert(/^[a-z0-9][a-z0-9-]*$/.test(key),'invalid-library-journal'); const journal = path.join(directory, '.'+key+'.json'), marker = path.join(directory, '.'+key+'-started');
   const initial = registration(), binding = initial.digest;
   const runtime = Object.fromEntries(config.runtime.map(f => [f, hash(read(f))]));
   let busy = false, active, activeMember, epoch = 0, closed = false, known = fs.existsSync(journal), drain = Promise.resolve(), cleanupFailure;
@@ -62,6 +62,7 @@ export function createLibraryExecution(config, registration, createChild, acquir
     async cancel() { epoch++; try { await active?.cancel(); } finally { await drain; } },
     async close() { closed = true; epoch++; try { await active?.cancel(); } finally { await drain; } },
     status() { return status(load()); },
+    accepted(id) { guard(); assert(member(id),'unknown-library-member'); return receipt(id,path.join(directory,id)); },
     async advance({ retry } = {}) {
       assert(!busy, 'library-operation-in-progress'); assert(!cleanupFailure, 'library-cleanup-required'); busy = true; const started = epoch;
       drain = (async () => {
@@ -82,11 +83,12 @@ export function createLibraryExecution(config, registration, createChild, acquir
         assert(!view.members[id].blockedBy.length, 'library-prerequisite-not-ready');
         const session = path.join(directory, id); assert(!fs.existsSync(session) || fs.realpathSync(session) === session, 'library-child-directory-changed'); release = acquire(session); activeMember = id;
         state.members[id].status = 'running'; state.members[id].attempts.push({ id: randomUUID(), status: 'running' }); persist(state);
-        assert(matches(pins(id)), 'library-member-inputs-changed: restore reviewed inputs before retry');
-        child = createChild({ ...config, session, profile: path.join(directory, id + '.json') }, () => { guard(); assert(epoch === started, 'library-operation-cancelled'); assert(matches(pins(id)), 'library-member-inputs-changed'); }); active = child;
+        options.check?.(); assert(matches(pins(id)), 'library-member-inputs-changed: restore reviewed inputs before retry');
+        child = createChild({ ...config, session, profile: path.join(directory, id + '.json') }, () => { guard(); options.check?.(); assert(epoch === started, 'library-operation-cancelled'); assert(matches(pins(id)), 'library-member-inputs-changed'); }); active = child;
         const stateFile = path.join(session, 'session.json');
-        if (!(fs.existsSync(stateFile) && json(stateFile).stage === 'ready' && json(path.join(session, 'mcp-operation.json')).phase === 'complete')) await child.call('prepare_component', {});
-        guard(); assert(epoch === started, 'library-operation-cancelled');
+        let current=false; if(options.sync)try{receipt(id,session);current=true;}catch{/* A stale ready session must refresh through the existing sync path. */}
+        if(options.sync?!current:!(fs.existsSync(stateFile) && json(stateFile).stage === 'ready' && json(path.join(session, 'mcp-operation.json')).phase === 'complete')) await child.call(options.sync?'sync_component_from_code':'prepare_component', {});
+        guard(); options.check?.(); assert(epoch === started, 'library-operation-cancelled');
         state.members[id].receipt = receipt(id, session); await child.close(); childClosed = true;
         guard(); assert(epoch === started, 'library-operation-cancelled'); state.members[id].status = 'succeeded';
         state.members[id].attempts.at(-1).status = 'succeeded'; persist(state);

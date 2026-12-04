@@ -1,3 +1,4 @@
+import {createLibrarySync,planEpoch} from '../src/mcp/library-sync.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -17,7 +18,7 @@ function fixture(t) {
   const runtime = path.join(root, 'runtime'); write(runtime, 'runtime');
   const members = ['a', 'b', 'c'].map(id => {
     const file = path.join(root, id + '.tsx'); write(file, id);
-    const profile = { component: { id }, figma: { fileKey: 'authorized' } }; write(path.join(directory, id + '.json'), profile);
+    const profile = { component: { id }, figma: { fileKey: 'authorized' },tokens:{own:{file,tier:'semantic'}} }; write(path.join(directory, id + '.json'), profile);
     return { id, profile, requires: id === 'b' ? ['a'] : [], inspection: { registrationFiles: [{ file, resolvedFile: file, sha256: hash(id) }] } };
   });
   const registration = () => ({ digest: 'approved', plan: { order: ['a', 'b', 'c'], members } });
@@ -31,7 +32,7 @@ function fixture(t) {
       if (fail === id) throw Error(failure);
       fs.mkdirSync(c.session, { recursive: true });
       const m = members.find(m => m.id === id), native = { board: id + '-native' }, code = 'accepted native operation';
-      const before = { root, profile: m.profile, stage: 'awaiting-figma', inputs: m.inspection.registrationFiles };
+      const before = { root, profile: m.profile, stage: 'awaiting-figma', inputs: m.inspection.registrationFiles.map(p=>({...p,sha256:hash(fs.readFileSync(p.file))})) };
       write(path.join(c.session, 'session.json'), { ...before, stage: 'ready', native });
       write(path.join(c.session, 'mcp-operation.json'), { operationId: id, phase: 'complete', action: 'accept', fileKey: 'authorized', native, code, before, profileHash: hash(fs.readFileSync(c.profile)), codeSha256: hash(code) });
       write(path.join(c.session, 'mcp-dispatch.json'), { operationId: id, phase: 'result-saved', codeSha256: hash(code), result: { fileKey: 'authorized', value: native } });
@@ -39,7 +40,7 @@ function fixture(t) {
     async cancel() { cancelled = true; resume?.(); }, async close() { if (closeWait) await new Promise(r => { closeResume = r; }); if (closeFailure) throw Error('child-cleanup-failed'); },
   });
   const make = () => createLibraryExecution(config, registration, createChild, acquire);
-  return { root, session, directory, members, config, calls, leases, write, make, onCall: fn => { onCall = fn; }, fail: (id, error) => { fail = id; failure = error ?? failure; }, wait: id => { waiting = id; }, failClose: () => { closeFailure = true; }, holdClose: () => { closeWait = true; }, releaseClose: () => { closeWait = false; closeResume?.(); } };
+  return { root, session, directory, members, config, calls, leases, write, make, createChild, acquire, registration, onCall: fn => { onCall = fn; }, fail: (id, error) => { fail = id; failure = error ?? failure; }, wait: id => { waiting = id; }, failClose: () => { closeFailure = true; }, holdClose: () => { closeWait = true; }, releaseClose: () => { closeWait = false; closeResume?.(); } };
 }
 test('failed member blocks its dependents, independent member finishes, reopened host retries only failure', async t => {
   const f = fixture(t); let w = f.make(); f.fail('a');
@@ -137,4 +138,48 @@ for (const memberId of ['execution', 'execution-started', 'runtime', 'input']) t
   assert.equal(result.status, 'prepared'); assert.equal(writes, 1); assert.equal(connections, 1); assert.equal(closes, 0); assert(!fs.existsSync(path.join(directory, memberId + '.mcp-lock')));
   await w.close(); assert.equal(closes, 1);
   const reopened = createLibrarySession(config, registration, connect); assert.equal((await reopened.call('prepare_library', {})).status, 'prepared'); assert.equal(writes, 1); assert.equal(connections, 1); await reopened.close(); assert.equal(closes, 1);
+});
+
+function shared(f){const file=path.join(f.root,'shared.json');f.write(file,'old');for(const m of f.members){m.profile.tokens.shared={file,tier:'semantic'};f.write(path.join(f.directory,m.id+'.json'),m.profile);m.inspection.registrationFiles.push({file,resolvedFile:file,sha256:hash('old')});}const registration=()=>{const r=f.registration();r.plan.inputReaders=Object.fromEntries([...new Set(f.members.flatMap(m=>m.inspection.registrationFiles.map(p=>p.file)))].map(file=>[file,f.members.filter(m=>m.inspection.registrationFiles.some(p=>p.file===file)).map(m=>m.id)]));return r;};const make=()=>createLibrarySync(f.config,registration,(e,check)=>createLibraryExecution(f.config,()=>({digest:e.digest,plan:e.review.plan}),f.createChild,f.acquire,{key:'sync-'+e.operation,sync:true,check}));return {file,registration,make};}
+async function prepareAll(f){const w=f.make();for(let i=0;i<3;i++)await w.advance();await w.close();}
+test('shared epoch adopts only current initiating member, preserves successes through failure/reopen, and restores in a second epoch',async t=>{
+ const f=fixture(t),s=shared(f);await prepareAll(f);f.write(s.file,'new');await f.createChild({...f.config,session:path.join(f.directory,'a'),profile:path.join(f.directory,'a.json')}).call();
+ let w=s.make(),review=w.review('accent-change');assert.deepEqual(review.order,['a','b','c']);let r=await w.advance(review);assert.equal(r.advanced,'a');assert.deepEqual(f.calls,['a','b','c','a']);
+ f.fail('b');r=await w.advance(review);assert.equal(r.members.b.status,'failed');assert.throws(()=>w.review('supersede'),/incomplete/);r=await w.advance(review);assert.equal(r.members.c.status,'succeeded');const c=fs.readFileSync(path.join(f.directory,'c/session.json'));await w.close();
+ w=s.make();f.fail(undefined);r=await w.advance({...review,retry:'b'});assert.equal(r.status,'synchronized');assert.equal(r.members.b.attempts,2);assert.deepEqual(fs.readFileSync(path.join(f.directory,'c/session.json')),c);assert.deepEqual(f.calls,['a','b','c','a','b','c','b']);
+ assert.equal((await w.advance(review)).status,'synchronized');assert.equal(f.calls.length,7);f.write(s.file,'old');const restore=w.review('restore-accent');assert.equal(restore.changes[0].beforeSha256,hash('new'));for(let i=0;i<3;i++)r=await w.advance(restore);assert.equal(r.status,'synchronized');assert.equal(f.calls.length,10);assert.equal(w.status('accent-change').status,'stale');
+});
+test('sync review pins names, all current inputs, paths, runtime and undeclared captured dependencies',async t=>{
+ const f=fixture(t),s=shared(f);await prepareAll(f);f.write(s.file,'new');let w=s.make(),r=w.review('one'),other=w.review('two');assert.notEqual(r.digest,other.digest);await assert.rejects(w.advance(r),/review-required/);
+ f.write(path.join(f.root,'c.tsx'),'changed');await assert.rejects(w.advance(other),/inputs-changed/);assert.equal(f.calls.length,3);f.write(path.join(f.root,'c.tsx'),'c');r=w.review('one');
+ const original=s.file+'-preserved';fs.renameSync(s.file,original);fs.symlinkSync(original,s.file);await assert.rejects(w.advance(r),/path-changed/);fs.unlinkSync(s.file);fs.renameSync(original,s.file);
+ const input=path.join(f.root,'dependency.js');f.write(input,'original');const state=JSON.parse(fs.readFileSync(path.join(f.directory,'a/session.json')));state.inputs.push({file:input,sha256:hash('original')});f.write(path.join(f.directory,'a/session.json'),state);r=w.review('runtime-input');f.write(input,'changed');await assert.rejects(w.advance(r),/prerequisite-changed/);assert.throws(()=>w.review('changed-dependency'),/undeclared-input-changed/);f.write(input,'original');
+ f.write(f.config.runtime[0],'other');assert.throws(()=>w.review('new-runtime'),/runtime-changed/);
+});
+test('partial epoch source drift refuses, missing journal refuses, and cleanup blocks after reopen',async t=>{
+ const f=fixture(t),s=shared(f);await prepareAll(f);f.write(s.file,'new');let w=s.make(),r=w.review('change');await w.advance(r);f.write(s.file,'late');assert.equal(w.status('change').status,'stale');await assert.rejects(w.advance(r),/inputs-changed/);f.write(s.file,'new');f.failClose();await assert.rejects(w.advance(r),/cleanup-failed/);assert.equal(w.cleanupRequired(),true);await w.close();w=s.make();assert.equal(w.cleanupRequired(),true);await assert.rejects(w.advance(r),/cleanup-required/);fs.unlinkSync(path.join(f.directory,'.sync.json'));assert.throws(()=>w.incomplete(),/journal-missing/);
+});
+test('epoch planner rejects conflicting aliases and retains external prerequisites',t=>{
+ const f=fixture(t),s=shared(f),reg=s.registration(),pins=[...new Map(f.members.flatMap(m=>m.inspection.registrationFiles).map(p=>[p.file,p])).values()];const current=pins.map(p=>({...p,sha256:p.file.endsWith('b.tsx')?hash('new'):p.sha256}));const plan=planEpoch(reg,pins,current);assert.deepEqual(plan.order,['b']);assert.deepEqual(plan.externalDependencies.b,['a']);assert.deepEqual(plan.plan.members.find(m=>m.id==='b').requires,[]);
+ const alias={...pins[0],file:pins[0].file+'-alias'};f.members[0].inspection.registrationFiles.push(alias);assert.throws(()=>planEpoch(reg,[...pins,alias],[...current,{...alias,sha256:hash('other')}]),/physical-input/);
+});
+for(const interruption of ['cancel','late-input'])test('actual child sync saves native success before '+interruption+' and resumes without reconnect or replay',async t=>{
+ const f=sessionFixture(t),root=f.dir,session=path.join(root,'library'),directory=session+'.library';fs.mkdirSync(directory);const member=path.join(directory,'member'),profile={...f.state.profile,tokens:{...f.state.profile.tokens,epoch:{file:'input.txt',tier:'semantic'}}},file=path.join(root,'input.txt'),pins=[{file,resolvedFile:file,sha256:hash('before')}];f.save('input.txt','before');f.save('control.json',{});f.save('library.library/member.json',profile);f.save('template.json',{...f.state,root,profile,stage:'starting',inputs:pins});
+ const cli=new URL('./mcp-child-fixture.mjs',import.meta.url).pathname,config={root,session,cli,runtime:[cli]},registration=()=>({digest:'binding',plan:{order:['member'],inputReaders:{[file]:['member']},members:[{id:'member',profile,requires:[],inspection:{registrationFiles:pins}}]}});let writes=0,hold=false,release,startedResolve;const started=new Promise(r=>startedResolve=r),native={...f.after,board:'1:1',parent:{id:'1:2'}};
+ const w=createLibrarySession(config,registration,async()=>({ready:async()=>{},execute:async()=>{writes++;if(hold){startedResolve();await new Promise(r=>release=r);if(interruption==='late-input')f.save('input.txt','late');}return {fileKey:profile.figma.fileKey,value:native};},cancel:()=>{},close:async()=>{}}));assert.equal((await w.call('prepare_library',{})).status,'prepared');f.save('input.txt','after');const review=await w.call('review_library_sync',{operation:'change'}),args={operation:'change',digest:review.digest};hold=true;
+ const pending=w.call('sync_library',args),refused=assert.rejects(pending,/cancelled|inputs-changed/);await started;const cancelled=interruption==='cancel'?w.cancel():Promise.resolve();await Promise.resolve();release();await refused;await cancelled;f.save('input.txt','after');await w.close();assert.equal(JSON.parse(fs.readFileSync(path.join(member,'mcp-dispatch.json'))).phase,'result-saved');assert(!fs.existsSync(member+'.mcp-lock'));
+ const reopened=createLibrarySession(config,registration,async()=>{throw Error('must recover saved result without connecting');});await assert.rejects(reopened.call('library_component',{member:'member',tool:'read_component_changes',arguments:{}}),/sync-incomplete/);assert.equal((await reopened.call('library_component',{member:'member',tool:'component_status',arguments:{}})).result.stage,'awaiting-figma');const result=await reopened.call('sync_library',{...args,retry:'member'});assert.equal(result.status,'synchronized');assert.equal(writes,2);await reopened.close();
+});
+test('external prerequisite receipt changes refuse before advancing its dependent',async t=>{
+ const f=fixture(t),s=shared(f);await prepareAll(f);f.write(path.join(f.root,'b.tsx'),'changed');const w=s.make();assert.throws(()=>w.review(123),/invalid-library-sync/);const r=w.review('child-change');assert.deepEqual(r.order,['b']);assert.deepEqual(r.externalDependencies.b,['a']);f.write(path.join(f.directory,'a/mcp-operation.json'),{});await assert.rejects(w.advance(r),/prerequisite-changed/);assert.equal(f.calls.length,3);
+});
+test('a byte-stable but stale outside prerequisite cannot qualify a dependent-only epoch',async t=>{
+ const f=fixture(t),s=shared(f);await prepareAll(f);const a=path.join(f.root,'a.tsx');f.write(a,'edited');await f.createChild({...f.config,session:path.join(f.directory,'a'),profile:path.join(f.directory,'a.json')}).call();f.write(a,'a');f.write(path.join(f.root,'b.tsx'),'edited');const w=s.make();assert.throws(()=>w.review('dependent-only'),/child-inputs-changed/);assert.equal(f.calls.length,4);
+});
+test('pending member read refuses epoch admission and stays recoverable through discard',async t=>{
+ const f=sessionFixture(t),root=f.dir,session=path.join(root,'library'),directory=session+'.library';fs.mkdirSync(directory);const profile={...f.state.profile,tokens:{...f.state.profile.tokens,epoch:{file:'input.txt',tier:'semantic'}}},file=path.join(root,'input.txt'),pins=[{file,resolvedFile:file,sha256:hash('before')}];f.save('input.txt','before');f.save('control.json',{});f.save('library.library/member.json',profile);f.save('template.json',{...f.state,root,profile,stage:'starting',inputs:pins});const cli=new URL('./mcp-child-fixture.mjs',import.meta.url).pathname,config={root,session,cli,runtime:[cli]},registration=()=>({digest:'binding',plan:{order:['member'],inputReaders:{[file]:['member']},members:[{id:'member',profile,requires:[],inspection:{registrationFiles:pins}}]}});let unavailable=false,writes=0;const native={...f.after,board:'1:1',parent:{id:'1:2'}},w=createLibrarySession(config,registration,async()=>({ready:async()=>{if(unavailable)throw Error('bridge-unavailable');},execute:async()=>{writes++;return {fileKey:profile.figma.fileKey,value:native};},close:async()=>{}}));await w.call('prepare_library',{});unavailable=true;
+ await assert.rejects(w.call('library_component',{member:'member',tool:'read_component_changes',arguments:{}}),/bridge-unavailable/);f.save('input.txt','after');await assert.rejects(w.call('review_library_sync',{operation:'change'}),/pending-operation/);assert(!fs.existsSync(path.join(directory,'.sync.json')));unavailable=false;await w.call('library_component',{member:'member',tool:'discard_component_changes',arguments:{}});const review=await w.call('review_library_sync',{operation:'change'});assert.equal((await w.call('sync_library',{operation:'change',digest:review.digest})).status,'synchronized');assert.equal(writes,2);await w.close();
+});
+test('known unsupported source edits refuse before accepting an immutable epoch',async t=>{
+ const f=fixture(t),s=shared(f);delete f.members[0].profile.tokens.own;f.write(path.join(f.directory,'a.json'),f.members[0].profile);await prepareAll(f);f.write(path.join(f.root,'a.tsx'),'unsupported code edit');const w=s.make();assert.throws(()=>w.review('code-edit'),/unsupported-source-edit/);assert(!fs.existsSync(path.join(f.directory,'.sync.json')));assert.equal(w.incomplete(),false);assert.equal(f.calls.length,3);
 });
