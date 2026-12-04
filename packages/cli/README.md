@@ -424,7 +424,7 @@ Use the checkout or a complete maintainer-supplied kit; an npm tag is not this b
 
 It writes `<out>/<name>.tgz` (install it with `npm install <path>`), `<out>/request.json`, `<out>/result.json` and the check's receipt and images in `<out>/check`. It is the same engine, generator and packager as the reference repo's `npm run figma:to-react`; `npm run cli:figma-to-react:smoke:check` proves the installed package reproduces that command's pinned output.
 
-Captured caller inputs affect only the clean consumer check, never generated defaults or package bytes. This bounded path accepts text children matching the contract's existing text-control default; per-variant labels and other caller props are unsupported. The receipt records the source/session/capture hashes and exact rows. Without the option, baseline behavior is unchanged.
+Captured caller inputs affect only the clean consumer check, never generated defaults or package bytes. This bounded path accepts text children matching the contract's existing text-control default; per-variant labels, multiple text properties and other caller props are unsupported. The receipt records the source/session/capture hashes and exact rows. Without the option, baseline behavior is unchanged.
 
 To import a fresh selected-family export from an existing round trip:
 

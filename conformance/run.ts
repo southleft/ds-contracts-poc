@@ -3,7 +3,7 @@
  *
  *   npm run conformance                 measure + compare against BASELINE.json
  *   npm run conformance -- --write      re-record BASELINE.json (explicit act)
- *   npm run conformance:report          write EXPECTATIONS.md
+ *   node --import tsx conformance/report.ts          write EXPECTATIONS.md
  *
  * WHY THIS EXISTS. Every other instrument in this pipeline derives its
  * denominator from the same filter that decides carriage: the fidelity gate

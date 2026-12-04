@@ -29,7 +29,7 @@ export function applyCapturedCallerInputs<T extends {nodeId:string;figmaName:str
  const anchor=contract.bindings?.figma?.anchors;
  if(anchor?.fileKey!==input.fileKey||anchor?.nodeId!==input.nodeId||input.dumpSha256!==dumpSha256||input.captureSha256!==captureSha256)fail();
  const prop=contract.props?.find((p:any)=>p.name==='children'&&p.type==='text'&&p.bindings?.code?.prop==='children'&&p.bindings?.figma?.kind==='TEXT');
- if(!prop||typeof prop.default!=='string')fail();
+ if(!prop||typeof prop.default!=='string'||contract.props.filter((p:any)=>p.type==='text'&&p.bindings?.figma?.kind==='TEXT').length!==1)fail();
  return cases.map(c=>{const row=input.rows.find(r=>r.nodeId===c.nodeId)!;
   // Keep the existing fixed text-control oracle; varying caller labels are not supported by this slice.
   if(row.children!==prop.default)fail();return {...c,props:{...c.props,children:row.children}};

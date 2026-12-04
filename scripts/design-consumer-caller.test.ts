@@ -24,6 +24,8 @@ test('captured caller inputs refuse incomplete, foreign, changed or unsupported 
  for(const change of changes){const v=structuredClone(input);change(v);assert.throws(()=>apply(resign(v)),/caller-inputs-mismatch/);}
  const altered=structuredClone(input);altered.rows[0].children='changed';assert.throws(()=>apply(altered),/caller-inputs-mismatch/);
  assert.throws(()=>apply(input,{...contract,props:[]}),/caller-inputs-mismatch/);
+ const other={...contract.props[0],name:'label'};
+ for(const props of [[other,...contract.props],[...contract.props,other]])assert.throws(()=>apply(input,{...contract,props}),/caller-inputs-mismatch/);
  assert.throws(()=>capturedCallerInputs(target,{...preview,variants:[preview.variants[0]]},hashes,variants),/caller-inputs-mismatch/);
  assert.throws(()=>capturedCallerInputs(target,preview,hashes,[variants[0],variants[0]]),/caller-inputs-mismatch/);
 });
