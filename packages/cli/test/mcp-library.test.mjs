@@ -19,6 +19,24 @@ function fixture(t) {
   let calls = 0; const fallback = { call: async () => { calls++; return 'component'; }, cancel: async () => {}, close: async () => {} };
   return { ...f, library, config, fallback, calls: () => calls, registry: createLibraryRegistry(config, fallback) };
 }
+test('component references inherit child input readers and inspect as blocked without native execution',async t=>{
+  const f=fixture(t),parent=f.library.components[0],child=f.library.components[1];parent.profile.dependencies={};parent.references={box:{id:'child',props:{checkedState:'off'}}};f.save('child.css','child styles');child.profile.stylesheet='child.css';
+  const reviewed=await f.registry.call('review_library_registration',{library:f.library});assert.deepEqual(reviewed.inputReaders[path.join(f.dir,'child.css')],['child','parent']);
+  await f.registry.call('register_library',{digest:reviewed.digest});const result=await f.registry.call('library_component',{member:'parent',tool:'inspect_component',arguments:{}});
+  assert.equal(result.composition.status,'dependency-blocked');assert.equal(f.calls(),0);
+  const reopened=createLibraryRegistry(f.config,f.fallback);assert.equal((await reopened.call('library_execution_status')).members.parent.status,'dependency-blocked');
+  f.save('older-runtime.js','older runtime');const older=createLibraryRegistry({...f.config,runtime:[path.join(f.dir,'older-runtime.js')]},f.fallback);await assert.rejects(older.call('prepare_library'),/execution-context-changed/);await assert.rejects(older.call('library_component',{member:'parent',tool:'inspect_component',arguments:{}}),/execution-context-changed/);
+  for(const tool of ['sync_component_from_code','read_component_changes','discard_component_changes','apply_component_changes','review_source_changes','apply_source_changes','generate_component_from_figma']){
+    const argumentsByTool={apply_component_changes:{digest:'unapproved'},apply_source_changes:{digest:'unapproved'},generate_component_from_figma:{operation:'return',fileKey:'authorized',nodeId:'1:2',name:'@test/parent',profile:{},fonts:{}}};
+    await assert.rejects(f.registry.call('library_component',{member:'parent',tool,arguments:argumentsByTool[tool]??{}}),/native-adapter-pending/);
+  }
+});
+test('interrupted reference runtime seeding exposes no partial registered library and can retry',async t=>{
+  const f=fixture(t);f.library.components[0].references={box:{id:'child',props:{checkedState:'off'}}};const review=await f.registry.call('review_library_registration',{library:f.library}),write=fs.writeFileSync;
+  try{fs.writeFileSync=(file,...args)=>{if(path.basename(file)==='.execution-started')throw Error('seed interrupted');return write(file,...args);};await assert.rejects(f.registry.call('register_library',{digest:review.digest}),/seed interrupted/);}finally{fs.writeFileSync=write;}
+  assert(!fs.existsSync(f.config.session+'.library'));assert(!fs.readdirSync(f.dir).some(n=>n.startsWith('library-session.library-')));
+  await f.registry.call('register_library',{digest:review.digest});assert.equal((await f.registry.call('library_execution_status')).members.child.status,'pending');assert.equal(f.calls(),0);
+});
 test('library review orders explicit prerequisites and registers without executing source', async t => {
   const f = fixture(t), w = f.registry;
   const first = await w.call('review_library_registration', { library: f.library });

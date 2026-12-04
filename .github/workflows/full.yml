@@ -353,7 +353,7 @@ jobs:
       # bundle succeeds. ~27s.
       - name: bundles:fresh (every committed example bundle byte-identical to a rebuild)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: npm run bundles:fresh
+        run: node scripts/bundles-fresh.mjs
 
       - name: figma:fresh (committed *.figma.js byte-identical to a re-emission)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}

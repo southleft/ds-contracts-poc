@@ -474,7 +474,7 @@ Three gates now hold the line, and each answers a different derivation:
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
 | `npm run corpus:reproducible:check`              | do the committed capture record + authored facts re-promote to the committed contracts, byte for byte?                                                       | fast                                                                               |
 | `npm run corpus:reproducible:check -- --capture` | does the committed seed + config + sandbox re-derive the committed capture record's STRUCTURE?                                                               | out of band; the run RECORDS its measurement, and the fast lane judges that record |
-| `npm run bundles:fresh`                          | does every committed `examples/*/figma/*.bundle.json` — the JSON a designer pastes — rebuild byte-identically from its committed contracts and token layers? | full                                                                               |
+| `node scripts/bundles-fresh.mjs`                          | does every committed `examples/*/figma/*.bundle.json` — the JSON a designer pastes — rebuild byte-identically from its committed contracts and token layers? | full                                                                               |
 
 Every divergence any of them finds must be NAMED in
 `parity/receipts/v1/corpus-reproducible.json` with its reviewed cause; an
