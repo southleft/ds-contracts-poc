@@ -1,5 +1,5 @@
 export async function readNative(context) {
-  const { B, parent, board, collections, vars, components, tokenFor, paints, stable, hex, tokenValue, sourceTokens } = context;
+  const { B, parent, board, collections, vars, components, tokenFor, paints, stable, hex, tokenValue, sourceTokens, instanceColor } = context;
   if (!board) return null;
   const set = components[B.root],
     variants = [];
@@ -158,12 +158,26 @@ export async function readNative(context) {
           vectors = i.findAll((n) => n.type === "VECTOR");
         if (parent.instances[part].replaceable === false && i.componentPropertyReferences?.mainComponent)
           throw Error("fixed dependency exposed as instance swap: " + part);
+        if (parent.instances[part].colorByAxis !== undefined) {
+          const normal = n => n.blendMode === undefined || ['NORMAL', 'PASS_THROUGH'].includes(n.blendMode);
+          for (let ancestor = n; ancestor; ancestor = ancestor === root ? null : ancestor.parent)
+            if (!normal(ancestor)) throw Error('unsupported conditional SVG blending: ' + part);
+          for (const node of [i, ...i.findAll(() => true)])
+            if (node.opacity !== 1 || node.visible !== true || node.effects?.length || node.isMask || !normal(node) ||
+                node.type !== 'VECTOR' && [...(node.fills ?? []), ...(node.strokes ?? [])].some(p => p.visible !== false))
+              throw Error('unsupported conditional SVG hierarchy: ' + part);
+          for (const vector of vectors) {
+            const channel = parent.instances[part].paint ?? 'fills', paint = vector[channel];
+            if (vector[channel === 'fills' ? 'strokes' : 'fills']?.length || paint.some(p => p.visible === false || (p.opacity ?? 1) !== 1 || p.blendMode && p.blendMode !== 'NORMAL'))
+              throw Error('unsupported conditional SVG paint: ' + part);
+          }
+        }
         for (const vector of vectors) {
           const paint = vector[parent.instances[part].paint ?? "fills"];
           if (
             paint.length !== 1 ||
             paint[0].type !== "SOLID" ||
-            tokenFor(paint[0].boundVariables?.color) !== parent.instances[part].colorToken
+            tokenFor(paint[0].boundVariables?.color) !== instanceColor(parent.instances[part], axes)
           )
             throw Error("native dependency binding changed: " + part);
         }

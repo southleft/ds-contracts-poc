@@ -107,3 +107,13 @@ test('centered text retains its measured alignment without accepting unsupported
   await page.locator('span').evaluate(n => { n.style.textAlign = 'justify'; });
   await assert.rejects(page.evaluate(observe, { P, variant: { key: 'default', axes: {} } }), /unsupported typography/);
 });
+
+test('conditional SVG paint is observed and refuses CSS overrides and mixed channels',async t=>{
+  const {observePaint}=await import('../src/roundtrip/instance-paint.mjs'),{chromium}=await import('playwright-core');
+  const browser=await chromium.launch();t.after(()=>browser.close());const page=await browser.newPage();
+  await page.setContent('<svg id="glyph" fill="none" stroke="#123456"><path d="M0 0L10 10"/></svg>');
+  const observe=()=>page.evaluate(observePaint,{selector:'#glyph',paint:'strokes',expected:'#123456'});
+  assert.deepEqual(await observe(),{value:'#123456',channel:'stroke',shapes:1});
+  for(const css of ['stroke:#ffffff','fill:#123456','stroke-opacity:.5','opacity:.5','filter:blur(1px)','visibility:hidden','mix-blend-mode:multiply']){await page.locator('path').evaluate((n,s)=>n.setAttribute('style',s),css);await assert.rejects(observe);await page.locator('path').evaluate(n=>n.removeAttribute('style'));}
+  await page.locator('svg').evaluate(n=>n.innerHTML='<use href="#elsewhere"/>');await assert.rejects(observe,/unsupported painted SVG structure/);
+});

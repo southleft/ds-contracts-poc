@@ -194,3 +194,19 @@ test("equal geometry retains variant provenance without weakening native checks"
   assert.equal(checked.filter(c => c.result === "differs").length, 1);
   assert.equal(sourceComparisons(appearance, checked).filter(c => c.result === "differs").length, 0);
 });
+
+test('conditional dependency paint preserves alias identity and rejects incomplete domains', t => {
+  const {P,policy}=profile(t);P.appearance.axes=[{name:'State',values:[{figma:'off',code:false},{figma:'on',code:true}]}];
+  P.instances.icon.colorByAxis={axis:'State',values:{off:'first',on:'second'}};
+  const B=inspectProfile(P,policy.root);assert.equal(B.components.parent.instances.icon.colorByAxis.values.on,'second');
+  for(const change of [p=>delete p.instances.icon.colorByAxis.values.off,p=>p.instances.icon.colorByAxis.values.extra='first',p=>p.instances.icon.colorByAxis.axis='Unknown',p=>p.instances.icon.colorByAxis.values.on='missing',p=>p.instances.icon.colorToken='second',p=>p.instances.icon.paint='unknown',p=>p.appearance.variants[1].axes.State='Unknown']){
+    const bad=structuredClone(P);change(bad);assert.throws(()=>inspectProfile(bad,policy.root),/instance paint|profile condition matches no variant/);
+  }
+});
+
+test('dependency paint projection follows the exact declared row, not equal token values',()=>{
+  const variants=[{key:'off',axes:{State:'off'}},{key:'on',axes:{State:'on'}}], tokens={first:{css:'--first',value:'#123456'},second:{css:'--second',value:'#123456'}};
+  const B={root:'parent',system:{tokens},components:{glyph:{revision:'r'},parent:{appearance:{variants,parts:{}},instances:{icon:{component:'glyph',colorToken:'first',colorByAxis:{axis:'State',values:{off:'first',on:'second'}}}}}}};
+  const native={parent:{component:'parent'},tokens:Object.fromEntries(Object.entries(tokens).map(([id,t])=>[id,{value:t.value,codeSyntax:{WEB:'var('+t.css+')'}}])),variants:variants.map((v,i)=>({...v,parts:{},instances:{icon:{component:'glyph',revision:'r',colorToken:i?'second':'first'}}}))};
+  assert.deepEqual(verifyProjection(B,native),[]);native.variants[1].instances.icon.colorToken='first';assert.throws(()=>verifyProjection(B,native),/dependency binding differs/);
+});

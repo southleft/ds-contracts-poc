@@ -1,3 +1,4 @@
+import { validateInstancePaint } from './instance-paint.mjs';
 import { bindingType } from "./token-value.mjs";
 import { fileHash } from "./files.mjs";
 import assert from "node:assert/strict";
@@ -94,6 +95,7 @@ export function inspectProfile(P, root) {
       assert(!active(p) || active(P.appearance.parts[p.parent]), 'present part has absent parent: ' + id);
     }
   }
+  for (const dep of Object.values(P.instances)) validateInstancePaint(dep, P.appearance, tokens);
   const components = {};
   for (const [id, d] of Object.entries(P.dependencies)) {
     assert(d.selector, "missing dependency selector: " + id);

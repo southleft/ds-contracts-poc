@@ -1,3 +1,4 @@
+import { instancePaint } from './instance-paint.mjs';
 import { radiusPatch } from "./source-radius-patch.mjs";
 import { tokenValue } from "./token-value.mjs";
 import { readNative } from "./figma-read.mjs";
@@ -7,7 +8,7 @@ import { canonical } from "./surface.mjs";
 import { makePlan } from "./surface.mjs";
 import { resolveBundle } from "./model.mjs";
 import { authoredBehavior } from './authored-behavior.mjs';
-export async function runtime(R, figma, read = readNative, patch = patchNative, value = tokenValue, geometry = gapGeometry, sourcePatch = radiusPatch) {
+export async function runtime(R, figma, read = readNative, patch = patchNative, value = tokenValue, geometry = gapGeometry, sourcePatch = radiusPatch, instanceColor = instancePaint) {
   if (figma.fileKey !== R.fileKey) throw Error("wrong target file");
   if(R.tokenLineage!==undefined&&typeof R.tokenLineage!=='boolean')throw Error('invalid figma.tokenLineage');
   if(R.tokenLineage)for(const [id,t] of Object.entries(R.bundle.system.tokens)) {
@@ -79,7 +80,7 @@ export async function runtime(R, figma, read = readNative, patch = patchNative, 
         components[n.getSharedPluginData("ds_contracts_roundtrip_v1", "contract-id")] = n;
     const tokenFor = (a) => (a ? (Object.keys(vars).find((id) => vars[id]?.id === a.id) ?? null) : null);
     const paints = (n) => n.fills?.filter((p) => p.visible !== false && p.type === "SOLID") ?? [];
-    const shot = (sourceTokens = B.system.tokens) => read({ B, parent, board, collections, vars, components, tokenFor, paints, stable, hex, tokenValue: value, sourceTokens, authored: R.authored });
+    const shot = (sourceTokens = B.system.tokens) => read({ B, parent, board, collections, vars, components, tokenFor, paints, stable, hex, tokenValue: value, sourceTokens, authored: R.authored, instanceColor });
     const before = await shot();
     if (R.action === "read") return before;
     const applyTokens = () => {
@@ -197,6 +198,7 @@ export async function runtime(R, figma, read = readNative, patch = patchNative, 
             n.lineHeight = { unit: "PIXELS", value: s["line-height"] };
             n.letterSpacing = { unit: "PIXELS", value: s["letter-spacing"] };
             n.characters = s.text;
+            if (s["text-align"] !== undefined) n.textAlignHorizontal = s["text-align"].toUpperCase();
             if (p.tokens.color) bind(n, p.tokens.color);
             else n.fills = [{ type: "SOLID", color: rgb(s.color) }];
             n.textAutoResize = s["width-sizing"] === "hug" ? "WIDTH_AND_HEIGHT" : "HEIGHT";
@@ -236,7 +238,7 @@ export async function runtime(R, figma, read = readNative, patch = patchNative, 
               i.rescale(dep.width / i.width);
             }
             i.name = part + " / " + B.components[dep.component].name;
-            for (const v of i.findAll((n) => n.type === "VECTOR")) bind(v, dep.colorToken, dep.paint ?? "fills");
+            for (const vector of i.findAll((n) => n.type === "VECTOR")) bind(vector, instanceColor(dep, v.axes), dep.paint ?? "fills");
           }
         }
         const r = nodes.root;
@@ -308,5 +310,5 @@ export function emitSystem(bundle, options) {
   const plan = resolveBundle(bundle),
     parent = bundle.components[bundle.root];
   if (!options?.fileKey || !options?.page || !options?.prefix) throw Error("missing Figma target");
-  return `return (${runtime.toString()})(${canonical({ action: "create", bundle, plan, appearance: plan.status === "ready" ? makePlan(parent.appearance) : null, ...options, authored: plan.status === 'ready' ? authoredBehavior(parent) : undefined })},figma,(${readNative.toString()}),(${patchNative.toString()}),(${tokenValue.toString()}),(${gapGeometry.toString()}),(${radiusPatch.toString()}));\n`;
+  return `return (${runtime.toString()})(${canonical({ action: "create", bundle, plan, appearance: plan.status === "ready" ? makePlan(parent.appearance) : null, ...options, authored: plan.status === 'ready' ? authoredBehavior(parent) : undefined })},figma,(${readNative.toString()}),(${patchNative.toString()}),(${tokenValue.toString()}),(${gapGeometry.toString()}),(${radiusPatch.toString()}),(${instancePaint.toString()}));\n`;
 }

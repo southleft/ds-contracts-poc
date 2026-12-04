@@ -1,3 +1,4 @@
+import { validateInstancePaint } from './instance-paint.mjs';
 import assert from 'node:assert/strict';
 import { tokenValue, bindingType } from './token-value.mjs';
 import { readFileSync } from 'node:fs';
@@ -103,6 +104,7 @@ export function resolveBundle(B) {
           id: s.component,
           requiredBy: id,
         });
+      try { validateInstancePaint(s, c.appearance, B.system.tokens); } catch (error) { gaps.push({ code: 'invalid-instance-paint', id: part, requiredBy: id, reason: error.message }); }
       walkToken(s.colorToken);
       if (B.system.tokens[s.colorToken]?.type !== 'color')
         gaps.push({

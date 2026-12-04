@@ -213,7 +213,7 @@ EXACTLY (Button 79.578% = 29412/36960, Tag 77.500% = 124/160, contradictions
 ## Contradiction resolution (item 3 — human-ack, never automatic)
 
 ```bash
-npm run extract:computed:resolve -- --dir extract/computed/out/button \
+node --import tsx extract/computed/resolve.ts --dir extract/computed/out/button \
   --apply "<id>[,<id>…]" [--to "{token.ref}"]
 ```
 

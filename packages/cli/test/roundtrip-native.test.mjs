@@ -68,6 +68,7 @@ test('authored source behavior survives writer and capture and refuses native re
   f.P.appearance.axes[0].values.forEach((v, i) => v.code = (i + 1) / 1e7);
   f.P.appearance.variants.forEach((v, i) => v.props.checkedState = (i + 1) / 1e7);
   Object.assign(f.P.appearance.props[0], { name: 'Caption#note', figma: 'Caption#note' }); f.P.appearance.parts.caption.binds.text = 'Caption#note';
+  f.P.appearance.parts.caption.styles['text-align'].when = [{ axes: { State: 'Off' }, value: 'center' }];
   const B = inspectProfile(f.P, f.dir);
   B.components[B.root].appearance = f.P.appearance; seal(B);
   const { figma, root } = createFigmaMock({ fileKey: 'fixture', consumerVariableModes: true });
@@ -78,6 +79,7 @@ test('authored source behavior survives writer and capture and refuses native re
   const options = { fileKey: 'fixture', page: 'Page 1', prefix: 'Authored fixture', x: 0, y: 0 };
   const program = emitSystem(B, options), native = await run(program);
   assert.equal(program, emitSystem(B, options));
+  assert.deepEqual(Array.from(native.snapshot.variants, v => v.parts.caption.styles['text-align']), ['center', 'left']);
   const set = root.findOne(n => n.id === native.snapshot.parent.id);
   const dumpCode = readFileSync(new URL('../../../extract/figma/dump.plugin.js', import.meta.url), 'utf8')
     .replace('const TARGET_SET_IDS = [];', 'const TARGET_SET_IDS = ' + JSON.stringify([set.id]) + ';');
@@ -221,6 +223,27 @@ test("every dependency vector must keep its declared binding, even with equal co
   f.set.children = [root];
   f.request.bundle.components.root.instances.glyph = { component: "glyph", colorToken: "first" };
   assert.equal((await f.run({ action: "read" })).variants[0].instances.glyph.colorToken, "first");
+  Object.assign(instance, { opacity: 1, visible: true, effects: [], fills: [{ type: 'SOLID', visible: false }], strokes: [] });
+  for (const v of vectors) Object.assign(v, { opacity: 1, visible: true, effects: [], strokes: [] });
+  f.request.bundle.components.root.instances.glyph.colorByAxis = { axis: 'State', values: { Checked: 'second' } };
+  await assert.rejects(f.run({ action: 'read' }), /native dependency binding changed/);
+  for (const v of vectors) v.fills[0].boundVariables.color.id = 'v2';
+  assert.equal((await f.run({ action: 'read' })).variants[0].instances.glyph.colorToken, 'second');
+  for (const [change, restore] of [
+    [() => vectors[0].fills[0].opacity = .5, () => delete vectors[0].fills[0].opacity],
+    [() => vectors[0].fills[0].visible = false, () => delete vectors[0].fills[0].visible],
+    [() => vectors[0].strokes = [{ type: 'SOLID' }], () => vectors[0].strokes = []],
+    [() => instance.opacity = .5, () => instance.opacity = 1],
+    [() => instance.fills[0].visible = true, () => instance.fills[0].visible = false],
+    [() => vectors[0].opacity = .5, () => vectors[0].opacity = 1],
+    [() => vectors[0].blendMode = 'MULTIPLY', () => delete vectors[0].blendMode],
+    [() => vectors[0].fills[0].blendMode = 'MULTIPLY', () => delete vectors[0].fills[0].blendMode],
+    [() => vectors[0].visible = false, () => vectors[0].visible = true],
+    [() => vectors[0].effects = [{ type: 'LAYER_BLUR' }], () => vectors[0].effects = []],
+    [() => slot.blendMode = 'MULTIPLY', () => delete slot.blendMode],
+  ]) { change(); await assert.rejects(f.run({ action: 'read' }), /unsupported conditional SVG/); restore(); }
+  delete f.request.bundle.components.root.instances.glyph.colorByAxis;
+  for (const v of vectors) v.fills[0].boundVariables.color.id = 'v1';
   f.request.bundle.components.root.instances.glyph.replaceable = false;
   instance.componentPropertyReferences = { mainComponent: 'Glyph#1' };
   await assert.rejects(f.run({ action: "read" }), /fixed dependency exposed as instance swap: glyph/);

@@ -115,7 +115,6 @@
     "extract:computed:regate": "tsx extract/computed/regate.ts",
     "extract:computed:drift": "tsx extract/computed/drift-check.ts",
     "extract:computed:drift:remeasure": "tsx extract/computed/drift-check.ts --remeasure",
-    "extract:computed:resolve": "tsx extract/computed/resolve.ts",
     "extract:computed:ceiling:check": "tsx extract/computed/stylesheet-ceiling-check.ts",
     "extract:computed:color:check": "tsx extract/computed/color-parse-check.ts",
     "ua-baseline:check": "tsx extract/computed/ua-baseline-check.ts",
