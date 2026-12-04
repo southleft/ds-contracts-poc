@@ -70,7 +70,7 @@ conformance/
 ## Commands
 
 ```bash
-npm run conformance:build      # cases → MANIFEST, lib, seeds, config, harness
+node --import tsx conformance/build.ts      # cases → MANIFEST, lib, seeds, config, harness
 npm run conformance:capture    # the real pipeline, one case per invocation (needs Chromium)
 npm run conformance            # THE GATE — measure + compare against BASELINE.json
 npm run conformance -- --write # re-record the frontier (an explicit act)
@@ -206,7 +206,7 @@ capability matrix, measured.
 1. `mkdir conformance/cases/<id>` and write the three files. Declare
    `expect` / `expectName` / `observable` **before** you know the answer — a
    case written after reading the output is a tautology, not a measurement.
-2. `npm run conformance:build && npm run conformance:capture -- --case <id>`
+2. `node --import tsx conformance/build.ts && npm run conformance:capture -- --case <id>`
 3. `npm run conformance` — read the verdict.
 4. If it is a genuine new finding, `npm run conformance -- --write` and
    `node --import tsx conformance/report.ts`, and review both diffs.

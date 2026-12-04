@@ -185,7 +185,7 @@ survey showed I had claimed "no name exists" against names that do:
 ## Reproducing
 
 ```bash
-npm run conformance:build
+node --import tsx conformance/build.ts
 npm run conformance:capture -- --case <id>   # one case per invocation; needs Chromium
 npm run conformance                          # the gate, against BASELINE.json
 npx tsx conformance/canvas.ts                # the round-trip half
