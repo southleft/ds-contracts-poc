@@ -3,9 +3,10 @@ import {ContractSchema,walkAnatomy,omittedCodeBindingConflicts,type Contract,typ
 import {readCodeValueAxes,type CodeValueAxis} from './figma-code-values.js';
 import {interactiveContentOf} from './propose-figma.js';
 import {figmaPropertyDisplayName} from './figma-names.js';
+import {nativeButtonPreview,nativeButtonPreviewDescriptor,assertNativeButtonPreview,type NativeButtonPreview} from './figma-native-button-previews.js';
 import type {DumpSet} from '../extract/figma/types.js';
 type Binding={path:string[];content?:Part['content'];visibleWhen?:Part['visibleWhen'];animation?:'spin'};
-export type NativeButtonStamp={version:1;props:Contract['props'];parts:Binding[]};
+export type NativeButtonStamp={version:1;props:Contract['props'];parts:Binding[];preview?:NativeButtonPreview;minHitArea?:number;focusVisible?:boolean};
 const restoredButtons=new WeakSet<object>();
 const fail=(why:string):never=>{throw Error('FIGMA_NATIVE_BUTTON_INVALID:'+why);};
 const exact=(v:any,keys:string[])=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).sort().join('|')===[...keys].sort().join('|');
@@ -16,7 +17,7 @@ function at(root:Part,path:string[],create=false):Part {
 }
 export function nativeButtonStamp(c:Contract,byId:ReadonlyMap<string,unknown>=new Map(),dependencies=true,graphics=true):NativeButtonStamp|undefined {
  if(c.semantics.element!=='button')return;
- if(Object.keys(c.semantics).some(k=>!['element','role'].includes(k))||c.semantics.role&&c.semantics.role!=='button'||c.events?.length||c.selection||c.states?.length||c.bindings.figma.statePreviews||Object.keys(c.anatomy).join()!=='root'||c.anatomy.root.component)return fail('unsupported root semantics');
+ if(Object.keys(c.semantics).some(k=>!['element','role'].includes(k))||c.semantics.role&&c.semantics.role!=='button'||c.events?.length||c.selection||Object.keys(c.anatomy).join()!=='root'||c.anatomy.root.component)return fail('unsupported root semantics');
  const props=structuredClone(c.props),names=props.map(p=>p.name),aliases=props.map(p=>p.bindings.code.prop),properties=props.map(p=>p.bindings.figma.property);
  if([names,aliases,properties].some(a=>new Set(a).size!==a.length)||omittedCodeBindingConflicts(c,aliases).length)return fail('conflicting inputs');
  for(const p of props){
@@ -40,26 +41,35 @@ export function nativeButtonStamp(c:Contract,byId:ReadonlyMap<string,unknown>=ne
  for(const p of props.filter(p=>p.type==='text'))if(parts.filter(b=>b.content?.prop===p.bindings.code.prop).length!==1)return fail('text binding inventory');
  const root={...c.anatomy.root};delete root.element;
  const hit=interactiveContentOf(root,byId,undefined,undefined,dependencies);if(hit)return fail('interactive child: '+hit.what);
- return {version:1,props,parts};
+ const preview=nativeButtonPreview(c);
+ return {version:1,props,parts,...extras({...c.a11y,...preview?{preview}:{}},props)};
+}
+function extras(raw:any,props:Contract['props']) {
+ const out:Pick<NativeButtonStamp,'preview'|'minHitArea'|'focusVisible'>={};
+ if(Object.hasOwn(raw,'preview')){nativeButtonPreviewDescriptor(props,raw.preview);out.preview=structuredClone(raw.preview);}
+ if(Object.hasOwn(raw,'minHitArea')){if(typeof raw.minHitArea!=='number'||!Number.isFinite(raw.minHitArea)||raw.minHitArea<0)return fail('invalid hit area');out.minHitArea=raw.minHitArea;}
+ if(Object.hasOwn(raw,'focusVisible')){if(typeof raw.focusVisible!=='boolean')return fail('invalid focus declaration');out.focusVisible=raw.focusVisible;}
+ return out;
 }
 function parse(raw:any):NativeButtonStamp {
- if(!exact(raw,['version','props','parts'])||raw.version!==1||!Array.isArray(raw.parts)||!Array.isArray(raw.props))return fail('envelope');
+ if(!exact(raw,['version','props','parts',...['preview','minHitArea','focusVisible'].filter(k=>Object.hasOwn(raw??{},k))])||raw.version!==1||!Array.isArray(raw.parts)||!Array.isArray(raw.props))return fail('envelope');
  const root:Part={},seen=new Set<string>();
  for(const b of raw.parts){
   if(!b||!exact(b,['path',...['content','visibleWhen','animation'].filter(k=>Object.hasOwn(b,k))])||!Array.isArray(b.path)||!b.path.length||b.path[0]!=='root'||b.path.some((s:any)=>typeof s!=='string'||!/^[A-Za-z][\w]*$/.test(s)||['constructor','prototype','__proto__'].includes(s))||seen.has(JSON.stringify(b.path)))return fail('part binding');
   seen.add(JSON.stringify(b.path));const {path,...patch}=b;Object.assign(at(root,path,true),patch);
  }
  const c=ContractSchema.safeParse({...base,props:raw.props,anatomy:{root}});if(!c.success)return fail(c.error.message);
- const stamp=nativeButtonStamp(c.data,new Map(),true,false)!;if(stable(stamp)!==stable(raw))return fail('noncanonical binding');return stamp;
+ const stamp={...nativeButtonStamp(c.data,new Map(),true,false)!,...extras(raw,c.data.props)};if(stable(stamp)!==stable(raw))return fail('noncanonical binding');return stamp;
 }
 export function readNativeButton(set:DumpSet,enabled=false):{stamp:NativeButtonStamp;axes:CodeValueAxis[]}|undefined {
  const s=set.semantics as any;if(!s||!Object.hasOwn(s,'nativeButton'))return;
  if(!enabled)return fail('profile convention required');
- if(!exact(s,['element','nativeButton'])||s.element!=='button'||['codeValueAxes','unsetVariantAxes','selectionApi','rootSlot','drawnVariants','statePreviewAxis','templateVariableGraph'].some(k=>(set as any)[k]!==undefined))return fail('conflicting semantics');
+ if(!exact(s,['element','nativeButton'])||s.element!=='button'||['codeValueAxes','unsetVariantAxes','selectionApi','rootSlot','drawnVariants','templateVariableGraph'].some(k=>(set as any)[k]!==undefined))return fail('conflicting semantics');
  const stamp=parse(s.nativeButton),axes:CodeValueAxis[]=stamp.props.filter(p=>p.type!=='text').map(p=>({property:p.bindings.figma.property!,propName:p.name,codeProp:p.bindings.code.prop,required:p.required===true,default:String(p.default),values:(p.type==='boolean'?['false','true']:(p.type as {enum:string[]}).enum).map(v=>({value:v,label:p.bindings.figma.values?.[v]??v,code:p.type==='boolean'?v==='true':v}))}));
+ assertNativeButtonPreview(set,stamp.props,stamp.preview);
  if(!set.variants.length)return fail('no observed variants');if(axes.length)readCodeValueAxes({...set,codeValueAxes:{version:1,axes}});
  const definitions=Object.entries(set.propertyDefinitions??{}).map(([k,v])=>[figmaPropertyDisplayName(k),v]as const);
- if(definitions.length!==stamp.props.length)return fail('property inventory');
+ if(definitions.length!==stamp.props.length+(stamp.preview?1:0))return fail('property inventory');
  for(const p of stamp.props.filter(p=>p.type==='text')){const ds=definitions.filter(([k])=>k===p.bindings.figma.property);if(ds.length!==1||ds[0][1].type!=='TEXT'||ds[0][1].defaultValue!==p.default||set.propNames?.[p.bindings.figma.property!]!==p.name)return fail('text definition');}
  for(const row of set.variants)for(const b of stamp.parts){const gate=b.visibleWhen,p=gate&&stamp.props.find(p=>p.name===gate.prop),visible=!gate||row.variantProperties?.[p!.bindings.figma.property!]===p!.bindings.figma.values![String(gate.equals??true)];let n:any=row;for(let i=1;i<b.path.length;i++){const key=b.path[i],found=n?.children?.filter((n:any)=>n.name===key)??[];if(found.length===0&&!visible&&i===b.path.length-1){n=null;break;}if(found.length!==1)return fail('native part identity');n=found[0];}if(!n)continue;
   const graphic=(n:any):boolean=>['INSTANCE','VECTOR','ELLIPSE','RECTANGLE','POLYGON','STAR','LINE'].includes(n.type)||(n.children??[]).some(graphic);if(b.animation&&!graphic(n))return fail('missing native animated graphic');
@@ -72,6 +82,8 @@ export function restoreNativeButton(c:Contract,retained:ReturnType<typeof readNa
  if(!retained)return;const {stamp}=retained,next=structuredClone(c);if(next.semantics.element!=='button'||next.events?.length||next.props.length!==stamp.props.length)return fail('projected root');
  for(const p of stamp.props)if(next.props.filter(q=>q.name===p.name&&q.bindings.figma.property===p.bindings.figma.property).length!==1)return fail('projected input');
  for(const b of stamp.parts){const part=at(next.anatomy.root,b.path);if(b.content&&!part.content)return fail('projected content');const {path,...patch}=b;Object.assign(part,structuredClone(patch));}
+ if(stable([...(next.states??[])].sort())!==stable([...(stamp.preview?.states??[])].sort())||Boolean(next.bindings.figma.statePreviews)!==Boolean(stamp.preview))return fail('projected states');
+ if(stamp.minHitArea!==undefined||stamp.focusVisible!==undefined)next.a11y={...next.a11y,...stamp.minHitArea!==undefined?{minHitArea:stamp.minHitArea}:{},...stamp.focusVisible!==undefined?{focusVisible:stamp.focusVisible}:{}};
  next.props=structuredClone(stamp.props);next.semantics={element:'button',role:'button'};const parsed=ContractSchema.parse(next);nativeButtonStamp(parsed,byId,!deferDependencies);Object.assign(c,parsed);restoredButtons.add(c);
 }
 export function assertNativeButtonDependencies(c:object,byId:ReadonlyMap<string,unknown>,stubs:WeakSet<object>) {

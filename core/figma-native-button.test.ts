@@ -12,11 +12,68 @@ import {emitReact} from './emit-react.js';
 import {emitReactInline} from './emit-react-inline.js';
 import {generatedTypeErrors,mountGenerated} from './react-test-runtime.js';
 import {chromium} from 'playwright-core';
+import {mintedTokenCss} from './mint-tokens.js';
+import {flattenTokens} from './tokens.js';
 const tokens={primitives:{surface:{$type:'color',$value:'#000000'}},semantic:{},light:{},dark:{},brands:{default:{}}},icons=new Map([['spinner',fs.readFileSync('assets/icons/spinner.svg','utf8')]]);
 const engine=createFigmaEngine({tokens,icons,conventions:new Set(['native-button-inputs'])});
 function fixture(){const c=ContractSchema.parse(JSON.parse(fs.readFileSync('contracts/button.contract.json','utf8')));c.props=c.props.filter(p=>['disabled','loading','children'].includes(p.name));c.props.push({name:'tone',type:{enum:['quiet','strong']},default:'quiet',bindings:{code:{prop:'appearance'},figma:{kind:'VARIANT',property:'Tone',values:{quiet:'Subtle',strong:'Bold'}}}});c.states=[];c.bindings.figma={anchors:{fileKey:null,componentSetKey:null}};c.anatomy.root={layout:{display:'inline-flex',direction:'row',align:'center'},parts:c.anatomy.root.parts};c.anatomy.root.layoutByProp={prop:'tone',map:{strong:{direction:'column'}}};c.anatomy.root.parts!.loadingSpinner={shape:{kind:'ellipse',width:14,height:14},tokens:{'background-color':'{surface}'},visibleWhen:{prop:'loading'},animation:'spin'};return c;}
-async function native(){const c=fixture(),stamp=nativeButtonStamp(c)!;const {figma,root}=createFigmaMock(),context=vm.createContext({figma,console:{log(){},warn(){},error(){}}});const run=(s:string)=>vm.runInContext(`(async()=>{${s}\n})()`,context,{timeout:20000});await run(engine.buildTokensScript(null));await run(engine.buildComponentScript(c,new Map([[c.id,c]])));const node=root.findOne((n:any)=>n.type==='COMPONENT_SET');assert(node);const dump=JSON.parse(JSON.stringify((await run(fs.readFileSync('extract/figma/dump.plugin.js','utf8').replace(/^const TARGET_SETS = \[[^\n]*\];$/m,`const TARGET_SETS = ${JSON.stringify([node.name])};`)))[node.name]));return {c,stamp,dump,run,node,read:async()=>JSON.parse(JSON.stringify((await run(fs.readFileSync('extract/figma/dump.plugin.js','utf8').replace(/^const TARGET_SETS = \[[^\n]*\];$/m,`const TARGET_SETS = ${JSON.stringify([node.name])};`)))[node.name]))};}
+async function native(c=fixture(),renderer=engine){const stamp=nativeButtonStamp(c)!;const {figma,root}=createFigmaMock(),context=vm.createContext({figma,console:{log(){},warn(){},error(){}}});const run=(s:string)=>vm.runInContext(`(async()=>{${s}\n})()`,context,{timeout:20000});await run(renderer.buildTokensScript(null));await run(renderer.buildComponentScript(c,new Map([[c.id,c]])));const node=root.findOne((n:any)=>n.type==='COMPONENT_SET');assert(node);const dump=JSON.parse(JSON.stringify((await run(fs.readFileSync('extract/figma/dump.plugin.js','utf8').replace(/^const TARGET_SETS = \[[^\n]*\];$/m,`const TARGET_SETS = ${JSON.stringify([node.name])};`)))[node.name]));return {c,stamp,dump,run,node,read:async()=>JSON.parse(JSON.stringify((await run(fs.readFileSync('extract/figma/dump.plugin.js','utf8').replace(/^const TARGET_SETS = \[[^\n]*\];$/m,`const TARGET_SETS = ${JSON.stringify([node.name])};`)))[node.name]))};}
 const propose=(set:any)=>ContractSchema.parse(proposeFromDump(set,{corpus:tokenCorpusFromJson({...tokens,brandDefault:{}}),contractIdByName:new Map(),fileKey:null,projectionMode:'exact',mintUnbound:false,conventions:['native-button-inputs']}).contract);
+
+async function stateful(){
+ const c=fixture();c.states=['hover','focus-visible','disabled'];c.bindings.figma.statePreviews=true;
+ c.anatomy.root.tokens={'background-color':'{surface}'};
+ c.anatomy.root.states={hover:{'background-color':'{palette.{tone}.hover}'},'focus-visible':{'outline-color':'{focus}','outline-width':'{edge}'},disabled:{opacity:'{fade}'}};
+ const values={...tokens,primitives:{...tokens.primitives,palette:{quiet:{hover:{$type:'color',$value:'#225588'}},strong:{hover:{$type:'color',$value:'#882255'}}},focus:{$type:'color',$value:'#0044ff'},edge:{$type:'dimension',$value:'2px'},fade:{$type:'number',$value:.4}}};
+ const renderer=createFigmaEngine({tokens:values,icons,conventions:new Set(['native-button-inputs'])}),n=await native(c,renderer);
+ const convert=(set:any)=>proposeFromDump(set,{corpus:tokenCorpusFromJson({...values,brandDefault:{}}),contractIdByName:new Map(),fileKey:null,projectionMode:'exact',mintUnbound:true,conventions:['native-button-inputs']});
+ const result=convert(n.dump),back=ContractSchema.parse(result.contract);
+ return {...n,back,result,convert,values,renderer};
+}
+test('state previews retain their measured styles and declared hit target through the production importer',async t=>{
+ const {c,dump,back,result,values}=await stateful();
+ assert.equal(dump.variants.length,14);assert.deepEqual(back.states,c.states);assert.deepEqual(back.props,nativeButtonStamp(c)!.props);
+ assert.equal(back.a11y?.minHitArea,44);assert.equal(back.a11y?.focusVisible,true);
+ assert.deepEqual(back.anatomy.root.statesByProp,[{prop:'tone',state:'hover',map:{quiet:{'background-color':'{palette.quiet.hover}'},strong:{'background-color':'{palette.strong.hover}'}}}]);
+ assert.equal(back.anatomy.root.states?.['focus-visible']?.['outline-color'],'{focus}');
+ assert.deepEqual(nativeButtonStamp(back),nativeButtonStamp(c));
+ const {figma,root}=createFigmaMock(),context=vm.createContext({figma,console:{log(){},warn(){},error(){}}});
+ const replayTokens={...values,primitives:{...values.primitives,...result.mintedTokens?.tree}},replay=createFigmaEngine({tokens:replayTokens,icons,conventions:new Set(['native-button-inputs'])});
+ for(const script of [replay.buildTokensScript(null),replay.buildComponentScript(back,new Map([[back.id,back]]))])await vm.runInContext(`(async()=>{${script}\n})()`,context);
+ const repeated=root.findOne((n:any)=>n.type==='COMPONENT_SET')!;
+ assert.deepEqual(JSON.parse(repeated.getSharedPluginData('ds_contracts','semantics')).nativeButton,dump.semantics.nativeButton);
+ const redump=JSON.parse(JSON.stringify((await vm.runInContext(`(async()=>{${fs.readFileSync('extract/figma/dump.plugin.js','utf8').replace(/^const TARGET_SETS = \[[^\n]*\];$/m,`const TARGET_SETS = ${JSON.stringify([repeated.name])};`)}\n})()`,context))[repeated.name]));
+ assert.doesNotThrow(()=>readNativeButton(redump,true));
+ const inventory=new Set([values.primitives,result.mintedTokens?.tree??{}].flatMap(tree=>[...flattenTokens(tree).keys()]));
+ const out=emitReact(back,{tokens:inventory,icons,contracts:new Map([[back.id,back]])});assert.deepEqual(generatedTypeErrors(back.name,out.tsx),[]);
+ const browser=await chromium.launch();t.after(()=>browser.close());const page=await browser.newPage();page.setDefaultTimeout(3000);
+ await mountGenerated(page,back.name,out.tsx,out.css);await page.addStyleTag({content:mintedTokenCss(values.primitives)+mintedTokenCss(result.mintedTokens?.tree??{})+'body{padding:60px}'});
+ await page.evaluate(()=>{document.body.insertAdjacentHTML('afterbegin','<button id="before">Before</button>');document.body.insertAdjacentHTML('beforeend','<button id="after">After</button>');});
+ for(const appearance of ['quiet','strong']){
+  await page.mouse.move(0,0);await page.evaluate(`window.calls=0;window.renderSubject({appearance:${JSON.stringify(appearance)},loading:true,children:'Run action',onClick:()=>window.calls++});`);
+  const button=page.locator('#root > button');await button.hover();assert.equal(await button.evaluate(n=>getComputedStyle(n).backgroundColor),appearance==='quiet'?'rgb(34, 85, 136)':'rgb(136, 34, 85)');
+  await page.mouse.move(0,0);await page.locator('#before').focus();await page.keyboard.press('Tab');assert(await button.evaluate(n=>n===document.activeElement));
+  assert.deepEqual(await button.evaluate(n=>{const s=getComputedStyle(n);return [s.outlineStyle,s.outlineWidth,s.outlineOffset,s.outlineColor];}),['solid','2px','2px','rgb(0, 68, 255)']);
+  await page.keyboard.press('Space');assert.equal(await page.evaluate('window.calls'),1);
+  const box=(await button.boundingBox())!;assert(parseFloat(await button.evaluate(n=>getComputedStyle(n,'::before').height))>=44);
+  if(box.height<44){await page.mouse.click(box.x+box.width/2,box.y-2);assert.equal(await page.evaluate('window.calls'),2);}
+  await page.evaluate(appearance=>(window as any).renderSubject({appearance,loading:true,disabled:true,children:'Run action'}),appearance);await button.hover();
+  assert(await button.isDisabled());assert.equal(await button.evaluate(n=>getComputedStyle(n).backgroundColor),'rgb(0, 0, 0)');assert.equal(await button.evaluate(n=>getComputedStyle(n).opacity),'0.4');
+  await page.locator('#before').focus();await page.keyboard.press('Tab');assert.equal(await page.evaluate('document.activeElement?.id'),'after');
+ }
+});
+test('preview domain, code-only declarations and missing recovered states refuse atomically',async()=>{
+ const {c:source,dump,back,convert}=await stateful();
+ for(const base of [source,back]){const bad=structuredClone(base);bad.bindings.figma.statePreviewRows=bad.states.flatMap(state=>[false,true].map(disabled=>({state,props:{disabled,loading:false,tone:'quiet'}})));assert.throws(()=>nativeButtonStamp(bad),/state dependency outside preview axis/);}
+ for(const change of [(s:any)=>s.variants.pop(),(s:any)=>s.variants.push(s.variants[0]),(s:any)=>s.statePreviewAxis.primary='Disabled',
+  (s:any)=>s.statePreviewAxis.pinned.Loading='True',(s:any)=>s.statePreviewAxis.rows=[],(s:any)=>delete s.statePreviewAxis,
+  (s:any)=>s.semantics.nativeButton.preview.states.push('active'),(s:any)=>s.semantics.nativeButton.minHitArea=-1,
+  (s:any)=>s.semantics.nativeButton.focusVisible='yes',(s:any)=>s.drawnVariants=[]]){const bad=structuredClone(dump);change(bad);assert.throws(()=>convert(bad));}
+ const c=structuredClone(back);c.states=c.states.filter(s=>s!=='hover');const before=JSON.stringify(c);
+ assert.throws(()=>restoreNativeButton(c,readNativeButton(dump,true)),/projected states/);assert.equal(JSON.stringify(c),before);
+ const legacy=structuredClone((await native()).dump);delete (legacy.semantics as any).nativeButton.minHitArea;delete (legacy.semantics as any).nativeButton.focusVisible;
+ assert.doesNotThrow(()=>propose(legacy));
+});
 test('native boolean axis transport preserves independent inputs and source behavior bindings',async()=>{const {c,dump}=await native();const back=propose(dump);assert.deepEqual(back.props,nativeButtonStamp(c)!.props);assert.equal(back.semantics.element,'button');assert.deepEqual(back.anatomy.root.parts!.label.content,{prop:'children'});assert.deepEqual(back.anatomy.root.parts!.loadingSpinner.visibleWhen,{prop:'loading'});assert.equal(back.anatomy.root.parts!.loadingSpinner.animation,'spin');assert.deepEqual(back.anatomy.root.parts!.loadingSpinner.shape,{kind:'ellipse',width:14,height:14});assert.deepEqual(back.anatomy.root.parts!.loadingSpinner.tokens,{'background-color':'{surface}'});});
 test('native transport refuses unknown, changed, moved and competing semantics',async()=>{const {dump}=await native();assert.throws(()=>readNativeButton(dump),/profile convention/);for(const change of [
  (s:any)=>s.semantics.nativeButton.version=2,(s:any)=>s.semantics.nativeButton.parts[0].extra='execute',

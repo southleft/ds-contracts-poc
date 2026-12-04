@@ -210,3 +210,5 @@ The **schema** (`@ds-contracts/schema`) follows the same rule, and a schema majo
 - Limits are documented where the capability is claimed, not in a footnote elsewhere.
 - Extraction/inference marks every heuristic (`confidence: "inferred"`) and reports everything it can see but not read — silent omission is a bug of the highest severity here.
 - If a check is skipped, the output must say it was skipped.
+
+The manual required-facts recorder remains available as `node --import tsx scripts/required-facts-check.ts --write`; use it only for a reviewed baseline change. The required-facts CI gate is unchanged.
