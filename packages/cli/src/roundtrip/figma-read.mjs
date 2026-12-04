@@ -3,6 +3,9 @@ export async function readNative(context) {
   if (!board) return null;
   const set = components[B.root],
     variants = [];
+  const single = parent.appearance?.axes?.length === 0 && parent.appearance.variants.length === 1;
+  if (set.type !== (single ? 'COMPONENT' : 'COMPONENT_SET')) throw Error('native component shape changed');
+  const roots = single ? [set] : set.children;
   const authored = context.authored;
   // Figma's convenience sizing getter reports FIXED for hidden fill children.
   const sizing = (n, axis) => !n.visible &&
@@ -20,7 +23,7 @@ export async function readNative(context) {
     }]));
     if (Object.keys(set.componentPropertyDefinitions).length !== Object.keys(definitions).length || exact(definitions) !== exact(authored.propertyDefinitions)) throw Error('authored behavior properties changed');
     if (exact(JSON.parse(set.getSharedPluginData('ds_contracts', 'statePreviewAxis') || 'null')) !== exact(authored.statePreviewAxis ?? null)) throw Error('authored state preview changed');
-    for (const root of authored.semantics.checkable ? set.children : []) {
+    for (const root of authored.semantics.checkable ? roots : []) {
       let host = root;
       for (const name of authored.semantics.checkable.path.slice(1, -1)) {
         const matches = host.children.filter(n => n.name === name);
@@ -30,10 +33,10 @@ export async function readNative(context) {
       if (host.children.some(n => n.name === authored.semantics.checkable.path.at(-1))) throw Error('authored behavior input name occupied');
     }
   }
-  for (const root of set.children) {
+  for (const root of roots) {
     const axes = JSON.parse(root.getSharedPluginData("ds_contracts_roundtrip_v1", "axes"));
     if (
-      stable(root.variantProperties) !==
+      stable(single ? root.variantProperties ?? {} : root.variantProperties) !==
       stable(Object.fromEntries(Object.entries(axes).map(([k, v]) => [k, String(v)])))
     )
       throw Error("native variant properties changed");

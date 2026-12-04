@@ -406,6 +406,11 @@ native component adapter is available. A binding is not live native ownership pr
 Reference-bearing registrations pin the runtime before execution; incompatible older
 runtimes refuse instead of ignoring the reference declarations.
 
+A source profile with exactly one variant and no axes creates one native `COMPONENT`,
+without a synthetic variant property. Read and supported updates preserve that root's
+identity and geometry. Source-bound import/generation of this standalone shape is
+currently refused as `figma-session-import-standalone-component-not-supported`.
+
 For source-only engineering validation, use `roundtrip start --profile <registered-parent.json>
 --root <source-root> --out <new-session> --references <inspection-receipt>`. It reconstructs
 the coordinator's accepted child evidence, executes the original source, and checks the

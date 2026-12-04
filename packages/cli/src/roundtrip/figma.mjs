@@ -252,13 +252,16 @@ export async function runtime(R, figma, read = readNative, patch = patchNative, 
         r.setSharedPluginData("ds_contracts_roundtrip_v1", "axes", JSON.stringify(v.axes));
         roots.push(r);
       }
-      const set = track(figma.combineAsVariants(roots, board));
+      const single = parent.appearance.axes.length === 0 && roots.length === 1;
+      const set = single ? roots[0] : track(figma.combineAsVariants(roots, board));
       set.name = parent.name;
-      set.layoutMode = "VERTICAL";
-      set.itemSpacing = 24;
-      set.paddingTop = set.paddingBottom = set.paddingLeft = set.paddingRight = 24;
-      set.primaryAxisSizingMode = set.counterAxisSizingMode = "AUTO";
-      set.fills = [];
+      if (!single) {
+        set.layoutMode = "VERTICAL";
+        set.itemSpacing = 24;
+        set.paddingTop = set.paddingBottom = set.paddingLeft = set.paddingRight = 24;
+        set.primaryAxisSizingMode = set.counterAxisSizingMode = "AUTO";
+        set.fills = [];
+      }
       set.setSharedPluginData("ds_contracts_roundtrip_v1", "contract-id", B.root);
       set.setSharedPluginData("ds_contracts_roundtrip_v1", "contract-revision", parent.revision);
       components[B.root] = set;

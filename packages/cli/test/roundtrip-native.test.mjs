@@ -420,8 +420,9 @@ test("decimal and spelling-only source patches replay and protect adjacent nativ
   assert.equal(v.valuesByMode.m, concurrent);
 });
 
-test('serialized gap binding retains aliases and native identity through patch rollback and retry', async t => {
+for(const standalone of [false,true])test('gap binding retains identity through patch recovery; standalone='+standalone, async t => {
   const f=authoredFixture(t);
+  if(standalone){delete f.P.component.behaviorContract;f.P.appearance.axes=[];f.P.appearance.variants=[{key:'default',axes:{}}];}
   f.save('gap.json',{$type:'dimension',small:{$value:'8px'},large:{$value:'12px'},semantic:{$value:'{small}'},gap:{$value:'{semantic}'}});
   f.P.tokens=Object.fromEntries(['small','large','semantic','gap'].map(id=>[id,{file:'gap.json',tier:id==='gap'?'component':id==='semantic'?'semantic':'primitive',scopes:['GAP']}]));
   f.P.appearance.parts.root.bindings={gap:'gap'};
@@ -440,7 +441,8 @@ test('serialized gap binding retains aliases and native identity through patch r
   for(const collection of await figma.variables.getLocalVariableCollectionsAsync())collection.variableIds=variables.filter(v=>v.variableCollectionId===collection.id).map(v=>v.id);
   const byId=new Map(variables.map(v=>[v.id,v]));
   // The mock reflects bound numbers on bind only; live Figma resolves them after variable edits too.
-  for(const node of set.children){let raw=node.itemSpacing;Object.defineProperty(node,'itemSpacing',{get(){return byId.get(this.boundVariables.itemSpacing?.id)?.resolveForConsumer(this).value??raw;},set(value){raw=value;}});}
+  const roots=set.type==='COMPONENT'?[set]:set.children;
+  for(const node of roots){let raw=node.itemSpacing;Object.defineProperty(node,'itemSpacing',{get(){return byId.get(this.boundVariables.itemSpacing?.id)?.resolveForConsumer(this).value??raw;},set(value){raw=value;}});}
   const read=()=>run(emitSystem(B,{...options,action:'read',expected:created.snapshot}));
   const initial=await read();
   for(const variant of initial.variants){assert.equal(variant.parts.root.tokens.gap,'gap');assert.equal(variant.parts.root.styles.gap,8);}
@@ -453,9 +455,9 @@ test('serialized gap binding retains aliases and native identity through patch r
   const result=await run(patch);assert.equal(result.status,'patched');assert.equal(result.after.tokens.semantic.alias,'large');
   for(const [i,variant] of result.after.variants.entries()){assert.equal(variant.parts.root.styles.gap,12);assert.equal(variant.parts.root.id,initial.variants[i].parts.root.id);assert.equal(variant.parts.root.tokens.gap,'gap');}
   assert.equal((await run(patch)).status,'unchanged');
-  const binding=set.children[0].boundVariables.itemSpacing;set.children[0].boundVariables.itemSpacing={type:'VARIABLE_ALIAS',id:'outside'};
-  await assert.rejects(run(patch),/unsupported native gap binding/);set.children[0].boundVariables.itemSpacing=binding;
-  set.children[0].paddingLeft+=1;await assert.rejects(run(patch),/native revision conflict/);
+  const binding=roots[0].boundVariables.itemSpacing;roots[0].boundVariables.itemSpacing={type:'VARIABLE_ALIAS',id:'outside'};
+  await assert.rejects(run(patch),/unsupported native gap binding/);roots[0].boundVariables.itemSpacing=binding;
+  roots[0].paddingLeft+=1;await assert.rejects(run(patch),/native revision conflict/);
 });
 
 test('zero-size measured frames keep exact dimensions in the native snapshot', async t => {
@@ -484,3 +486,31 @@ test('hidden native fill children are read from their retained grow and stretch 
     assert.equal(styles['height-sizing'],!visible&&(mode==='VERTICAL'?grow:stretch)?'fill':'fixed');
   }
 });
+
+test('standalone native source component preserves root identity and radius update recovery',async t=>{
+ const f=authoredFixture(t);delete f.P.component.behaviorContract;f.P.appearance.axes=[];f.P.appearance.variants=[{key:'default',axes:{},props:{label:'Caption'}}];
+ f.P.appearance.parts.root.styles=structuredClone(f.P.appearance.parts.root.styles);f.P.appearance.parts.root.styles.padding.base.value=[2,4,6,8];
+ const B=inspectProfile(f.P,f.dir);B.components[B.root].appearance=f.P.appearance;seal(B);
+ const {figma,root}=createFigmaMock({fileKey:'fixture',consumerVariableModes:true});figma.currentPage.loadAsync=async()=>{};figma.listAvailableFontsAsync=async()=>[{fontName:{family:'Inter',style:'Regular'}}];
+ const run=code=>vm.runInNewContext('(async()=>{'+code+'})()',{figma,console:{log(){}}}),options={fileKey:'fixture',page:'Page 1',prefix:'Plain native',x:0,y:0};
+ const created=await run(emitSystem(B,options)),node=root.findOne(n=>n.id===created.snapshot.parent.id);
+ assert.equal(node.type,'COMPONENT');assert.equal(created.snapshot.variants.length,1);assert.equal(created.snapshot.variants[0].id,node.id);assert.equal(created.snapshot.variants[0].parts.root.id,node.id);assert.equal(JSON.stringify(created.snapshot.variants[0].axes),'{}');assert.deepEqual(Array.from(created.snapshot.variants[0].parts.root.styles.padding),[2,4,6,8]);
+ assert.equal(Object.values(node.componentPropertyDefinitions).some(p=>p.type==='VARIANT'),false);
+ node.type='COMPONENT_SET';await assert.rejects(run(emitSystem(B,{...options,action:'read'})),/native component shape changed/);node.type='COMPONENT';
+ assert.equal((await run(emitSystem(B,options))).status,'unchanged');
+ const next=structuredClone(B);next.components[next.root].appearance.parts.root.styles.radius.base.value=8;seal(next);
+ const patch=emitSystem(next,{...options,action:'patch',expected:created.snapshot,sourceDelta:[{variant:'default',part:'root',field:'radius',before:0,after:8}]});
+ let radius=node.cornerRadius,fail=true;Object.defineProperty(node,'cornerRadius',{get:()=>radius,set:v=>{radius=v;if(fail&&v===8){fail=false;throw Error('injected standalone radius failure');}}});
+ await assert.rejects(run(patch),/injected standalone radius failure/);assert.equal(node.cornerRadius,0);
+ const read=()=>run(emitSystem(B,{...options,action:'read'}));assert.equal(JSON.stringify(await read()),JSON.stringify(created.snapshot));
+ const fixed=await run(patch);assert.equal(fixed.status,'patched');assert.equal(node.cornerRadius,8);assert.equal(fixed.after.parent.id,node.id);assert.equal((await run(patch)).status,'unchanged');
+ node.paddingLeft+=1;await assert.rejects(run(patch),/native revision conflict/);
+});
+
+ test('one explicitly declared axis value remains a component set',async t=>{
+  const f=authoredFixture(t);delete f.P.component.behaviorContract;f.P.appearance.axes[0].values=f.P.appearance.axes[0].values.slice(0,1);f.P.appearance.variants=f.P.appearance.variants.slice(0,1);
+  const B=inspectProfile(f.P,f.dir);B.components[B.root].appearance=f.P.appearance;seal(B);
+  const {figma,root}=createFigmaMock({fileKey:'fixture',consumerVariableModes:true});figma.currentPage.loadAsync=async()=>{};figma.listAvailableFontsAsync=async()=>[{fontName:{family:'Inter',style:'Regular'}}];
+  const result=await vm.runInNewContext('(async()=>{'+emitSystem(B,{fileKey:'fixture',page:'Page 1',prefix:'One axis',x:0,y:0})+'})()',{figma,console:{log(){}}});
+  assert.equal(root.findOne(n=>n.id===result.snapshot.parent.id).type,'COMPONENT_SET');assert.notEqual(result.snapshot.parent.id,result.snapshot.variants[0].id);
+ });
