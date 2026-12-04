@@ -330,11 +330,11 @@ const GATES = [
   },
   {
     name: "audit-production",
-    command: ["npm", "run", "audit:dependencies", "--", "--production"],
+    command: ["node", "scripts/audit-dependencies.mjs", "--production"],
   },
   {
     name: "audit-all-dependencies",
-    command: ["npm", "run", "audit:dependencies"],
+    command: ["node", "scripts/audit-dependencies.mjs"],
   },
 ];
 

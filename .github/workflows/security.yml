@@ -40,9 +40,9 @@ jobs:
           cache-dependency-path: package-lock.json
       - run: npm ci
       - name: audit all dependencies
-        run: npm run audit:dependencies
+        run: node scripts/audit-dependencies.mjs
       - name: audit production dependencies
-        run: npm run audit:dependencies -- --production
+        run: node scripts/audit-dependencies.mjs -- --production
 
   secret-scan:
     name: secret scan

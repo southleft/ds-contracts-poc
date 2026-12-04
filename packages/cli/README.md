@@ -395,6 +395,14 @@ prove current canvas freshness, or synchronize a later shared edit across the li
 Native collections remain scoped per component; shared source ownership does not imply
 deduplicated Figma variables. Existing single-component tools are unchanged.
 
+Use `library_component` with a registered `member`, existing `tool` name and its
+`arguments` to inspect, diagnose, read/review/apply/discard changes, synchronize code,
+or generate that member. Exact review digests still govern writes. Each member keeps
+its original session and separate generation operations. This does not update other
+readers of shared files. Preparation receipts are historical and become stale after
+member operations; they are not refreshed by a member sync. Use member status and a
+fresh read for current state. Failed cleanup blocks further member calls.
+
 ## Figma-first MCP generation
 
 `generate_component_from_figma` works before source registration. Supply an operation
@@ -404,6 +412,13 @@ JSON. Font and license files must resolve inside `--root`. Configure `FIGMA_TOKE
 in the host environment and keep Docker and the authorized Desktop Bridge available.
 The action uses the existing pinned `figma-to-react --require-pass` path and writes only
 a new operation directory beside `--session`, never an authored source directory.
+
+For a prepared source component, set `fromRegisteredSource: true` to bind generation
+to that registered ready source session and its exact Figma root. Also set
+`capturedCallerInputs: true` when checks need original captured caller props such as
+a Button label. These flags use the existing authenticated CLI path; they do not
+infer behavior or pair a later returned root by name. Source, preview or target
+changes refuse saved-operation reuse. Omit both flags for design-led generation.
 
 A successful result names generated React, its package/hash, check receipt and behavior
 limits. Reusing an operation verifies saved inputs/outputs without recapture. Later
