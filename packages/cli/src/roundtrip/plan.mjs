@@ -41,13 +41,14 @@ export function localFile(policy, file) {
   if (path.isAbsolute(file) || !full.startsWith(root + path.sep)) fail("unowned-source", file);
   return full;
 }
-function checkGraph(bundle, epoch, ownedStory = false) {
+function checkGraph(bundle, epoch, ownedStory = false, visiting = new Set()) {
+  assert(visiting.size<32&&!visiting.has(bundle.root),'reference-writeback-cycle-or-depth');visiting=new Set(visiting).add(bundle.root);
   assert.equal(bundle.contract, "system-aware/0.1", "unsupported contract version");
   const graph = resolveBundle(bundle);
   if(bundle.references){
     assert(epoch&&canonical(epoch.resolution)===canonical(bundle.references),'reference-writeback-epoch-required');epoch.verify();
     const parent=bundle.components[bundle.root],children=epoch.nativeChildren;
-    for(const [id,child]of Object.entries(children)){assert.equal(child.bundle.root,id,'reference-writeback-child-root');assert.equal(resolveBundle(child.bundle).status,'ready','reference-writeback-child-graph');assert(parent.requires.some(d=>d.id===id&&d.revision===child.bundle.components[id].revision),'reference-writeback-child-revision');}
+    for(const [id,child]of Object.entries(children)){assert.equal(child.bundle.root,id,'reference-writeback-child-root');const owned=Boolean(child.referenceEpoch?.storyOwnership);if(owned)verifyStoryBundle(child.bundle,child.referenceEpoch);checkGraph(child.bundle,child.referenceEpoch,owned,visiting);assert(parent.requires.some(d=>d.id===id&&d.revision===child.bundle.components[id].revision),'reference-writeback-child-revision');}
     const remaining=graph.gaps.filter(g=>!(g.code==='missing-component-contract'&&g.requiredBy===bundle.root&&Object.hasOwn(children,g.id))&&!(ownedStory&&g.code==='story-native-ownership-required'&&g.id===bundle.root));
     if(remaining.length)fail('unresolved-contract',canonical(remaining));epoch.verify();return;
   }
@@ -62,6 +63,7 @@ export function checkGuards(policy, guards) {
 
 /** Only variable-value/alias edits are supported. Every other native fact must survive. */
 export function planWriteback(bundle, before, after, policy, referenceEpoch) {
+  assert(!referenceEpoch?.readOnly,'reference-inherited-read-only');
   const ownedStory=Boolean(referenceEpoch?.storyOwnership)||Object.values(bundle.components).some(c=>c.appearance?.sources?.code?.storybook?.export!==undefined);
   if(ownedStory)verifyStoryBundle(bundle,referenceEpoch);
   checkGraph(bundle, referenceEpoch,ownedStory);

@@ -111,7 +111,7 @@ export function resolveReferences({root,directory,registration,memberId,runtime,
   const choices=Object.fromEntries(Object.entries(references).map(([part,r])=>[part,{member:r.id,...referenceSelections(r,child(r.id).profile,parent.profile,selectReference)}]));
   const bind=(c,s)=>{const native=c.variants.find(v=>v.key===s.key);assert(native&&canonical(native.axes)===canonical(s.axes),'component-reference-native-selection');return {member:c.profile.component.id,mainId:native.id,setId:c.setId,...s};};
   const callerContext=parent.profile.capture.storyOwnership&&parent.callerContexts?resolveCallerContexts({config:{root,session:directory.slice(0,-8)},registration,memberId,runtime,accepted}):undefined;
-  if(callerContext){assert(!registration.sourceEpoch,'caller-context-refresh-not-supported');for(const d of Object.values(parent.callerContexts).flat())child(d.member);}
+  if(callerContext){for(const d of Object.values(parent.callerContexts).flat())child(d.member);}
   const group=key=>({
     ...Object.fromEntries(Object.entries(choices).map(([part,c])=>[part,bind(children[c.member],c.variants?c.variants[key]:c.fixed)])),
     ...Object.fromEntries((callerContext?parent.callerContexts[key]:[]).map(d=>{

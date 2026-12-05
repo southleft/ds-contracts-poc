@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {canonical} from './surface.mjs';
 
+export const ownsReferences=m=>Boolean(Object.keys(m.references??{}).length||m.callerContexts&&m.profile.capture.storyOwnership==='declared-parts');
+
 export function referenceWitness(borrowed,variantChildren,observe){
   if(!borrowed.length)return '';
   const declarations=entries=>Object.fromEntries(entries.map(([part,{member,selector,inputs,callerContext}])=>[part,{member,selector,...(callerContext?{callerContext}:{inputs})}]));

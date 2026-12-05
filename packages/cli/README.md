@@ -515,8 +515,12 @@ may coexist on different parts. The coordinator binds both kinds into one verifi
 before capture. Complete caller replay must match the selected accepted child baseline;
 no omitted prop is filled in and no variant is inferred from appearance. Native creation
 and reads retain shared child mains recursively, with each child's own variable bindings.
-Nested native changes, refresh, writeback and source-bound return remain refused in this
-path. Use a new session for changed caller contents, profiles or dependency baselines.
+Reviewed owned-color edits may return to one original source file through the member
+apply and child-first library synchronization below. Recursive caller inputs, omitted props,
+geometry, text and child identities must remain unchanged. A later parent-only token
+update reuses an unchanged accepted child through its pinned dependency receipt; that
+inherited snapshot cannot authorize child writes. Source-bound generated return remains
+unsupported. Use a new session for changed caller contents or profiles.
 
 
 Declared `capture.styles` load before bundled component/story CSS by default. If the
@@ -535,7 +539,7 @@ clipping, transforms, padded text leaves and ambiguous line boxes refuse. Text r
 separate editable leaf inside its declared padded frame. The ownership observations are
 bound to the saved profile, capture and registered dependency epoch before native emission.
 This option never upgrades an existing source-only capture. Reopen/read/retry preserve the
-saved capture. For profiles without `callerContexts`, explicitly bound owned colors may return to one original source
+saved capture. Explicitly bound owned colors may return to one original source
 file through the same reviewed member apply and child-first library synchronization above.
 The full original story is recaptured into a new immutable directory; original TSX,
 caller inputs, geometry, text and borrowed identities must remain unchanged. A failed
