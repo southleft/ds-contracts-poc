@@ -1,3 +1,4 @@
+import {verifyStoryBundle} from './reference-capture.mjs';
 import {sourceTransitionNative} from './source-transition.mjs';
 import {textInvariants} from './reference-text.mjs';
 import assert from 'node:assert/strict';
@@ -339,7 +340,7 @@ function request(bundle, options) {
       assert(Object.keys(children[b.member].bundle.components).length===1&&!Object.keys(children[b.member].bundle.components[b.member].instances??{}).length,'component-reference-native-child-shape-not-supported');
       assert(parent.requires.some(d=>d.id===b.member&&d.revision===children[b.member].bundle.components[b.member].revision),'component-reference-contract-changed');
     }
-    plan.gaps = plan.gaps.filter(g=>!(g.code==='missing-component-contract'&&g.requiredBy===bundle.root&&children[g.id]));
+    plan.gaps = plan.gaps.filter(g=>!(g.code==='missing-component-contract'&&g.requiredBy===bundle.root&&children[g.id])&&!(epoch.storyOwnership&&g.code==='story-native-ownership-required'&&g.id===bundle.root));
     plan.status = plan.gaps.length ? 'blocked' : 'ready';
     references = {...(epoch.resolution.variantBindings?{variantBindings:epoch.resolution.variantBindings}:{bindings:epoch.resolution.bindings}),children:Object.fromEntries(Object.entries(children).map(([id,c])=>[id,{...(epoch.resolution.variantBindings?{profile:c.profile}:{}),native:c.native,request:request(c.bundle,{...c.profile.figma,action:'read'})}]))};
     if(target.action==='patch'&&epoch.previous){assert.equal(canonical(target.expected),canonical(sourceTransitionNative(epoch.previous)),'reference-refresh-native-baseline');target.referenceRefresh=true;}epoch.verify();
@@ -348,6 +349,6 @@ function request(bundle, options) {
   return {action:'create',bundle,plan,appearance:plan.status==='ready'?makePlan(parent.appearance):null,...target,authored:plan.status==='ready'?authoredBehavior(parent):undefined,...(references?{references}:{})};
 }
 export function emitSystem(bundle, options) {
-  assert(!Object.values(bundle.components).some(c=>c.appearance?.sources?.code?.storybook?.export!==undefined),'story-native-ownership-required');
+  if(options?.referenceEpoch?.storyOwnership||Object.values(bundle.components).some(c=>c.appearance?.sources?.code?.storybook?.export!==undefined))verifyStoryBundle(bundle,options?.referenceEpoch);
   return `return (${runtime.toString()})(${canonical(request(bundle,options))},figma,(${readNative.toString()}),(${patchNative.toString()}),(${tokenValue.toString()}),(${gapGeometry.toString()}),(${radiusPatch.toString()}),(${instancePaint.toString()}),(${outlineFrame.toString()}),(${instanceComponent.toString()}),(${borrowedNative.toString()}),(${textInvariants.toString()}));\n`;
 }

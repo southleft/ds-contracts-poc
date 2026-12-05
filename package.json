@@ -122,7 +122,6 @@
     "extract:computed:pseudo-decor-size:check": "tsx extract/computed/pseudo-decor-size-check.ts",
     "extract:computed:pseudo-decor-rotate:check": "tsx extract/computed/pseudo-decor-rotate-check.ts",
     "extract:computed:font-slant:check": "tsx extract/computed/font-slant-check.ts",
-    "extract:computed:scorecard": "tsx extract/computed/library-scorecard.ts",
     "reconcile": "tsx extract/run.ts reconcile",
     "diagnose": "tsx parity/diagnose.ts",
     "emitters:check": "tsx core/emitters-check.ts",

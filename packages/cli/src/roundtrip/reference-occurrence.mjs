@@ -1,5 +1,5 @@
 // Exact committed export identity and literal inputs; this does not infer component ownership.
-export function observeOccurrences(container, declarations, exportsByMember, query) {
+export function observeOccurrences(container, declarations, exportsByMember, query, onOwned = () => {}) {
   const fail = message => { throw Error('component-occurrence-' + message); };
   const keys = Object.keys(container).filter(key => key.startsWith('__reactContainer$'));
   if (keys.length !== 1) fail('root-unavailable');
@@ -36,7 +36,7 @@ export function observeOccurrences(container, declarations, exportsByMember, que
         Object.entries(observed).some(([key, value]) => !Object.hasOwn(expected, key) ||
           !['string', 'boolean'].includes(typeof value) || expected[key] !== value)) fail('props-differ');
     if ([...owned].some(node => node === nodes[0] || node.contains?.(nodes[0]) || nodes[0].contains?.(node))) fail('overlapping-dom-ownership');
-    used.add(fiber); owned.add(nodes[0]); results[part] = { member: declaration.member, inputs: { ...observed } };
+    used.add(fiber); owned.add(nodes[0]); onOwned(part,fiber,nodes[0]); results[part] = { member: declaration.member, inputs: { ...observed } };
   }
   return results;
 }

@@ -13,6 +13,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { build } from "esbuild";
 import { canonical, hash, contractFromCapture } from "./surface.mjs";
+import {inspectOwnership} from './story-ownership.mjs';
 import {renderStory} from './story-render.mjs';
 import { resolved, seal } from "./model.mjs";
 
@@ -52,7 +53,7 @@ export async function sampleDeclaredSpin(selectors) {
   return declared.size;
 }
 
-export function observe({ P, variant, fields = {} }) {
+export function observe({ P, variant, fields = {}, ownership }) {
   const num = (s) => parseFloat(s) || 0,
     color = (s) => {
       if (!/^rgba?\([\d\s.,]+\)$/.test(s)) throw Error("unsupported computed color: " + s);
@@ -87,7 +88,7 @@ export function observe({ P, variant, fields = {} }) {
       if (
         document.querySelector(P.appearance.parts[p.parent]?.selector) !== n ||
         p.sizing[0] !== "hug" ||
-        s.whiteSpace !== "nowrap"
+        (s.whiteSpace !== "nowrap" && !(P.capture.storyOwnership==='declared-parts'&&ownership?.measurements[id]))
       )
         throw Error("unsupported text-node ownership: " + id);
       const nodes = [...n.childNodes].filter((x) => x.nodeType === 3 && x.textContent.trim());
@@ -103,7 +104,7 @@ export function observe({ P, variant, fields = {} }) {
       visible: s.display !== "none",
       opacity: p.textNode ? 1 : num(s.opacity),
       width: r.width,
-      height: p.textNode ? num(s.lineHeight) : r.height,
+      height: p.textNode ? ownership?.measurements[id]?.height ?? num(s.lineHeight) : r.height,
       "width-sizing": p.sizing[0],
       "height-sizing": p.sizing[1],
     };
@@ -255,8 +256,10 @@ export async function capture(P, root, out, reader, { onGenerated = () => {}, re
     .join(",");
   let entry = `import React from 'react';import {createRoot} from 'react-dom/client';import {${P.component.export} as Component} from ${JSON.stringify(path.resolve(root, P.source))};${imports}const root=createRoot(document.getElementById('subject'));let key=0;window.render=(p={})=>root.render(React.createElement(Component,{key:++key,...${JSON.stringify(P.capture.props ?? {})},${props}${props ? "," : ""}...p}));window.render();${witness}`;
   if(P.capture.storyExport){
-    assert(!referenceEpoch,'story-native-ownership-required');
-    entry=`import React from 'react';import {createRoot} from 'react-dom/client';import {${P.component.export} as Component} from ${JSON.stringify(path.resolve(root,P.source))};import * as Story from ${JSON.stringify(path.resolve(root,P.story))};const root=createRoot(document.getElementById('subject'));let key=0;window.render=(p={})=>{const element=(${renderStory.toString()})(React,Story,Component,${JSON.stringify(P.capture.storyExport)},JSON.parse(${JSON.stringify(JSON.stringify(P.capture.props??{}))}),p);root.render(React.cloneElement(element,{key:++key}));};window.render();`;
+    assert(!referenceEpoch||P.capture.storyOwnership==='declared-parts','story-native-ownership-required');
+    assert(!P.capture.storyOwnership||referenceEpoch,'story-ownership-reference-required');
+    entry=`import React from 'react';import {createRoot} from 'react-dom/client';import {${P.component.export} as Component} from ${JSON.stringify(path.resolve(root,P.source))};import * as Story from ${JSON.stringify(path.resolve(root,P.story))};${referenceImports}const root=createRoot(document.getElementById('subject'));let key=0;window.render=(p={})=>{const element=(${renderStory.toString()})(React,Story,Component,${JSON.stringify(P.capture.storyExport)},JSON.parse(${JSON.stringify(JSON.stringify(P.capture.props??{}))}),p);root.render(React.cloneElement(element,{key:++key}));};window.render();${witness}`;
+    if(P.capture.storyOwnership){const groups=Object.fromEntries(P.appearance.variants.map(v=>[v.key,Object.fromEntries(Object.entries(referenceEpoch.variantChildren?.[v.key]??referenceEpoch.children).map(([id,c])=>[id,{member:c.member,selector:c.selector,inputs:c.inputs}]))]));entry+=`window.__dsInspectOwnership=key=>(${inspectOwnership.toString()})(document.getElementById('subject'),JSON.parse(${JSON.stringify(JSON.stringify(P.appearance.parts))}),JSON.parse(${JSON.stringify(JSON.stringify(groups))})[key],new Map([${borrowed.map(([,c],i)=>`[${JSON.stringify(c.member)},Reference${i}]`).join(',')}]),Component,(${observeOccurrences.toString()}));`;}
   }
   const built = await build({
     absWorkingDir: root,
@@ -317,7 +320,9 @@ export async function capture(P, root, out, reader, { onGenerated = () => {}, re
       if(field){const observed=fields.placeholder,inputs={...P.capture.props,...variant.props};assert(observed,'missing observed native field');for(const key of ['disabled','required']){const prop=field.attrs[key].slice(1,-1),fallback=field.bindings.props.find(p=>p.bindings.code.prop===prop).default;assert.equal(observed[key],inputs[prop]??fallback,'native field attribute differs: '+key);}if(field.sourceValueInk){const rgb=observed.valueColor.match(/^rgb\((\d+), (\d+), (\d+)\)$/);assert(rgb&&'#'+rgb.slice(1).map(v=>Number(v).toString(16).padStart(2,'0')).join('')===resolved(B,field.sourceValueInk.slice(1,-1)),'source-owned value ink differs');}}
       const disclosure=authoredBehavior(B.components[B.root])?.semantics.nativeDisclosure;
       const context=disclosure?await observeDisclosure(page,P,variant,disclosure,id=>resolved(B,id)):undefined;
-      const v = await page.evaluate(observe, { P, variant, fields });
+      const ownership=P.capture.storyOwnership?await page.evaluate(k=>window.__dsInspectOwnership(k),variant.key):undefined;
+      const v = await page.evaluate(observe, { P, variant, fields, ownership });
+      if(ownership)v.ownership=ownership;
       if(referenceEpoch)v.references=await sampleReferenceContext(page,referenceEpoch,observe,variant.key,reader.PAGE.clock);
       if(disclosure)v.sourceContentContext=context;
       if(field)v.fieldInputs=fields;
@@ -335,6 +340,7 @@ export async function capture(P, root, out, reader, { onGenerated = () => {}, re
       capture.variants.push(v);
       await page.locator(P.appearance.parts.root.selector).screenshot({ path: path.join(out, variant.key + ".png") });
       if(referenceEpoch)assert.equal(canonical(await sampleReferenceContext(page,referenceEpoch,observe,variant.key,reader.PAGE.clock)),canonical(v.references),'reference-occurrence-changed-during-capture');
+      if(ownership)assert.equal(canonical(await page.evaluate(k=>window.__dsInspectOwnership(k),variant.key)),canonical(ownership),'story-ownership-changed-during-capture');
       await assertState();
       if (spins.length) assert.equal(await page.evaluate(() => document.getAnimations().length), 0, 'animation restarted during capture');
     }
@@ -355,7 +361,7 @@ export async function capture(P, root, out, reader, { onGenerated = () => {}, re
       sha256: hash(capture),
       previewSha256: hash(html),
       pairing: { path: "profile.json", sha256: hash(P) },
-      storybook: { url: P.story, indexSha256: fileHash(path.resolve(root, P.story)), ...(P.capture.storyExport?{export:P.capture.storyExport}:{}) },
+      storybook: { url: P.story, indexSha256: fileHash(path.resolve(root, P.story)), ...(P.capture.storyExport?{export:P.capture.storyExport,...(P.capture.storyOwnership?{ownership:P.capture.storyOwnership}:{})}:{}) },
     });
     for (const [id, asset] of Object.entries(capture.assets)) Object.assign(B.components[id], asset);
     seal(B);

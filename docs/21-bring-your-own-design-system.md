@@ -385,7 +385,7 @@ same inputs, identical bytes.
 ### 2.9 Gates
 
 ```bash
-npm run extract:computed:scorecard -- --dir extract/computed/out/carbon \
+npx tsx extract/computed/library-scorecard.ts --dir extract/computed/out/carbon \
   --config extract/computed/configs/carbon.json --write
 npm run eval           # the machinery's own suite
 npm run plugin:check   # the plugin engine against the mocked canvas

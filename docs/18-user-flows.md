@@ -177,7 +177,7 @@ explicit "this library needs computed extraction — here is what it
 costs" panel, and the coverage scorecard the lead wants for budgeting
 must honestly report "N components unmeasurable without computed
 capture" as its own top line. **[SPLIT → G6]** — the **scorecard
-shipped** (`npm run extract:computed:scorecard`,
+shipped** (`npx tsx extract/computed/library-scorecard.ts`,
 `extract/computed/library-scorecard.ts`): cell-weighted, never a naive
 average, with unmeasurable components on their own line. The
 **playground routing did not** — pasting an Emotion-styled component
