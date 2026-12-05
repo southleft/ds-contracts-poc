@@ -5,7 +5,7 @@
 > recipe-IR ([docs/32](32-recipe-ir-pivot.md)), which is not this schema.
 > Product v1 is incomplete (F1).
 
-One contract per component, at `contracts/<component>.contract.json`. The authoritative schema is defined in Zod at `scripts/contract-schema.ts`; `npx tsx scripts/emit-schema.ts` emits `contracts/contract.schema.json` so editors validate contracts inline (every contract's `$schema` field points at it).
+One contract per component, at `contracts/<component>.contract.json`. The authoritative schema is defined in Zod at `scripts/contract-schema.ts`; `npm run schema` emits `contracts/contract.schema.json` so editors validate contracts inline (every contract's `$schema` field points at it).
 
 ## Parent-owned component placement
 
@@ -383,7 +383,7 @@ Nothing was loosened or tightened: the same fields are required, optional and ty
 
 ## Schema evolution
 
-The schema itself will grow (composition/nesting, layout block, behavior/events, multi-placeholder substitution are known gaps — see [architecture doc](01-architecture.md)). Schema changes happen in `packages/schema/src/contract-schema.ts` (the repo's `scripts/contract-schema.ts` is a re-export shim), are reflected by `npx tsx scripts/emit-schema.ts && npm --prefix packages/schema run build` (`npm run schema:fresh` refuses a stale projection), and follow the schema's own semver: an added optional field is a minor; removing, renaming or repurposing a field is a **major**, and a major ships three things together — the old spelling refused *by name* with the new spelling in the message, a codemod (`ds-contracts migrate`) that rewrites every committed contract, and a `BREAKING` entry in the CHANGELOG. Schema 17 (the `bindings` hoist above) is the first such major; the seven schema bumps of July 2026 (v9 → v16) were additive.
+The schema itself will grow (composition/nesting, layout block, behavior/events, multi-placeholder substitution are known gaps — see [architecture doc](01-architecture.md)). Schema changes happen in `packages/schema/src/contract-schema.ts` (the repo's `scripts/contract-schema.ts` is a re-export shim), are reflected by `npm run schema && npm --prefix packages/schema run build` (`npm run schema:fresh` refuses a stale projection), and follow the schema's own semver: an added optional field is a minor; removing, renaming or repurposing a field is a **major**, and a major ships three things together — the old spelling refused *by name* with the new spelling in the message, a codemod (`ds-contracts migrate`) that rewrites every committed contract, and a `BREAKING` entry in the CHANGELOG. Schema 17 (the `bindings` hoist above) is the first such major; the seven schema bumps of July 2026 (v9 → v16) were additive.
 
 
 ### Qualified caller INSIDE strokes

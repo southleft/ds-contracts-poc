@@ -16,7 +16,7 @@
  *
  * This emits in memory (no file is touched during a check) and refuses when
  * either committed copy differs from the projection. Regenerate with
- * `npx tsx scripts/emit-schema.ts && npm --prefix packages/schema run build`.
+ * `npm run schema && npm --prefix packages/schema run build`.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -105,7 +105,7 @@ if (failures.length) {
   console.error(`✖ schema:fresh — ${failures.length} failure(s):`);
   for (const f of failures) console.error(`  - ${f}`);
   console.error(
-    "  Regenerate the projections: npx tsx scripts/emit-schema.ts && npm --prefix packages/schema run build",
+    "  Regenerate the projections: npm run schema && npm --prefix packages/schema run build",
   );
   console.error(
     "  Undocumented/stale branch: map it in site/src/coverage.ts and document it on that page.",

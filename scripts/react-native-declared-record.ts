@@ -1,5 +1,5 @@
 /** Record additional declared cohorts without rewriting historical evidence.
- * npm run react:native:declared:record -- --private <archive> --spec <json> --out <NEW directory>
+ * npx tsx scripts/react-native-declared-record.ts --private <archive> --spec <json> --out <NEW directory>
  * Reads only. The output must not exist; all authentication and pairing finishes before it is created.
  */
 import {

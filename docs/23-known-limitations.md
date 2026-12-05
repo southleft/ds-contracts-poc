@@ -5657,7 +5657,7 @@ aligned scores refuse: six need fractional translation and three exports are
 tolerance is used. Low-contrast thumb placement still needs separate geometry
 and live visual evidence. This lane qualifies evidence integrity, not V1.
 
-**Reverse/reproduce.** Run `npm run react:native:declared:record` with the checked-in
+**Reverse/reproduce.** Run `npx tsx scripts/react-native-declared-record.ts` with the checked-in
 specification, private archive and a NEW output directory; compare every image
 and manifest byte. Run `npm run react:native:declared:check` offline. Remove the
 Badge named residual to make its historical failure red again. Replace a pair
