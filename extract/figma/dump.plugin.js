@@ -1062,6 +1062,35 @@ const dumpPaint = async (paints, nodePath, field, consumer) => {
   return withAlpha({ hex: rgbToHex(p.color) });
 };
 
+// Identity of the actual selected instance paint, never inferred from its main.
+const instancePaintBinding = async (instance, owner, channel, hint) => {
+  try {
+  if (!hint.var) return undefined;
+  const readPath = () => {
+    const path = []; let current = owner;
+    while (current && current.id !== instance.id && path.length < 60) {
+      const parent = current.parent, index = parent && parent.children.findIndex(n => n.id === current.id);
+      if (!parent || index < 0) return undefined;
+      path.unshift({nodeId: current.id, index}); current = parent;
+    }
+    return current && current.id === instance.id ? path : undefined;
+  };
+  const facts = () => JSON.stringify({paints: owner[channel === 'fill' ? 'fills' : 'strokes'], path: readPath(), modes: owner.resolvedVariableModes});
+  const before = facts(), {paints, path} = JSON.parse(before);
+  const observed = SolidFillCapture.observeSolidFillComposition(paints, true);
+  if (!path || !observed || !observed.variableId || !observed.paint || observed.paint.blendMode !== 'NORMAL') return undefined;
+  const consumer = (capturedVariableConsumers.get(owner.id) || {})[observed.variableId];
+  if (!consumer || consumer.resolvedType !== 'COLOR' || consumer.name !== hint.var) return undefined;
+  const main = await instance.getMainComponentAsync(), variable = await figma.variables.getVariableByIdAsync(observed.variableId);
+  if (!main || !variable) return undefined;
+  const fresh = await readConsumerVariable(variable, owner);
+  if (fresh.selectedValue && fresh.selectedValue.type === 'VARIABLE_ALIAS') fresh.aliasChain = await readConsumerAliasChain(variable.id, fresh, owner);
+  if (JSON.stringify(fresh) !== JSON.stringify(consumer) || facts() !== before || (await instance.getMainComponentAsync()).id !== main.id || facts() !== before) return undefined;
+  return {version: 1, instanceId: instance.id, componentId: main.id, ownerId: owner.id, path, channel,
+    paintIndex: paints.findIndex(p => p.visible !== false), paints, variableId: observed.variableId, consumer: fresh};
+  } catch { return undefined; }
+};
+
 // BEGIN SHARED SOLID FILL OBSERVATION
 "use strict";var SolidFillCapture=(()=>{var f=Object.defineProperty;var p=Object.getOwnPropertyDescriptor;var y=Object.getOwnPropertyNames;var m=Object.prototype.hasOwnProperty;var A=(t,r)=>{for(var d in r)f(t,d,{get:r[d],enumerable:!0})},g=(t,r,d,i)=>{if(r&&typeof r=="object"||typeof r=="function")for(let o of y(r))!m.call(t,o)&&o!==d&&f(t,o,{get:()=>r[o],enumerable:!(i=p(r,o))||i.enumerable});return t};var M=t=>g(f({},"__esModule",{value:!0}),t);var h={};A(h,{composeNormalSolidFillPaints:()=>L,composeNormalSolidStrokePaints:()=>c,observeSolidFillComposition:()=>S});function S(t,r=!1){if(!Array.isArray(t))return;let d=t.filter(e=>e&&e.visible!==!1);if(!d.length||!r&&!d.some(e=>e.blendMode!==void 0&&e.blendMode!=="NORMAL"))return;if(d.length!==1||d[0].type!=="SOLID")return{issue:"solid-fill-composition-source-paint-stack-unqualified"};let i=d[0],o=i.color,n=i.blendMode===void 0?"NORMAL":i.blendMode;if(n!=="MULTIPLY"&&n!=="NORMAL")return{issue:"solid-fill-composition-source-blend-unqualified"};let s=e=>typeof e=="number"&&Number.isFinite(e)&&e>=0&&e<=1&&Math.fround(e)===e,l=i.opacity===void 0?1:i.opacity;if(!o||![o.r,o.g,o.b,l].every(s)||o.a!==void 0&&o.a!==1)return{issue:"solid-fill-composition-source-values-unqualified"};let u=i.boundVariables?.color;return u!==void 0&&(!u||u.type!=="VARIABLE_ALIAS"||typeof u.id!="string"||!u.id)?{issue:"solid-fill-composition-source-variable-unqualified"}:{paint:{color:{r:o.r,g:o.g,b:o.b},opacity:l,blendMode:n},...u?{variableId:u.id}:{}}}function c(t){if(!Array.isArray(t))return;let r=t.filter(n=>n&&n.visible!==!1);if(r.length<2)return;let d=n=>typeof n=="number"&&Number.isFinite(n)&&n>=0&&n<=1,i=0,o=[0,0,0];for(let n of r){let s=n.color,l=n.opacity??1,u=s?.a??1;if(n.type!=="SOLID"||n.blendMode!==void 0&&n.blendMode!=="NORMAL"||!s||![s.r,s.g,s.b,l,u].every(d))return;let e=l*u;o=o.map((a,b)=>[s.r,s.g,s.b][b]*e+a*(1-e)),i=e+i*(1-e)}return{hex:o.map(n=>Math.round((i?n/i:0)*255).toString(16).padStart(2,"0")).join(""),...i<1?{alpha:i}:{}}}function L(t){if(!Array.isArray(t))return;let r=0,d=0,i=n=>n!==null&&typeof n=="object"&&!Array.isArray(n),o=n=>typeof n=="number"&&Number.isFinite(n)&&n>=0&&n<=1;for(let n of t){if(!i(n))return;if(n.visible===!1)continue;if(n.visible!==void 0&&n.visible!==!0)return;let s=n.color,l=n.opacity===void 0?1:n.opacity;if(n.type!=="SOLID"||n.blendMode!==void 0&&n.blendMode!=="NORMAL"||!i(s)||![s.r,s.g,s.b,l,s.a===void 0?1:s.a].every(o))return;let u=n.boundVariables;if(u!==void 0&&(!i(u)||Object.keys(u).some(a=>a!=="color")))return;let e=i(u)?u.color:void 0;if(e!==void 0){if(!i(e)||Object.keys(e).some(a=>a!=="type"&&a!=="id")||e.type!=="VARIABLE_ALIAS"||typeof e.id!="string"||!e.id.trim())return;d++}r++}if(!(r<2||d!==0&&d!==r))return c(t)}return M(h);})();
 // END SHARED SOLID FILL OBSERVATION
@@ -1746,17 +1775,18 @@ async function dumpNode(node, nodePath, parent, captureChildren = true) {
   if (node.type === 'INSTANCE' && typeof node.findAll === 'function') {
     try {
       const kids = [node].concat(node.findAll(function () { return true; })).slice(0, 60);
-      let strokePaint = null;
+      let strokePaint = null, strokeBinding;
       for (const n of kids) {
         if ('fills' in n && Array.isArray(n.fills)
             && n.fills.some(function (p) { return p.visible !== false && p.type === 'SOLID'; })) {
           const paint = await dumpPaint(n.fills, null, 'fill', n);
-          if (paint) { out.instancePrimaryFill = paint; break; }
+          if (paint) { out.instancePrimaryFill = paint; out.instancePrimaryFillBinding = await instancePaintBinding(node, n, 'fill', paint); break; }
         }
         if (!strokePaint && 'strokes' in n && Array.isArray(n.strokes)
             && n.strokes.some(function (p) { return p.visible !== false && p.type === 'SOLID'; })) {
           const paint = await dumpPaint(n.strokes, null, 'stroke', n);
           if (paint) {
+            strokeBinding = await instancePaintBinding(node, n, 'stroke', paint);
             strokePaint = Object.assign({}, paint, { stroke: true, weight: typeof n.strokeWeight === 'number' ? round2(n.strokeWeight) : 1 });
             if (isCircularStrokeSource(n)) {
               strokePaint.ellipse = true;
@@ -1780,7 +1810,7 @@ async function dumpNode(node, nodePath, parent, captureChildren = true) {
           }
         }
       }
-      if (!out.instancePrimaryFill && strokePaint) out.instancePrimaryFill = strokePaint;
+      if (!out.instancePrimaryFill && strokePaint) { out.instancePrimaryFill = strokePaint; out.instancePrimaryFillBinding = strokeBinding; }
     } catch (e) { /* walk refused — stays a stub-paint degradation */ }
   }
 

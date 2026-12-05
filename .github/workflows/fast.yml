@@ -240,7 +240,7 @@ jobs:
       # corpus:reproducible below.
       - name: test experimental recipe path (docs/32)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: npm run test:recipe
+        run: node --import tsx --test recipe/css-box-shadow.test.ts recipe/f1-row-policy.test.ts recipe/figma-ir.test.ts recipe/figma-writer-runtime.test.ts
       # The CODE-LED twin of the row above: React -> contract -> native Figma.
       # Offline: from the committed bytes in recipe/evidence/react-native-fidelity-v1/
       # it recomputes, per variant, the historical ink-trim score, the

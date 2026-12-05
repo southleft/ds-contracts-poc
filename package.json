@@ -191,8 +191,7 @@
     "cli:figma-to-react:smoke:check": "tsx scripts/cli-figma-to-react-smoke.ts",
     "benchmark:check": "tsx scripts/benchmark-replay.ts",
     "benchmark:test": "node --import tsx --test scripts/benchmark-replay.test.ts scripts/figma-to-react.test.ts scripts/react-native-replay.test.ts scripts/benchmark-source-framing.test.ts",
-    "benchmark:doc:check": "tsx scripts/benchmark-doc.ts --check",
-    "test:recipe": "node --import tsx --test recipe/css-box-shadow.test.ts recipe/f1-row-policy.test.ts recipe/figma-ir.test.ts recipe/figma-writer-runtime.test.ts"
+    "benchmark:doc:check": "tsx scripts/benchmark-doc.ts --check"
   },
   "engines": {
     "node": ">=20"

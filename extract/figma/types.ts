@@ -815,6 +815,12 @@ export interface DumpNode {
    *  `align` (its strokeAlign) so the ring can render at the DRAWN radius.
    *  Absence in older dumps means not captured, never "no paint". */
   instancePrimaryFill?: DumpPaint & { stroke?: boolean; weight?: number; ellipse?: boolean; src?: number; align?: string };
+  /** Actual descendant paint and selected variable context; absent in older captures. */
+  instancePrimaryFillBinding?: {
+    version: 1; instanceId: string; componentId: string; ownerId: string;
+    path: Array<{nodeId: string; index: number}>; channel: 'fill' | 'stroke';
+    paintIndex: number; paints: unknown[]; variableId: string; consumer: DumpVariableConsumer;
+  };
   /** The node's first visible fill is an IMAGE paint (dump v1.7, additive).
    *  dump v1.9: the STRING form carries the paint's imageHash — the exported
    *  asset's name (<hash>.png, exported by the bridge alongside the dump);

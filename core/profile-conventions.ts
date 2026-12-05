@@ -340,6 +340,8 @@
 /** captured-scalar-identity-paths (headless Figma to React): allocate separate paths
  * for same-name numeric alias identities, retaining exact consumers and graphs.
  * Conflicting contexts still refuse; canvas names remain in token provenance. */
+/** captured-color-identity-paths: separate same-name COLOR alias identities using
+ * exact selected consumers, including witnessed instance descendant paints. */
 export const CONVENTIONS = [
   'absolute-box-from-size-and-margins',
   'absolute-in-containing-block',
@@ -352,6 +354,7 @@ export const CONVENTIONS = [
   'capture-marked-subject',
   'captured-family-contract-scope',
   'captured-scalar-identity-paths',
+  'captured-color-identity-paths',
   'centered-text-keeps-drawn-width',
   'closed-select-draws-selected-label',
   'container-part-availability-by-path',
