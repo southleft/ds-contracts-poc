@@ -1,0 +1,22 @@
+// Narrow source witness: one element TEXT leaf, one directly sizing HUG root.
+export function inspectBareText(rootSelector,textSelector){
+  const fail=reason=>{throw Error('bare-text-'+reason);},one=selector=>{const nodes=document.querySelectorAll(selector);if(nodes.length!==1)fail('selector');return nodes[0];};
+  const root=one(rootSelector),text=one(textSelector);
+  if(text.parentElement!==root||root.childNodes.length!==1||root.firstChild!==text||text.childNodes.length!==1||text.firstChild.nodeType!==3||!/^\S+(?: \S+)*$/u.test(text.textContent))fail('ownership');
+  const R=getComputedStyle(root),T=getComputedStyle(text),typography={fontStyle:'normal',fontSizeAdjust:'none',textEmphasisStyle:'none',textRendering:'auto',wordSpacing:'0px',textIndent:'0px',direction:'ltr',unicodeBidi:'normal',webkitTextStrokeWidth:'0px',fontVariantCaps:'normal',fontVariantLigatures:'normal',fontVariantNumeric:'normal',fontVariantEastAsian:'normal',fontVariantPosition:'normal',fontVariantAlternates:'normal',fontFeatureSettings:'normal',fontVariationSettings:'normal',fontStretch:'100%',fontKerning:'auto',fontOpticalSizing:'auto',textTransform:'none',writingMode:'horizontal-tb',textOrientation:'mixed'};for(const [key,value]of Object.entries(typography))if(T[key]!==value)fail('typography-'+key);if(T.webkitTextFillColor!==T.color)fail('text-fill');const zero=['marginTop','marginRight','marginBottom','marginLeft','borderTopWidth','borderRightWidth','borderBottomWidth','borderLeftWidth'];
+  for(const node of [root,text]){const s=getComputedStyle(node);if(s.zoom!=='1'||s.visibility!=='visible'||s.mixBlendMode!=='normal'||node.getAnimations().length)fail('scale-visibility-or-animation');if(zero.some(k=>s[k]!=='0px')||!['static','relative'].includes(s.position)||['top','right','bottom','left'].some(k=>s[k]!=='auto')||['transform','translate','rotate','scale','perspective','filter','backdropFilter','boxShadow','textShadow','backgroundImage','clipPath','maskImage','offsetPath'].some(k=>s[k]!=='none')||['::before','::after'].some(p=>!['none','normal'].includes(getComputedStyle(node,p).content)))fail('decoration-or-position');}
+  if(!['flex','inline-flex'].includes(R.display)||R.flexDirection!=='row'||R.flexWrap!=='nowrap'||!['normal','start','flex-start'].includes(R.justifyContent)||['paddingTop','paddingRight','paddingBottom','paddingLeft'].some(k=>T[k]!=='0px')||T.backgroundColor!=='rgba(0, 0, 0, 0)')fail('layout');
+  const rect=n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};},r=rect(root),t=rect(text),range=document.createRange();range.selectNodeContents(text);const ranges=[...range.getClientRects()];
+  for(const value of [r,t,...ranges])if(!['x','y','width','height'].every(k=>Number.isFinite(value[k]))||value.width<=0||value.height<=0)fail('finite-geometry');
+  if(ranges.length!==1||ranges[0].width!==t.width||ranges[0].height!==t.height)fail('single-line');
+  const padding=['paddingTop','paddingRight','paddingBottom','paddingLeft'].map(k=>parseFloat(R[k]));
+  if(!padding.every(n=>Number.isFinite(n)&&n>=0)||r.width!==padding[1]+t.width+padding[3]||r.height!==padding[0]+t.height+padding[2]||t.x-r.x!==padding[3]||t.y-r.y!==padding[0])fail('hug-consequence');
+  return {text:text.textContent,root:r,leaf:t,padding};
+}
+export function compareBareSamples(before,after,target,stable){
+  const finite=p=>{for(const name of ['root',target])for(const key of ['width','height'])if(!Number.isFinite(p[name]?.styles[key])||p[name].styles[key]<=0)throw Error('bare-source-finite');};
+  for(const sample of [before,after]){const {parts,witness}=sample;finite(parts);if(stable(Object.keys(parts).sort())!==stable(['root',target].sort()))throw Error('bare-source-parts');const r=parts.root.styles,t=parts[target].styles;
+    if(r.layout!=='row'||r['width-sizing']!=='hug'||r['height-sizing']!=='hug'||t['width-sizing']!=='hug'||t['height-sizing']!=='hug'||r.stroke!==null||r.width!==r.padding[1]+t.width+r.padding[3]||r.height!==r.padding[0]+t.height+r.padding[2]||stable([r.width,r.height,t.width,t.height,t.text,r.padding])!==stable([witness.root.width,witness.root.height,witness.leaf.width,witness.leaf.height,witness.text,witness.padding]))throw Error('bare-source-witness');}
+  const normalize=parts=>{parts=structuredClone(parts);delete parts.root.styles.width;delete parts[target].styles.width;delete parts[target].styles.text;return parts;};
+  if(stable(normalize(before.parts))!==stable(normalize(after.parts)))throw Error('bare-source-unrelated-change');
+}

@@ -423,13 +423,19 @@ Source capture also accepts a declared parent enum forwarded to a child enum, fo
 example `props: { density: "{density}" }`, and an explicit literal `text` override
 for `children` on one bound natural-width text node. A child with one declared named
 text prop can instead use `props: { label: "Overview" }`; its declared prop and unique
-text part determine the value on both surfaces. This path still requires a declared raw
-text node inside its parent; a separate text element remains unsupported. Braces in text
-stay literal. Omitted props remain omitted, and multiple text targets refuse. Every parent variant has its own pinned child
+text part determine the value on both surfaces. Braces in text stay literal. Omitted props remain omitted, and multiple text targets refuse. Every parent variant has its own pinned child
 selection; the original imported child and exact caller inputs are checked in each
 occurrence. A literal override is independently rendered from the pinned child preview
-and must preserve every other observed field, including its parent's width. Named text
-support alone does not admit a composition whose labels resize child roots. Supplemental observations are sealed
+and must preserve every other observed field. The raw-text path keeps its parent's width.
+A separate text element is supported only as the sole direct child of one HUG/HUG root:
+both surfaces must independently prove root size equals text size plus unchanged padding.
+The source baseline, override and parent occurrence are checked together; native sizing
+must remain automatic. Figma may mark width/height as overridden after a text property
+change; those root markers require the same exact HUG proof, while active fixed sizing
+and unrelated or descendant overrides refuse. Nested content, wrapping, effects,
+nonstandard typography, tabs, repeated spaces and leading/trailing spaces refuse in this
+path. This permits the derived root width change, without copying browser text widths
+into Figma or relaxing unrelated geometry checks. Supplemental observations are sealed
 in the parent capture. Native create/read preserves those selections as instances of the
 exact accepted child mains. Literal text uses the declared Figma TEXT property and must
 fit without changing typography, transforms, bindings or other child content. A sealed

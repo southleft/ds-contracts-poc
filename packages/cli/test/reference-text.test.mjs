@@ -45,3 +45,21 @@ for(const [name,change,reason]of [
  ['unsupported typography',f=>f.text.openTypeFeatures={ss01:true},/open-type-features/],
  ['other-node geometry',f=>{const other={...f.text,data:{...f.text.data,ds_contracts_roundtrip_v1:{part:'other'}}};f.instance.findAll=()=>[f.text,other];},/part-owner/],
 ])test('literal guard refuses '+name,()=>{const f=fixture();change(f);assert.throws(f.run,reason);});
+
+function bareFixture(){
+ const f=fixture();f.profile.appearance.parts.root={kind:'frame',sizing:['hug','hug']};Object.assign(f.profile.appearance.parts.label,{textNode:false,parent:'root',sizing:['hug','hug']});
+ for(const [r,t]of [[f.main,f.original],[f.instance,f.text]])Object.assign(r,{children:[t],strokes:[],width:64,height:25,layoutMode:'HORIZONTAL',layoutWrap:'NO_WRAP',primaryAxisSizingMode:'AUTO',counterAxisSizingMode:'AUTO',layoutSizingHorizontal:'HUG',layoutSizingVertical:'HUG',minWidth:null,maxWidth:null,minHeight:null,maxHeight:null,relativeTransform:[[1,0,0],[0,1,0]]});
+ // These are native widths, deliberately unrelated to Chromium's fractional measurements.
+ f.text.width=67.5;f.instance.width=91.5;f.instance.overrides[0].overriddenFields.push('width','height');return f;
+}
+test('bare text derives the root from its own native text width',()=>{const f=bareFixture();assert.equal(f.run().width,67.5);assert.equal(f.main.width,64);});
+for(const [name,change]of [
+ ['fixed width',f=>f.instance.layoutSizingHorizontal='FIXED'],['manual width',f=>f.instance.width++],['wrong height',f=>f.instance.height++],
+ ['root limits',f=>f.instance.maxWidth=120],['wrong padding',f=>f.instance.paddingLeft++],['wrong child offset',f=>f.text.x++],
+ ['extra child',f=>f.instance.children.push({...f.text})],['stroke',f=>f.main.strokes=[{}]],['wrap',f=>f.main.layoutWrap='WRAP'],
+ ['nonfinite root',f=>f.instance.width=NaN],['invalid main sizing',f=>f.main.width++],['extra profile part',f=>f.profile.appearance.parts.extra={}],
+])test('bare native refuses '+name,()=>{const f=bareFixture();change(f);assert.throws(f.run,/reference-text-bare-/);});
+
+for(const value of ['A  B',' A B ','A\tB','A\u00a0B'])test('bare native refuses ambiguous whitespace '+JSON.stringify(value),()=>{const f=bareFixture();f.binding.inputs.children=f.text.characters=value;assert.throws(f.run,/bare-whitespace/);f.binding.inputs.children=f.text.characters='Name';f.original.characters=value;assert.throws(f.run,/bare-whitespace/);});
+
+for(const change of [f=>f.instance.overrides[0].overriddenFields.push('opacity'),f=>f.instance.overrides.push({id:f.text.id,overriddenFields:['width']})])test('bare sizing never admits unrelated or descendant markers',()=>{const f=bareFixture();change(f);assert.throws(f.run,/direct-override/);});
