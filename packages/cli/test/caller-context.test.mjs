@@ -1,6 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import {chromium} from 'playwright-core';
 import {fixture} from './roundtrip-fixture.mjs';import {capture} from '../src/roundtrip/capture.mjs';import {validateCallerContexts,resolveCallerContexts,saveCallerContexts} from '../src/mcp/caller-context.mjs';import {hash,canonical} from '../src/roundtrip/surface.mjs';
 import {epochFixture} from './reference-fixture.mjs';import {readCallerContext} from '../src/mcp/caller-context.mjs';import {readLibraryRegistration} from '../src/mcp/library.mjs';import {createLibraryExecution,runtimePins} from '../src/mcp/library-execution.mjs';import {canonical as planJSON} from '../src/mcp/library-plan.mjs';import {runRoundtrip} from '../src/roundtrip/index.mjs';
+import {acquireSession} from '../src/mcp/lease.mjs';
+import {createRegisteredWorkflow} from '../src/mcp/registration.mjs';
 import {resolveReferences,saveReferences} from '../src/mcp/component-references.mjs';import {readReferenceEpoch} from '../src/roundtrip/reference-capture.mjs';
 test('caller context declares exact variants and nonoverlapping paths without inferring defaults',()=>{
  const child={id:'row',profile:{source:'row.tsx',component:{export:'Row'},appearance:{variants:[{key:'default'}]}}},parent={id:'parent',requires:['row'],profile:{capture:{callerTree:{exports:{row:{source:'row.tsx',export:'Row'}}}},appearance:{variants:[{key:'one'}]}}},selection={path:[0,0,0],member:'row',variant:'default',layout:['display','flexDirection','alignItems','width']};parent.callerContexts={one:[selection]};validateCallerContexts(parent,[parent,child]);
@@ -69,4 +71,19 @@ test('owned context joins scalar bindings in one reconstructed epoch and retains
  const start=[...f.args.slice(0,-1),file],options={cli:f.cli,reader:{},captureSource:async(_p,_r,_o,_reader,{referenceEpoch:e})=>{assert.equal(e.callerEpoch.resolution.digest,R.callerContext.digest);throw Error('capture interrupted');}};
  await assert.rejects(runRoundtrip(start,options),/capture interrupted/);const state=fs.readFileSync(f.out+'/session.json');assert.equal(JSON.parse(state).stage,'reference-starting');await runRoundtrip(['status','--session',f.out],{cli:f.cli,log(){}});assert(fs.readFileSync(f.out+'/session.json').equals(state));
  await assert.rejects(runRoundtrip(start.slice(0,-2),options),/reference-start-option-changed/);assert(fs.readFileSync(f.out+'/session.json').equals(state));
+});
+
+test('first owned coordinator start creates its leased session before the real adapter preflight',async t=>{
+ const f=epochFixture(t,'occurrence',false,false,false,{ownedStory:true,ownedCaller:true});await f.execution.close();
+ fs.writeFileSync(f.cli,`import{register}from'tsx/esm/api';register();const{runRoundtrip}=await import(${JSON.stringify(new URL('../src/roundtrip/index.mjs',import.meta.url).href)});await runRoundtrip(process.argv.slice(3),{cli:process.argv[1],reader:{},captureSource:async()=>{throw Error('verified capture boundary');}});`);
+ const config={root:f.root,session:f.directory.slice(0,-8),cli:f.cli},childBytes=fs.readFileSync(f.childDir+'/session.json');let parentCalls=0;
+ const execution=createLibraryExecution(config,()=>readLibraryRegistration(config),c=>{
+  if(c.session===f.out){parentCalls++;assert(fs.statSync(f.out).isDirectory());assert(fs.existsSync(f.out+'.mcp-lock'));}
+  return createRegisteredWorkflow(c,()=>{throw Error('backend must not connect');});
+ },acquireSession);t.after(()=>execution.close());
+ assert(!fs.existsSync(f.out));assert.equal((await execution.advance()).members.child.status,'succeeded');
+ let r=await execution.advance();assert.match(r.error,/verified capture boundary/);assert.equal(r.members.parent.status,'failed');assert.equal(parentCalls,1);assert.equal(JSON.parse(fs.readFileSync(f.out+'/session.json')).stage,'reference-starting');
+ r=await execution.advance({retry:'parent'});assert.match(r.error,/verified capture boundary/);assert.equal(parentCalls,2);assert(fs.readFileSync(f.childDir+'/session.json').equals(childBytes));assert(!fs.existsSync(f.out+'/mcp-dispatch.json'));assert(!fs.existsSync(f.out+'.mcp-lock'));
+ fs.renameSync(f.out,f.out+'-saved');fs.mkdirSync(f.out+'-foreign');fs.symlinkSync(f.out+'-foreign',f.out);await assert.rejects(execution.advance({retry:'parent'}),/library-child-directory-changed/);assert.deepEqual(fs.readdirSync(f.out+'-foreign'),[]);assert.equal(parentCalls,2);fs.unlinkSync(f.out);
+ fs.writeFileSync(f.out,'foreign file');r=await execution.advance({retry:'parent'});assert.match(r.error,/library-child-directory-changed/);assert.equal(fs.readFileSync(f.out,'utf8'),'foreign file');assert.equal(parentCalls,2);
 });

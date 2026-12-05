@@ -120,6 +120,11 @@ export function createLibraryExecution(config, registration, createChild, acquir
           const binding={file:path.join(directory,'.references-'+id+'-'+resolution.digest+'.json'),digest:resolution.digest};
           if(state.members[id].reference)assert(canonical(state.members[id].reference)===canonical(binding)&&fs.existsSync(binding.file),'library-reference-epoch-changed');
           references=saveReferences(directory,resolution);const referenceBytes=read(references);state.members[id].reference=binding;persist(state);
+          if(resolution.callerContext){
+            assert(fs.realpathSync(directory)===directory,'library-directory-changed');
+            if(!fs.existsSync(session))fs.mkdirSync(session);
+            assert(fs.realpathSync(session)===session&&fs.statSync(session).isDirectory(),'library-child-directory-changed');
+          }
           checkReferences=()=>{verifyReferences(resolution,args);assert(read(references).equals(referenceBytes),'library-reference-receipt-changed');};
         }
         let callerContext;if(member(id).callerContexts&&!member(id).profile.capture.storyOwnership){assert(!options.sync,'caller-context-refresh-not-supported');const args={config,registration:initial,memberId:id,runtime,accepted:key=>receipt(key,path.join(directory,key))},value=resolveCallerContexts(args);callerContext=saveCallerContexts(directory,value);const previous=checkReferences;checkReferences=()=>{previous();assert(canonical(resolveCallerContexts(args))===canonical(value),'caller-context-epoch-changed');};}
