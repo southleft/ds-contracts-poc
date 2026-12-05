@@ -38,7 +38,7 @@
     "exam:screenshots:check": "tsx scripts/exam-screenshots-check.ts",
     "accuracy:check": "node scripts/accuracy-contract-check.mjs",
     "mui:oracle:corpus:check": "node scripts/mui-oracle-corpus-check.mjs",
-    "mui:oracle:offline": "npm run mui:oracle:corpus:check && node scripts/mui-oracle-offline.mjs",
+    "mui:oracle:offline": "node --test scripts/mui-oracle-offline.test.mjs && npm run mui:oracle:corpus:check && node scripts/mui-oracle-offline.mjs",
     "mui:oracle:live:check": "node scripts/mui-oracle-live-receipt-check.mjs",
     "live-figma:evidence:check": "node scripts/live-figma-evidence-check.mjs",
     "test:console-loop-evidence": "node --test scripts/console-loop-evidence-check.test.mjs scripts/live-figma-evidence-check.test.mjs scripts/console-loop-mui-evidence-check.test.mjs scripts/console-loop-capture-framing-check.test.mjs",

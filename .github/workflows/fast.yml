@@ -358,11 +358,7 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: npm run mui:oracle:corpus:check
 
-      - name: test mui oracle offline falsifications
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: node --test scripts/mui-oracle-offline.test.mjs
-
-      - name: mui oracle offline score (no silent UNSUPPORTED/REFUSED success)
+      - name: mui oracle offline falsifications and score (no silent UNSUPPORTED/REFUSED success)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: npm run mui:oracle:offline
 
