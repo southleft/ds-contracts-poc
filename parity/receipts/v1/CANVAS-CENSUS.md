@@ -537,7 +537,7 @@ the door cannot be widened into a blanket without turning it red). Verified both
 ways with a full Chromium re-capture; the fixed engine reproduces every
 committed artifact byte-identically.
 
-**New instruments this class also lands.** `extract:computed:geometry:census` —
+**New instruments this class also lands.** `npx tsx extract/computed/fusion-geometry-census.ts` —
 the fusion surface's own freshness gate, 104 components re-fused offline in ~7s
 with no browser, falsified on the engine and on a real committed artifact — and
 `bundle:fresh`, which byte-compares all nine committed paste bundles against a

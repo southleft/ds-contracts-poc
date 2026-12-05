@@ -266,7 +266,7 @@ Two separate mechanisms, and only one is a defect:
   run supersedes the one waiting. On a branch pushed every ten minutes against a
   lane that takes about **1h40m**, almost nothing gets a slot.
 - **The 25 are real.** The most recent named two failing steps:
-  `extract:computed:geometry:census` and `v1:readiness`. The census half is
+  `npx tsx extract/computed/fusion-geometry-census.ts` and `v1:readiness`. The census half is
   closed in this commit. The readiness half is red while any docs/26 row is red.
 
 **A CORRECTION, and it is mine.** An earlier version of this section said that

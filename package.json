@@ -118,7 +118,6 @@
     "extract:computed:remount:check": "tsx extract/computed/react-state-remount-check.ts",
     "extract:computed:quarantine:check": "tsx extract/computed/quarantine-boundary-check.ts",
     "extract:computed:viewport:check": "tsx extract/computed/viewport-geometry-check.ts",
-    "extract:computed:geometry:census": "tsx extract/computed/fusion-geometry-census.ts",
     "extract:computed:pseudo-decor-size:check": "tsx extract/computed/pseudo-decor-size-check.ts",
     "extract:computed:pseudo-decor-rotate:check": "tsx extract/computed/pseudo-decor-rotate-check.ts",
     "extract:computed:font-slant:check": "tsx extract/computed/font-slant-check.ts",
