@@ -35,7 +35,10 @@ export async function patchNative(context) {
   if (stable(before) === stable(intended)) return { status: "unchanged", created: 0, snapshot: before };
   if (stable(before) !== stable(R.expected)) {
     before = await shot(R.expected.tokens);
-    if (stable(before) !== stable(R.expected)) throw Error("native revision conflict");
+    if (stable(before) !== stable(R.expected)) {
+      if(R.referenceRefresh)return {status:'refused-before-write',reason:'native-revision-conflict',created:0};
+      throw Error("native revision conflict");
+    }
   }
   const undo = [];
   try {

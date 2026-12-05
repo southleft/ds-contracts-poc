@@ -56,6 +56,11 @@ export function createWorkflow(config, backend) {
   let epoch = 0;
   const adapter = createAdapter(config), file = path.join(config.session, 'mcp-dispatch.json');
   const save = value => { const tmp = file + '.' + randomUUID(); writeFileSync(tmp, JSON.stringify(value), { flag: 'wx', mode: 0o600 }); renameSync(tmp, file); };
+  const refusedBeforeWrite=(dispatch,op)=>{
+    const value=dispatch?.result?.value;if(value?.status!=='refused-before-write')return false;
+    if(op.action!=='accept'||dispatch.phase!=='result-saved'||dispatch.operationId!==op.operationId||dispatch.fileKey!==op.fileKey||dispatch.result.fileKey!==op.fileKey||dispatch.codeSha256!==hash(op.code)||dispatch.stateSha256!==op.stateSha256||Object.keys(value).sort().join(',')!=='created,reason,status'||value.created!==0||value.reason!=='native-revision-conflict')throw Error('figma-refusal-invalid-or-uncertain');
+    return true;
+  };
   return {
     async cancel() { epoch++; backend.cancel?.(); await adapter.cancel(); },
     close: () => backend.close(),
@@ -77,15 +82,18 @@ export function createWorkflow(config, backend) {
       let value = await adapter.call(name, args); guard(value);
       while (value?.operation) {
         const op = value.operation, prior = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
+        if(prior?.result?.value?.status==='refused-before-write')refusedBeforeWrite(prior,op);
         let dispatch = prior?.operationId === op.operationId ? prior : null;
         if (dispatch?.cancelled) throw Error('cancelled-read; discard the proposal and read again');
         if (dispatch && dispatch.codeSha256 !== hash(op.code)) throw Error('dispatch-context-changed');
         if (dispatch && !dispatch.result) throw Error('figma-write-outcome-unknown; inspect the linked component before recovery; the operation was not repeated');
+        if(refusedBeforeWrite(dispatch,op))dispatch=null; // Only a later explicit retry reaches this branch.
         if (!dispatch) {
           await backend.ready?.(op.fileKey); guard(value); adapter.assertDispatch(op);
-          dispatch = { operationId: op.operationId, codeSha256: hash(op.code), fileKey: op.fileKey, phase: 'dispatching' }; save(dispatch);
+          dispatch = { operationId: op.operationId, codeSha256: hash(op.code), stateSha256:op.stateSha256, fileKey: op.fileKey, phase: 'dispatching' }; save(dispatch);
           const result = await backend.execute(op); dispatch = { ...dispatch, phase: 'result-saved', result, ...(epoch !== started && op.action !== 'accept' ? { cancelled: true } : {}) }; save(dispatch); guard(value);
         }
+        if(refusedBeforeWrite(dispatch,op))throw Error('native-revision-conflict-before-write: restore the reviewed canvas values, then explicitly retry');
         await backend.afterPersist?.(op); guard(value); value = await adapter.call('complete_figma_operation', { operationId: op.operationId, result: dispatch.result }); guard(value);
       }
       if (name === 'inspect_component') return value;

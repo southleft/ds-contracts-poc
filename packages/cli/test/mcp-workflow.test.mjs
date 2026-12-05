@@ -41,6 +41,33 @@ function setup(t, control = {}, stage = 'awaiting-figma') {
 }
 const complete = (f, op, value) => f.adapter.call('complete_figma_operation', { operationId: op.operationId, result: f.returned(value) });
 
+test('a persisted explicit pre-write refusal retries only the same acceptance after reconnect',async t=>{
+ const refusal={status:'refused-before-write',reason:'native-revision-conflict',created:0};
+ for(const mutation of [null,'input','stateSha256','operationId','fileKey','codeSha256','extra','reason','created','transport']){
+  const f=setup(t),before=f.read('session/session.json');let calls=0;
+  const backend={execute:async()=>{calls++;if(mutation==='transport')throw Error('transport failed');return f.returned(calls===1?refusal:native);},close:async()=>{}};
+  await assert.rejects(createWorkflow(f.config,backend).call('prepare_component'),mutation==='transport'?/transport failed/:/native-revision-conflict-before-write/);
+  assert.equal(calls,1);assert.equal(f.read('session/session.json'),before);assert.equal(read(path.join(f.config.session,'mcp-operation.json')).phase,'pending');
+  const saved=read(path.join(f.config.session,'mcp-dispatch.json'));
+  if(['stateSha256','operationId','fileKey','codeSha256'].includes(mutation))saved[mutation]='changed';
+  if(['extra','reason','created'].includes(mutation))saved.result.value[mutation]='changed';
+  f.save('session/mcp-dispatch.json',saved);if(mutation==='input')f.save('input.txt','changed');
+  const retry=createWorkflow(f.config,backend).call('prepare_component');
+  if(mutation){await assert.rejects(retry,/changed|invalid-or-uncertain|outcome-unknown/);assert.equal(calls,1);}
+  else{assert.equal((await retry).status,'synchronized');assert.equal(calls,2);assert.equal(read(path.join(f.config.session,'session.json')).stage,'ready');}
+ }
+});
+test('retry readiness rechecks inputs and a later ambiguous dispatch loses prior no-write authority',async t=>{
+ for(const changeInput of [true,false]){
+  const f=setup(t);let calls=0,connections=0;
+  const backend={ready:async()=>{if(++connections===2&&changeInput)f.save('input.txt','late edit');},execute:async()=>{if(++calls===1)return f.returned({status:'refused-before-write',reason:'native-revision-conflict',created:0});throw Error('transport failed');},close:async()=>{}};
+  await assert.rejects(createWorkflow(f.config,backend).call('prepare_component'),/conflict-before-write/);
+  await assert.rejects(createWorkflow(f.config,backend).call('prepare_component'),changeInput?/source-changed-before-dispatch/:/transport failed/);
+  assert.equal(calls,changeInput?1:2);
+  if(!changeInput){const saved=read(path.join(f.config.session,'mcp-dispatch.json'));assert.equal(saved.phase,'dispatching');assert.equal(saved.result,undefined);await assert.rejects(createWorkflow(f.config,backend).call('prepare_component'),/outcome-unknown/);assert.equal(calls,2);}
+ }
+});
+
 test('refused read can be discarded after reconnect without replay or source writes', async t => {
  const f=setup(t,{reviewBeforeFail:true},'ready');let reads=0;
  const backend={execute:async()=>{reads++;return f.returned(changed);},close:async()=>{}};

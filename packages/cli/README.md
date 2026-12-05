@@ -672,6 +672,9 @@ status is `synchronized`. Each call advances at most one member. On a known
 failure, repeat with `retry` set to that member ID; completed members retain their
 accepted native identity and are not recreated. `library_sync_status` reads the
 saved progress. Unknown native writes and cleanup failures refuse retry.
+For dependent paint refresh, a confirmed pre-write canvas revision conflict is
+saved as a failed member. Restore the reviewed canvas values and explicitly retry
+that member; timeouts and ambiguous or partial writes remain uncertain.
 
 This uses the existing token-refresh path. Known non-token source changes refuse
 before epoch acceptance; finish their existing source-review workflow first.
