@@ -17,18 +17,22 @@ export async function readReferenceEpoch(file,P,root,cli=process.argv[1]){
   assert(typeof R.directory==='string'&&R.directory.startsWith(root+path.sep)&&R.directory.endsWith('.library'),'reference-library-directory');
   assert.equal(file,path.join(R.directory,`.references-${R.parent}-${R.digest}.json`),'reference-receipt-path');
   const {readLibraryRegistration}=await import('../mcp/library.mjs'),{createLibraryExecution,runtimePins}=await import('../mcp/library-execution.mjs'),{verifyReferences}=await import('../mcp/component-references.mjs');
-  const config={root,session:R.directory.slice(0,-8),cli},registration=()=>readLibraryRegistration(config,R.registrationDigest);
-  const execution=createLibraryExecution(config,registration,()=>{throw Error('reference-capture-must-not-dispatch');});
+  const config={root,session:R.directory.slice(0,-8),cli};config.runtime=Object.keys(runtimePins(config));
+  const original=()=>readLibraryRegistration(config,R.sourceEpoch?.registrationDigest??R.registrationDigest);
+  const {readSyncRegistration}=await import('../mcp/library-sync.mjs');
+  if(R.sourceEpoch)assert.deepEqual(Object.keys(R.sourceEpoch).sort(),['operation','registrationDigest'],'reference-source-epoch-fields');
+  const registration=()=>R.sourceEpoch?readSyncRegistration(config,original(),R.sourceEpoch.operation,R.registrationDigest):original();
+  const execution=createLibraryExecution(config,registration,()=>{throw Error('reference-capture-must-not-dispatch');},undefined,R.sourceEpoch?{key:'sync-'+R.sourceEpoch.operation,sync:true}:{});
   try{execution.status();verifyReferences(R,{root,directory:R.directory,registration:registration(),memberId:R.parent,runtime:runtimePins(config),accepted:id=>execution.accepted(id)});}
   finally{await execution.close();}
   assert(read(file).equals(bytes),'reference-receipt-changed');
   const pins=new Map(R.pins.map(p=>[p.file,p.sha256]));pins.set(file,sum(bytes));
   const registrationFile=path.join(R.directory,'library.json'),registrationBytes=read(registrationFile),saved=parse(registrationBytes);
-  assert.equal(saved.digest,R.registrationDigest,'reference-registration-changed');assert.equal(canonical(saved),canonical(registration()),'reference-registration-changed');pins.set(registrationFile,sum(registrationBytes));
+  assert.equal(canonical(saved),canonical(original()),'reference-registration-changed');pins.set(registrationFile,sum(registrationBytes));
   for(const member of saved.plan.members){const f=path.join(R.directory,member.id+'.json'),b=read(f);assert.equal(canonical(parse(b)),canonical(member.profile),'reference-member-profile-changed');pins.set(f,sum(b));}
-  for(const p of saved.plan.members.find(m=>m.id===R.parent).inspection.registrationFiles){assert.equal(p.file,p.resolvedFile,'reference-parent-input-path');assert(!pins.has(p.file)||pins.get(p.file)===p.sha256,'reference-parent-input-conflict');pins.set(p.file,p.sha256);}
+  for(const p of registration().plan.members.find(m=>m.id===R.parent).inspection.registrationFiles){assert.equal(p.file,p.resolvedFile,'reference-parent-input-path');assert(!pins.has(p.file)||pins.get(p.file)===p.sha256,'reference-parent-input-conflict');pins.set(p.file,p.sha256);}
   const pinned=file=>{assert(pins.has(file),'reference-input-unpinned');const b=read(file);assert.equal(sum(b),pins.get(file),'reference-input-changed: '+file);return b;};
-  const sealed=canonical(R),verify=()=>{assert.equal(canonical(R),sealed,'reference-epoch-mutated');for(const f of pins.keys())pinned(f);};verify();
+  const sealed=canonical(R),verify=()=>{assert.equal(canonical(R),sealed,'reference-epoch-mutated');if(R.sourceEpoch)registration();for(const f of pins.keys())pinned(f);};verify();
   const children=Object.create(null),nativeChildren=Object.create(null);
   for(const [part,binding]of Object.entries(R.bindings)){
     const child=R.children[binding.member];assert(!child.closure.length&&!child.profile.component.behaviorContract,'reference-child-context-not-supported');

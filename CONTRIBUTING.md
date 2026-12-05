@@ -114,7 +114,7 @@ justification, so the exclusion itself cannot rot silently).
 Depending on what you touched, also: `npm run plugin:check` (the plugin engine against the mocked canvas), `npm run core:browser-check` (the engine stays browser-safe), `npm run verify:package`, `npm run test:cli`.
 
 **Worker (`workers/assist/`).** It is outside the npm workspaces and has its own
-`package.json`. `npm run test:worker` and `npm --prefix workers/assist run typecheck` run from the root
+`package.json`. `npm --prefix workers/assist run test` and `npm --prefix workers/assist run typecheck` run from the root
 install with no further setup, which is how CI runs them. Only the Worker's `wrangler`
 commands (`npm --prefix workers/assist run dev` and `run deploy`) need
 `npm --prefix workers/assist install` first; deployment is an owner act. See

@@ -66,7 +66,7 @@ are only the non-obvious things.
 
 ### Environment / setup gotchas
 - **npm workspaces only cover `packages/*`.** `workers/assist/` has its own
-  `package.json` and is not installed by the root `npm ci`. `npm run test:worker` and
+  `package.json` and is not installed by the root `npm ci`. `npm --prefix workers/assist run test` and
   `npm --prefix workers/assist run typecheck` do not need that install: they resolve `tsx` and `tsc`
   from the root `node_modules`, and CI runs them with no separate install. Only the
   Worker's `wrangler` commands (`dev`, `deploy`) need
@@ -103,7 +103,7 @@ are only the non-obvious things.
 
 ### Testing / gates
 - Fast local checks: `npm run lint` (oxlint), `npm run typecheck`, `npm run test:cli`,
-  `npm run test:worker`, `npm run test:playground`. `CONTRIBUTING.md` §"The gates"
+  `npm --prefix workers/assist run test`, `npm run test:playground`. `CONTRIBUTING.md` §"The gates"
   is the source of truth for the full gate list and CI lanes (`npm run ci:lane fast|full`).
 - **`npm run parity` is deliberately excluded from the gates and will exit 1 on a
   healthy tree** with `snapshot-stale` findings — the committed Figma snapshots

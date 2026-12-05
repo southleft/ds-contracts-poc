@@ -1,4 +1,5 @@
 import {createLibrarySession} from '../src/mcp/library-session.mjs';
+import {planEpoch,readSyncRegistration} from '../src/mcp/library-sync.mjs';
 import {createAdapter} from '../src/mcp/adapter.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -41,6 +42,7 @@ function epochFixture(t,part='occurrence'){
  const profile={component:{id:'child',export:'Child'},source:'child.js',system:{id:'system'},figma:{fileKey:'file',page:'Page',prefix:'child'},dependencies:{},instances:{},tokens:{},capture:{props:{children:'AB'}},appearance:{axes:[],props:[{prop:'children',type:'text'}],parts:{root:{kind:'frame',selector:'#subject > span'}},variants:[{key:'default',axes:{},props:{children:'AB'}}]}};
  const child={id:'child',profile,requires:[],inspection:{registrationFiles:[pin(root+'/child.js')]}},P=structuredClone(profile);P.component.id='parent';P.source='parent.js';fs.writeFileSync(root+'/parent.js','original parent');Object.defineProperty(P.appearance.parts,part,{value:{kind:'frame',parent:'root',selector:'#subject > article > span'},enumerable:true});
  const parent={id:'parent',profile:P,requires:['child'],references:{[part]:{id:'child',text:'AB'}},inspection:{registrationFiles:[...child.inspection.registrationFiles,pin(root+'/parent.js')]}},plan={root,session:root+'/saved',order:['child','parent'],members:[child,parent]};
+ plan.inputReaders=Object.fromEntries(parent.inspection.registrationFiles.map(p=>[p.file,p.file.endsWith('/child.js')?['child','parent']:['parent']]));
  const registration={digest:hash(planJSON(plan)),plan};fs.writeFileSync(directory+'/library.json',planJSON(registration));for(const m of plan.members)fs.writeFileSync(directory+'/'+m.id+'.json',planJSON(m.profile));
  const capture={variants:[{key:'default',axes:{},parts:{root:{styles:{width:24},tokens:{}}}}],assets:{}},html='<html>original child</html>';
  const state={version:1,stage:'ready',root,profile,inputs:[pin(root+'/child.js')],native:{board:'board',parent:{id:'set'},variants:[{key:'default',axes:{},id:'main'}]},bundle:{root:'child',system:{revision:'child-system'},components:{child:{revision:'child-revision',appearance:{sources:{code:{pairing:{sha256:hash(profile)},sha256:hash(capture),previewSha256:hash(html)}}}}}}};
@@ -56,6 +58,24 @@ test('capture admission reconstructs accepted child evidence; forged envelopes a
  fs.mkdirSync(f.root+'/bin');fs.symlinkSync(f.cli,f.root+'/bin/ds-contracts');assert.equal((await readReferenceEpoch(f.file,f.P,f.root,f.root+'/bin/ds-contracts')).resolution.digest,f.R.digest);
  const changed=structuredClone(f.R);changed.bindings.occurrence.mainId='lookalike';const{digest,scope,...body}=changed;changed.digest=hash(body);const forged=saveReferences(f.directory,changed);
  await assert.rejects(readReferenceEpoch(forged,f.P,f.root,f.cli),/resolution-changed/);fs.appendFileSync(f.root+'/parent.js',' changed');assert.throws(e.verify,/input-changed/);fs.writeFileSync(f.root+'/parent.js','original parent');fs.appendFileSync(f.root+'/child.js',' changed');assert.throws(e.verify,/input-changed/);await assert.rejects(readReferenceEpoch(f.file,f.P,f.root,f.cli),/child-inputs-changed/);
+});
+test('a saved approved parent-input epoch retains its unchanged child and rejects old or forged context',async t=>{
+ const f=epochFixture(t);t.after(()=>f.execution.close());const config={root:f.root,session:f.directory.slice(0,-8),cli:f.cli,runtime:Object.keys(runtimePins({cli:f.cli}))},initial=JSON.parse(fs.readFileSync(f.directory+'/library.json'));
+ const original=fs.readFileSync(f.file),pins=initial.plan.members.find(m=>m.id==='parent').inspection.registrationFiles;
+ fs.writeFileSync(f.root+'/parent.js','reviewed parent change');const current=pins.map(p=>({...p,sha256:createHash('sha256').update(fs.readFileSync(p.file)).digest('hex')}));
+ const review={...planEpoch(initial,pins,current),operation:'parent-token',baseline:initial.digest,runtime:runtimePins(config),dependencyPins:f.execution.accepted('child').files,extraPins:[]};
+ const epoch={operation:review.operation,digest:hash(planJSON(review)),review,complete:false},journal={version:1,binding:initial.digest,runtime:review.runtime,epochs:[epoch]};
+ f.write(f.directory+'/.sync.json',journal);fs.writeFileSync(f.directory+'/.sync-started',initial.digest);fs.writeFileSync(f.directory+'/.sync-review-'+epoch.operation+'.json',planJSON(review));
+ const registration=()=>readSyncRegistration(config,initial,epoch.operation,epoch.digest),execution=createLibraryExecution(config,registration,()=>{throw Error('must not dispatch');},undefined,{key:'sync-'+epoch.operation,sync:true});t.after(()=>execution.close());
+ assert.deepEqual(registration().plan.members.find(m=>m.id==='parent').requires,[]);
+ const resolution=resolveReferences({root:f.root,directory:f.directory,registration:registration(),memberId:'parent',runtime:review.runtime,accepted:id=>execution.accepted(id)}),file=saveReferences(f.directory,resolution);
+ const admitted=await readReferenceEpoch(file,f.P,f.root,f.cli);assert.equal(admitted.children.occurrence.inputs.children,'AB');assert.equal(admitted.resolution.bindings.occurrence.mainId,'main');assert.notEqual(admitted.resolution.digest,f.R.digest);assert(fs.readFileSync(f.file).equals(original));
+ await assert.rejects(readReferenceEpoch(f.file,f.P,f.root,f.cli),/input-changed/);
+ const history=structuredClone(journal);history.epochs[0].complete=true;
+ for(const [operation,next]of [['restore',pins],['repeat',current]]){const prior=history.epochs.at(-1),r={...review,...planEpoch(initial,prior.review.current,next),operation,baseline:prior.digest};history.epochs.push({operation,review:r,digest:hash(planJSON(r)),complete:operation==='restore'});}
+ f.write(f.directory+'/.sync.json',history);assert.throws(admitted.verify,/epoch-superseded/);await assert.rejects(readReferenceEpoch(file,f.P,f.root,f.cli),/epoch-superseded/);f.write(f.directory+'/.sync.json',journal);
+ const changed=structuredClone(journal);changed.epochs[0].review.plan.members[0].profile.source='forged.js';changed.epochs[0].digest=hash(planJSON(changed.epochs[0].review));f.write(f.directory+'/.sync.json',changed);assert.throws(admitted.verify,/plan-changed/);await assert.rejects(readReferenceEpoch(file,f.P,f.root,f.cli),/plan-changed/);
+ f.write(f.directory+'/.sync.json',journal);fs.appendFileSync(f.root+'/child.js',' changed');assert.throws(admitted.verify,/approved-input-changed/);await assert.rejects(readReferenceEpoch(file,f.P,f.root,f.cli),/approved-input-changed/);
 });
 test('prototype-shaped part keys retain complete immutable source witnesses',async t=>{for(const part of ['__proto__','constructor']){const f=epochFixture(t,part);t.after(()=>f.execution.close());const e=await readReferenceEpoch(f.file,f.P,f.root,f.cli);assert.deepEqual(Object.keys(e.children),[part]);assert(Object.isFrozen(e.children[part].expected));assert.throws(()=>{e.children[part].inputs.children='different';},TypeError);}});
 test('public start persists one epoch, resumes a source failure and prepares authenticated native work',async t=>{

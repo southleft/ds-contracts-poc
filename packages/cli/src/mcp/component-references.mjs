@@ -74,7 +74,7 @@ export function validateReferences(member,members){
 export function resolveReferences({root,directory,registration,memberId,runtime,accepted}){
   assert.equal(fs.realpathSync(directory),directory,'component-reference-library-path');
   assert(directory.startsWith(root+path.sep),'component-reference-library-outside-root');
-  const members=registration.plan.members,parent=members.find(m=>m.id===memberId);assert(parent,'component-reference-parent');
+  const members=(registration.referencePlan??registration.plan).members,parent=members.find(m=>m.id===memberId);assert(parent,'component-reference-parent');
   const references=validateReferences(parent,members),pins=new Map(),children=Object.create(null),resolving=new Set();
   const pin=(file,expected)=>{const bytes=read(file),sha256=rawHash(bytes);if(expected)assert.equal(sha256,expected,'component-reference-artifact-changed');
     assert(!pins.has(file)||pins.get(file).sha256===sha256,'component-reference-conflicting-pin');pins.set(file,{file,sha256});return bytes;};
@@ -110,7 +110,7 @@ export function resolveReferences({root,directory,registration,memberId,runtime,
   for(const [file,sha256] of Object.entries(runtime))pin(file,sha256);
   // Re-read all physical pins after collecting the closure; reject concurrent edits.
   for(const p of pins.values())assert.equal(rawHash(read(p.file)),p.sha256,'component-reference-changed-during-resolution');
-  const body={version:1,root,directory,registrationDigest:registration.digest,parent:memberId,parentProfileSha256:hash(parent.profile),bindings,children,pins:[...pins.values()].sort((a,b)=>a.file.localeCompare(b.file))};
+  const body={version:1,root,directory,registrationDigest:registration.digest,...(registration.sourceEpoch?{sourceEpoch:registration.sourceEpoch}:{}),parent:memberId,parentProfileSha256:hash(parent.profile),bindings,children,pins:[...pins.values()].sort((a,b)=>a.file.localeCompare(b.file))};
   return {digest:hash(body),...body,scope:'Saved accepted dependency bindings; live native ownership and source occurrence still require validation before dispatch.'};
 }
 
