@@ -588,7 +588,7 @@ jobs:
       # manifests rather than trusted, so a row can neither over-claim nor
       # under-claim, and cites are checked in BOTH directions — a row citing a
       # deleted case, or one that measures some other channel, now goes red.
-      # `npm run channel-table:rederive` is the remedy command.
+      # `npm run channel-table:check -- --rederive` is the remedy command.
       - name: channel-table:check (no unclassified channel; every CARRIED anchor exists; CARRIED evidence declared and re-derived)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: npm run channel-table:check

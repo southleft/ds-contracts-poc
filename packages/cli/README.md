@@ -385,6 +385,10 @@ IDs. Its profile omits the shared fields. The review returns the expanded profil
 input hashes, prerequisite order, token consumers and all physical input-file readers.
 Review those declarations and build commands, then `register_library` saves that digest
 atomically. `library_status` reports the inventory and inputs changed since registration.
+One MCP host shares one lazy Bridge connection between library members and top-level
+generation. Member cleanup retains it; host shutdown cancels and drains the active
+request before closing it. Calls remain serialized.
+
 Registration is not capture success. `prepare_library` advances one eligible member per
 call; the assistant continues while members remain pending. `library_execution_status`
 shows saved outcomes and native identities. Retry a failed/interrupted member with its

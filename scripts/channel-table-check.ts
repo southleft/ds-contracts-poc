@@ -140,7 +140,7 @@ interface Table {
 const EVIDENCE_STATES = new Set(['measured', 'code-cited', 'unobservable']);
 
 export const REDERIVE_HINT =
-  'run `npm run channel-table:rederive` (it re-derives evidence and the css-dom half of `conformance` from the manifests, and leaves every hand-written field alone)';
+  'run `npm run channel-table:check -- --rederive` (it re-derives evidence and the css-dom half of `conformance` from the manifests, and leaves every hand-written field alone)';
 
 /** Every channel a CONTRACT can spell, and therefore the only channels a
  *  conformance case can ever observe end to end: the schema's three channel

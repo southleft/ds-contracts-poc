@@ -32,7 +32,7 @@ export function readLibraryRegistration(config, approved) {
   return value;
 }
 
-export function createLibraryRegistry(config, componentWorkflow) {
+export function createLibraryRegistry(config, componentWorkflow, connect) {
   config = { ...config, root: fs.realpathSync(config.root), session: fs.existsSync(config.session) ? fs.realpathSync(config.session) : path.join(fs.realpathSync(path.dirname(path.resolve(config.session))), path.basename(config.session)) };
   const directory = config.session + '.library';
   let execution, draft, approved, closed = false, epoch = 0;
@@ -54,7 +54,7 @@ export function createLibraryRegistry(config, componentWorkflow) {
       assert(args && typeof args === 'object' && !Array.isArray(args) && Object.keys(args).every(k => Object.hasOwn(tool.inputSchema.properties, k)) && (tool.inputSchema.required ?? []).every(k => Object.hasOwn(args, k)), 'invalid-library-arguments');
       if (executionTools.some(t => t.name === name)) {
         assert(fs.existsSync(directory), 'library-registration-required');
-        execution ??= createLibrarySession(config, saved); return execution.call(name, args);
+        execution ??= createLibrarySession(config, saved, connect); return execution.call(name, args);
       }
       if (name === 'library_status') {
         if (!fs.existsSync(directory)) return { status: 'library-registration-required' };
