@@ -99,7 +99,6 @@
     "extract:figma:rest": "tsx extract/figma/rest/cli.ts",
     "figma:rest:refusal:check": "tsx extract/figma/rest/variables-refusal-check.ts && node --import tsx --test extract/figma/rest/closure.test.ts",
     "extract:figma:mcp": "tsx extract/figma/mcp/cli.ts",
-    "extract:figma:mcp:receipt": "tsx extract/figma/mcp/receipt.ts",
     "extract:computed": "tsx extract/computed/run.ts",
     "extract:computed:regate": "tsx extract/computed/regate.ts",
     "extract:computed:drift": "tsx extract/computed/drift-check.ts",

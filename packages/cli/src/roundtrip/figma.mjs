@@ -327,7 +327,7 @@ function request(bundle, options) {
   let references;
   if (bundle.references) {
     assert(epoch && canonical(epoch.resolution) === canonical(bundle.references), 'component-reference-native-epoch-required'); epoch.verify();
-    if(epoch.resolution.variantBindings)assert(['create','read'].includes(target.action??'create'),'component-reference-mapped-update-not-supported');
+    if(epoch.resolution.variantBindings)assert(['create','read'].includes(target.action??'create')||target.action==='patch'&&epoch.previous,'component-reference-mapped-update-not-supported');
     const groups=referenceGroups(epoch.resolution,parent.appearance.variants);
     assert.equal(bundle.root, epoch.resolution.parent, 'component-reference-parent');
     assert(!authoredBehavior(parent),'component-reference-parent-behavior-not-supported');

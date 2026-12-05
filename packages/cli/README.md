@@ -414,7 +414,8 @@ the previous parent acceptance and new input epoch. `sync_library` accepts child
 then refreshes parents in separate captures without recreating their native instances. Only
 inherited paint-color changes are supported; child geometry, typography, selection and
 identity changes refuse. Interrupted dispatch resumes its saved result. Parent source
-writeback and composed generated React remain unavailable.
+writeback remains unavailable. Canvas-led generation can retain captured child imports;
+that does not establish equivalence to the original parent's API or caller slots.
 Reference-bearing registrations pin the runtime before execution; incompatible older
 runtimes refuse instead of ignoring the reference declarations.
 
@@ -426,8 +427,11 @@ occurrence. A literal override is independently rendered from the pinned child p
 and must preserve every other observed field. Supplemental observations are sealed
 in the parent capture. Native create/read preserves those selections as instances of the
 exact accepted child mains. Literal text uses the declared Figma TEXT property and must
-fit without changing typography, transforms, bindings or other child content. Mapped
-refresh and parent writeback remain refused; composed generated React is not yet supported.
+fit without changing typography, transforms, bindings or other child content. A sealed
+library token review can refresh inherited paint through these exact mapped selections;
+it retains instance IDs, child mains and literal text. Changed selections, geometry,
+typography and parent source writeback remain refused. Interrupted parent refresh resumes
+its saved operation without repeating a successful child update.
 If native admission refuses, the session retains `reference-captured` without a native
 handoff. `roundtrip prepare --session <dir>` retries that saved capture without rendering
 again. Once preparation commits `awaiting-figma`, an interrupted artifact write recovers

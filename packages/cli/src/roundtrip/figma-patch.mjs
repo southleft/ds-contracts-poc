@@ -4,7 +4,8 @@ export async function patchNative(context) {
   if(R.referenceRefresh){
     if(!R.references||stable(R.expected.references)!==stable(initial.references))throw Error('reference-refresh-native-identity');
     const expected=JSON.parse(JSON.stringify(R.expected)),paint=['fill','stroke','color'],other=p=>({...p,styles:Object.fromEntries(Object.entries(p.styles).filter(([field])=>!paint.includes(field)))});
-    for(const variant of expected.variants)for(const part of Object.keys(R.references.bindings)){
+    const bindings=key=>{if(!R.references.variantBindings)return R.references.bindings;if(!Object.hasOwn(R.references.variantBindings,key))throw Error('reference-refresh-parent-variant');return R.references.variantBindings[key];};
+    for(const variant of expected.variants)for(const part of Object.keys(bindings(variant.key))){
       const next=initial.variants.find(v=>v.key===variant.key)?.parts[part],prior=variant.parts[part];
       if(!next||!prior||Object.keys(next.tokens).length||stable(other(prior))!==stable(other(next)))throw Error('reference-refresh-nonpaint');
       for(const field of paint)if(Object.hasOwn(next.styles,field))prior.styles[field]=next.styles[field];
