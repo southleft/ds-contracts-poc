@@ -76,7 +76,7 @@ export async function borrowedNative(spec, figma, invoke, read, textGuard, textV
     const root = wrap(instance, {...(single?{type:'COMPONENT'}:{}),getSharedPluginData: (namespace, key) => namespace === ns && key === 'part' ? 'root' : instance.getSharedPluginData(namespace, key)});
     const set = single ? root : wrap(c.components[c.B.root], {children: [root]});
     const actual = await read({...c, components: {...c.components, [c.B.root]: set}});
-    const normalized=value=>{const v=withoutIds(value);if(binding.textOverride){delete v.parts[binding.textOverride].styles.text;delete v.parts[binding.textOverride].styles.width;}return v;};
+    const normalized=value=>{const v=withoutIds(value);if(binding.textOverride){delete v.parts[binding.textOverride].styles.text;delete v.parts[binding.textOverride].styles.width;if(child.profile.appearance.parts[binding.textOverride].textNode!==true)delete v.parts.root.styles.width;}return v;};
     if (c.stable(normalized(actual.variants[0])) !== c.stable(normalized(selected))) fail('instance-subtree-changed');
     return {id: instance.id, main: binding.mainId, member: binding.member, key: binding.key, inputs: binding.inputs};
   };

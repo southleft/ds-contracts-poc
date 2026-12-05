@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto';
 import {canonical,hash,contractFromCapture} from './surface.mjs';
 import {referenceGroups} from './reference-selection.mjs';
 import {referenceTextValue} from './reference-text.mjs';
+import {inspectBareText,compareBareSamples} from './reference-bare-text.mjs';
 const sum=bytes=>createHash('sha256').update(bytes).digest('hex');
 const read=file=>{assert.equal(fs.realpathSync(file),file,'reference-path-changed');const fd=fs.openSync(file,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
   try{const s=fs.fstatSync(fd);assert(s.isFile()&&s.size<=64e6,'reference-file-size-or-type');return fs.readFileSync(fd);}finally{fs.closeSync(fd);}};
@@ -75,19 +76,23 @@ export async function sampleReferenceContext(page,epoch,observe,key,clock){
       const roots=document.querySelectorAll(selector);if(roots.length!==1)throw Error('reference-occurrence-root');
       for(const p of Object.values(profile.appearance.parts))for(const n of document.querySelectorAll(p.selector))if(!roots[0].contains(n))throw Error('reference-selector-escaped');
     },child);
-    let expected=child.expected;
+    let expected=child.expected,bare;
+    const isBare=child.textOverride&&child.originalProfile.appearance.parts[child.textOverride].textNode!==true;
+    const sample=(p,P)=>p.evaluate(`(()=>{const args=JSON.parse(${JSON.stringify(JSON.stringify({P,variant:child.variant}))});const witness=(${inspectBareText.toString()})(args.P.appearance.parts.root.selector,args.P.appearance.parts[${JSON.stringify(child.textOverride)}].selector);return {...(${observe.toString()})(args),witness};})()`);
     if(child.textOverride){
       const independent=await page.context().newPage();try{
         await independent.clock.setFixedTime(new Date(clock));await independent.setContent(child.html);await independent.addScriptTag({content:'window.__name=(f)=>f;'});
+        if(isBare){await independent.evaluate(async p=>{await document.fonts.ready;window.render(p);},{...child.originalProfile.capture.props,...child.variant.props});await independent.waitForTimeout(100);bare=await sample(independent,child.originalProfile);assert.equal(canonical(bare.parts),canonical(child.expected.parts),'reference-text-baseline-changed');}
         await independent.evaluate(async p=>{await document.fonts.load('600 14px '+JSON.stringify(p.family));window.render(p.inputs);},{family:child.originalProfile.capture.font.family,inputs:child.inputs});await independent.waitForTimeout(100);
-        expected=await independent.evaluate(observe,{P:child.originalProfile,variant:child.variant});
+        expected=isBare?await sample(independent,child.originalProfile):await independent.evaluate(observe,{P:child.originalProfile,variant:child.variant});
         for(const [id,asset]of Object.entries(expected.assets))assert.equal(canonical(asset),canonical(child.assets[id]),'reference-source-asset-changed');
         const normalize=v=>{const copy=structuredClone(v);delete copy[child.textOverride].styles.text;delete copy[child.textOverride].styles.width;return copy;};
         assert.equal(expected.parts[child.textOverride].styles.text,referenceTextValue(child.originalProfile,child),'reference-text-not-observed');
-        assert.equal(canonical(normalize(expected.parts)),canonical(normalize(child.expected.parts)),'reference-text-changed-other-fields');contexts[part]={inputs:child.inputs,parts:expected.parts,previewSha256:sum(Buffer.from(child.html))};
+        if(isBare)compareBareSamples(bare,expected,child.textOverride,canonical);else assert.equal(canonical(normalize(expected.parts)),canonical(normalize(child.expected.parts)),'reference-text-changed-other-fields');contexts[part]={inputs:child.inputs,parts:expected.parts,previewSha256:sum(Buffer.from(child.html))};
       }finally{await independent.close();}
     }
-    const actual=await page.evaluate(observe,{P:child.profile,variant:child.variant});
+    const actual=isBare?await sample(page,child.profile):await page.evaluate(observe,{P:child.profile,variant:child.variant});
+    if(isBare){compareBareSamples(expected,actual,child.textOverride,canonical);contexts[part].sizing={baseline:bare.witness,override:expected.witness,occurrence:actual.witness};}
     assert.equal(canonical(actual.parts),canonical(expected.parts),'reference-source-context-changed');
     for(const [id,asset]of Object.entries(actual.assets))assert.equal(canonical(asset),canonical(child.assets[id]),'reference-source-asset-changed');
   }

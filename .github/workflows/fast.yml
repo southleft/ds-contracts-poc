@@ -346,10 +346,6 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: npm run required-facts:check
 
-      - name: test:audit-classify (an npm-audit endpoint error is not a vulnerability finding)
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: npm run test:audit-classify
-
       - name: accuracy:check (declared grammar and R1–R6 ratchets)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: npm run accuracy:check

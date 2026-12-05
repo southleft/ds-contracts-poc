@@ -13,7 +13,9 @@ export function textReferencePart(profile,prop='children'){
   assert(props.length===1&&typeof props[0].name==='string'&&props[0].name,'component-reference-text-property');
   assert(all.filter(p=>p.name===props[0].name).length===1&&(prop==='children'||all.filter(p=>p.type==='text').length===1),'component-reference-text-property');
   const parts=Object.entries(profile.appearance.parts).filter(([,p])=>p.binds?.text===props[0].name);
-  assert(parts.length===1&&parts[0][1].kind==='text'&&parts[0][1].textNode===true&&!parts[0][1].presentWhen&&parts[0][1].sizing?.length===2&&parts[0][1].sizing.every(s=>s==='hug'),'component-reference-text-shape');
+  assert(parts.length===1&&parts[0][1].kind==='text'&&!parts[0][1].presentWhen&&parts[0][1].sizing?.length===2&&parts[0][1].sizing.every(s=>s==='hug'),'component-reference-text-shape');
+  const p=parts[0][1],root=profile.appearance.parts.root;
+  assert(p.textNode===true||(p.parent==='root'&&Object.keys(profile.appearance.parts).length===2&&root?.kind==='frame'&&!root.presentWhen&&root.sizing?.length===2&&root.sizing.every(s=>s==='hug')),'component-reference-text-shape');
   return parts[0][0];
 }
 

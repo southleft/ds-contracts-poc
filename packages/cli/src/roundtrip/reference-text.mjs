@@ -4,13 +4,14 @@ export function referenceTextValue(profile,binding){
   if(!name||matches.length!==1||matches[0].type!=='text'||typeof matches[0].prop!=='string'||!matches[0].prop||[...props,...(profile.appearance.axes??[])].filter(p=>p.prop===matches[0].prop).length!==1||!Object.hasOwn(binding.inputs,matches[0].prop)||typeof binding.inputs[matches[0].prop]!=='string')throw Error('reference-text-input-property');
   return binding.inputs[matches[0].prop];
 }
-// Only the declared literal TEXT target may change intrinsic width.
+// Only declared TEXT width and its proven direct HUG consequence may change.
 export function textInvariants(instance, main, binding, profile, stable, owner, value=referenceTextValue(profile,binding)) {
   const ns='ds_contracts_roundtrip_v1',fail=reason=>{throw Error('reference-text-'+reason);};
   const same=(a,b,reason)=>{if(stable(a)!==stable(b))fail(reason);};
   const byPart=(root,part)=>[root,...root.findAll()].filter(n=>n.getSharedPluginData(ns,'part')===part);
   const target=binding.textOverride,definition=profile.appearance.parts[target],name=definition?.binds?.text;
-  if(!name||definition.kind!=='text'||definition.textNode!==true)fail('target');
+  if(!name||definition.kind!=='text')fail('target');
+  const bare=definition.textNode!==true;
   const keys=Object.keys(owner.componentPropertyDefinitions).filter(k=>k.replace(/#[0-9:]+$/,'')===name);
   if(keys.length!==1||owner.componentPropertyDefinitions[keys[0]].type!=='TEXT')fail('property');
   const text=byPart(instance,target),original=byPart(main,target);
@@ -33,6 +34,17 @@ export function textInvariants(instance, main, binding, profile, stable, owner, 
     const matches=byPart(main,n.getSharedPluginData(ns,'part'));if(matches.length!==1)fail('part-owner');
     same(n.relativeTransform,matches[0].relativeTransform,'descendant-transform');
     for(const k of ['minWidth','maxWidth','minHeight','maxHeight','layoutGrow','layoutAlign'])same(n[k],matches[0][k],'descendant-'+k);
+  }
+  if(bare){
+    if(!/^\S+(?: \S+)*$/u.test(value)||!/^\S+(?: \S+)*$/u.test(original[0].characters))fail('bare-whitespace');
+    const root=profile.appearance.parts.root;
+    if(Object.keys(profile.appearance.parts).length!==2||definition.parent!=='root'||root?.kind!=='frame'||[root,definition].some(p=>p.presentWhen||p.sizing?.length!==2||p.sizing.some(s=>s!=='hug')))fail('bare-profile');
+    for(const [r,t]of [[main,original[0]],[instance,text[0]]]){
+      same(linear(r),[[1,0],[0,1]],'bare-root-transform');
+      if(r.children?.length!==1||r.children[0]!==t||t.parent!==r||r.strokes.length)fail('bare-ownership');
+      for(const [k,v]of Object.entries({layoutMode:'HORIZONTAL',layoutWrap:'NO_WRAP',primaryAxisSizingMode:'AUTO',counterAxisSizingMode:'AUTO',layoutSizingHorizontal:'HUG',layoutSizingVertical:'HUG',minWidth:null,maxWidth:null,minHeight:null,maxHeight:null}))same(r[k],v,'bare-'+k);
+      if(![r.width,r.height,t.width,t.height].every(v=>Number.isFinite(v)&&v>0)||![r.paddingTop,r.paddingRight,r.paddingBottom,r.paddingLeft].every(v=>Number.isFinite(v)&&v>=0)||r.width!==r.paddingLeft+t.width+r.paddingRight||r.height!==r.paddingTop+t.height+r.paddingBottom||t.x!==r.paddingLeft||t.y!==r.paddingTop)fail('bare-hug-consequence');
+    }
   }
   const t=text[0],host=t.parent;
   if(!host||t.x<(host.paddingLeft??0)||t.y<(host.paddingTop??0)||t.x+t.width>host.width-(host.paddingRight??0)||t.y+t.height>host.height-(host.paddingBottom??0))fail('text-overflow');
