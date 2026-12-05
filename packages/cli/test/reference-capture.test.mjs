@@ -41,9 +41,9 @@ test('forwardRef and memo use the exact exported wrapper, not function names',()
 test('stray host text and nested portals cannot masquerade as one root',()=>{const f=occurrenceFixture();f.fiber.child.sibling={tag:6,type:null,stateNode:{nodeType:3}};assert.throws(f.run,/root-not-single-element/);delete f.fiber.child.sibling;f.fiber.child.child={tag:4,child:{type:'span',stateNode:{}}};assert.throws(f.run,/portal-unsupported/);});
 test('different exported wrappers cannot both own the same DOM root',()=>{const f=occurrenceFixture(),Wrapper=()=>{};f.container.__reactContainer$test.stateNode.current.child={type:Wrapper,memoizedProps:{},child:f.fiber};f.declarations.wrapper={member:'wrapper',selector:'span',inputs:{}};assert.throws(()=>observeOccurrences(f.container,f.declarations,new Map([['avatar',f.Component],['wrapper',Wrapper]]),()=>[f.element]),/overlapping-dom-ownership/);});
 
-function epochFixture(t,part='occurrence',refresh=false,mapped=false){
+function epochFixture(t,part='occurrence',refresh=false,mapped=false,prepareCLI=false){
  const base=fileURLToPath(new URL('../../../private/reference-capture-tests/',import.meta.url));fs.mkdirSync(base,{recursive:true});const root=fs.mkdtempSync(path.join(base,'run-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
- const directory=path.join(root,'saved.library'),childDir=path.join(directory,'child'),cli=path.join(root,'runtime/cli.js'),out=path.join(directory,'parent');fs.mkdirSync(path.dirname(cli),{recursive:true});fs.mkdirSync(childDir+'/capture',{recursive:true});fs.writeFileSync(cli,'import('+JSON.stringify(new URL('./mcp-child-fixture.mjs',import.meta.url).href)+');');fs.writeFileSync(root+'/child.js','original child');
+ const directory=path.join(root,'saved.library'),childDir=path.join(directory,'child'),cli=path.join(root,'runtime/cli.js'),out=path.join(directory,'parent');fs.mkdirSync(path.dirname(cli),{recursive:true});fs.mkdirSync(childDir+'/capture',{recursive:true});fs.writeFileSync(cli,prepareCLI?`import {register} from 'tsx/esm/api';register();const {runRoundtrip}=await import(${JSON.stringify(new URL('../src/roundtrip/index.mjs',import.meta.url).href)});process.exitCode=await runRoundtrip(process.argv.slice(3),{cli:process.argv[1],reader:{}});`:'import('+JSON.stringify(new URL('./mcp-child-fixture.mjs',import.meta.url).href)+');');fs.writeFileSync(root+'/child.js','original child');
  const pin=file=>({file,resolvedFile:file,sha256:createHash('sha256').update(fs.readFileSync(file)).digest('hex')}),write=(file,v)=>fs.writeFileSync(file,canonical(v));
  const profile={component:{id:'child',export:'Child'},source:'child.js',system:{id:'system'},figma:{fileKey:'file',page:'Page',prefix:'child'},dependencies:{},instances:{},tokens:{},capture:{props:{children:'AB'}},appearance:{axes:[],props:[{prop:'children',type:'text'}],parts:{root:{kind:'frame',selector:'#subject > span'}},variants:[{key:'default',axes:{},props:{children:'AB'}}]}};
  if(mapped){profile.appearance.props[0].name='Label';profile.appearance.parts.label={kind:'text',parent:'root',selector:'#subject > span',textNode:true,sizing:['hug','hug'],binds:{text:'Label'}};}
@@ -163,16 +163,28 @@ test('real browser context changes and selectors outside the owned subtree refus
  profile.appearance.parts.root.selector='#outside';await assert.rejects(sampleReferenceContext(page,epoch,observe),/selector-escaped/);
 });
 
-test('mapped source capture persists and reopens without native dispatch or a second capture',async t=>{
- const f=epochFixture(t,'occurrence',false,true);t.after(()=>f.execution.close());let captures=0;const options={cli:f.cli,reader:{},log(){},captureSource:async(P,root,out,reader,{referenceEpoch:e})=>{
-  captures++;fs.mkdirSync(out,{recursive:true});const capture={variants:[{key:'default',references:{epoch:e.resolution.digest,contexts:{occurrence:{inputs:{children:'Name'}}}}}]},B={root:'parent',references:e.resolution,components:{parent:{appearance:{sources:{code:{sha256:hash(capture),previewSha256:hash('preview')}}}}}};
+for(const part of ['occurrence','__proto__'])test('mapped capture prepares or retains a named refusal without recapture: '+part,async t=>{
+ const f=epochFixture(t,part,false,true,true);t.after(()=>f.execution.close());let captures=0;
+ const options={cli:f.cli,reader:{},log(){},captureSource:async(P,root,out,reader,{referenceEpoch:e})=>{
+  captures++;fs.mkdirSync(out,{recursive:true});const capture={variants:[{key:'default',references:{epoch:e.resolution.digest,contexts:{[part]:{inputs:{children:'Name'}}}}}]};
+  const B={contract:'system-aware/0.1',root:'parent',references:e.resolution,system:{id:'system',tokens:{},revision:'parent-system'},components:{parent:{id:'parent',systemRef:{id:'system',revision:'parent-system'},requires:[{id:'child',revision:'child-revision'}],instances:{},appearance:{contract:'0.3',component:{name:'Fixture',slug:'fixture'},axes:[],props:[],variants:[{key:'default',axes:{}}],parts:{root:{kind:'frame',parent:null,styles:{layout:{base:{value:'row'}}}},[part]:{kind:'frame',parent:'root',styles:{layout:{base:{value:'row'}}}}},sources:{code:{sha256:hash(capture),previewSha256:hash('preview')}}}}}};
   for(const [file,value]of Object.entries({'capture.json':capture,'bundle.json':B,'source-inputs.json':[]}))f.write(out+'/'+file,value);fs.writeFileSync(out+'/preview.html','preview');return B;
  }};
- await runRoundtrip(f.args,options);const saved=fs.readFileSync(f.out+'/session.json');assert.equal(JSON.parse(saved).stage,'reference-captured');assert(!fs.existsSync(f.out+'/figma.js'));assert.equal(captures,1);
- const epoch=await readReferenceEpoch(f.file,f.P,f.root,f.cli);assert.equal(epoch.variantChildren.default.occurrence.inputs.children,'Name');assert.throws(()=>verifyNativeReferences(JSON.parse(saved).bundle,{},epoch),/mapped-native-not-supported/);
- for(let i=0;i<2;i++){const a=createAdapter({profile:f.root+'/profile.json',root:f.root,session:f.out,cli:f.cli,references:f.file});await assert.rejects(a.call('prepare_component'),/mapped-native-not-supported/);await a.cancel();await runRoundtrip(['status','--session',f.out],options);assert(fs.readFileSync(f.out+'/session.json').equals(saved));}
- assert.equal(captures,1);assert(!fs.existsSync(f.out+'/mcp-operation.json'));
- const capture=JSON.parse(fs.readFileSync(f.out+'/capture/capture.json'));capture.variants[0].references.contexts.occurrence.inputs.children='forged';f.write(f.out+'/capture/capture.json',capture);await assert.rejects(runRoundtrip(['status','--session',f.out],options),/capture-changed/);
+ if(part==='__proto__'){
+  await assert.rejects(runRoundtrip(f.args,options),/native-key-not-supported/);const before=fs.readFileSync(f.out+'/session.json');assert.equal(JSON.parse(before).stage,'reference-captured');
+  await assert.rejects(runRoundtrip(['prepare','--session',f.out],options),/native-key-not-supported/);assert(fs.readFileSync(f.out+'/session.json').equals(before));assert.equal(captures,1);assert(!fs.existsSync(f.out+'/figma.js'));assert(!fs.existsSync(f.out+'/mcp-operation.json'));return;
+ }
+ await runRoundtrip(f.args,options);assert.equal(captures,1);const saved=JSON.parse(fs.readFileSync(f.out+'/session.json'));assert.equal(saved.stage,'awaiting-figma');
+ const pins=()=>Object.fromEntries(fs.readdirSync(f.out+'/capture').map(name=>[name,hash(fs.readFileSync(f.out+'/capture/'+name))]));const beforePins=pins();
+ saved.stage='reference-captured';f.write(f.out+'/session.json',saved);fs.rmSync(f.out+'/figma.js');
+ const resumed=createAdapter({profile:f.root+'/profile.json',root:f.root,session:f.out,cli:f.cli,references:f.file});
+ const prepared=await resumed.call('prepare_component');assert.equal(prepared.operation.action,'accept');resumed.assertDispatch(prepared.operation);assert.equal(JSON.parse(fs.readFileSync(f.out+'/session.json')).stage,'awaiting-figma');assert.deepEqual(pins(),beforePins);assert.equal(captures,1);assert.equal((await resumed.call('prepare_component')).operation.operationId,prepared.operation.operationId);await resumed.cancel();fs.rmSync(f.out+'/mcp-operation.json');
+ saved.stage='reference-captured';f.write(f.out+'/session.json',saved);fs.rmSync(f.out+'/figma.js');fs.mkdirSync(f.out+'/figma.js');
+ await assert.rejects(runRoundtrip(['prepare','--session',f.out],options),/EISDIR/);assert.equal(JSON.parse(fs.readFileSync(f.out+'/session.json')).stage,'awaiting-figma');assert.equal(captures,1);fs.rmdirSync(f.out+'/figma.js');
+ await assert.rejects(runRoundtrip(['prepare','--session',f.out],options),/no captured reference to prepare/);assert.deepEqual(pins(),beforePins);
+ const a=createAdapter({profile:f.root+'/profile.json',root:f.root,session:f.out,cli:f.cli,references:f.file});const pending=await a.call('prepare_component');assert.equal(pending.operation.action,'accept');a.assertDispatch(pending.operation);assert.equal((await a.call('prepare_component')).operation.operationId,pending.operation.operationId);await a.cancel();
+ const before=fs.readFileSync(f.out+'/session.json');await runRoundtrip(['status','--session',f.out],options);assert(fs.readFileSync(f.out+'/session.json').equals(before));assert.equal(captures,1);
+ const c=JSON.parse(fs.readFileSync(f.out+'/capture/capture.json'));c.variants[0].references.contexts[part].inputs.children='forged';f.write(f.out+'/capture/capture.json',c);await assert.rejects(runRoundtrip(['status','--session',f.out],options),/capture-changed/);
 });
 
 test('literal reference context comes from pinned child runtime and rejects other-field changes',async t=>{

@@ -420,10 +420,16 @@ on one bound natural-width text node. Every parent variant has its own pinned ch
 selection; the original imported child and exact caller inputs are checked in each
 occurrence. A literal override is independently rendered from the pinned child preview
 and must preserve every other observed field. Supplemental observations are sealed
-in the parent capture. This stage stops at `reference-captured`: mapped selections and
-text overrides refuse native dispatch as `component-reference-mapped-native-not-supported`.
-Reopening or explicitly retrying preserves the saved capture; it does not imply a Figma
-component was created. Fixed references retain the native path described above.
+in the parent capture. Native create/read preserves those selections as instances of the
+exact accepted child mains. Literal text uses the declared Figma TEXT property and must
+fit without changing typography, transforms, bindings or other child content. Mapped
+refresh and parent writeback remain refused; composed generated React is not yet supported.
+If native admission refuses, the session retains `reference-captured` without a native
+handoff. `roundtrip prepare --session <dir>` retries that saved capture without rendering
+again. Once preparation commits `awaiting-figma`, an interrupted artifact write recovers
+through MCP `prepare_component`; repeating raw CLI `prepare` refuses that later stage.
+Pending MCP handoffs retain their operation identity; uncertain writes still require
+recovery of their result before another dispatch. Fixed references retain their existing path.
 
 A source profile with exactly one variant and no axes creates one native `COMPONENT`,
 without a synthetic variant property. Read and supported updates preserve that root's

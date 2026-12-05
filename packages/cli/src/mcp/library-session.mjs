@@ -41,7 +41,7 @@ export function createLibrarySession(config, registration, connect = figmaBacken
           if(args.tool==='inspect_component'&&Object.keys(member.references??{}).length){let composition;try{
             const resolution=resolveReferences({root:config.root,directory:config.session+'.library',registration:registration(),memberId:member.id,runtime:runtimePins(config),accepted:id=>execution.accepted(id)});
             const receipt=saveReferences(config.session+'.library',resolution);
-            composition={status:resolution.variantBindings?'bound-mapped-source-reference':'bound-fixed-native-reference',digest:resolution.digest,receipt,...(resolution.variantBindings?{variantBindings:resolution.variantBindings,native:'component-reference-mapped-native-not-supported'}:{bindings:resolution.bindings})};
+            composition={status:resolution.variantBindings?'bound-mapped-reference':'bound-fixed-native-reference',digest:resolution.digest,receipt,...(resolution.variantBindings?{variantBindings:resolution.variantBindings}:{bindings:resolution.bindings})};
           }catch(error){composition={status:'dependency-blocked',reason:error.message};}return {...result,composition};}
           return result;}return name==='prepare_library'?await execution.advance(args):execution.status();
       }finally{busy=false;}

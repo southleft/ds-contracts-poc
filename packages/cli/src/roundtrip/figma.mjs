@@ -1,4 +1,6 @@
+import {textInvariants} from './reference-text.mjs';
 import assert from 'node:assert/strict';
+import {referenceGroups} from './reference-selection.mjs';
 import {borrowedNative} from './reference-native.mjs';
 import { instanceComponent } from './instance-component.mjs';
 import { outlineFrame } from './outline.mjs';
@@ -12,7 +14,7 @@ import { canonical } from "./surface.mjs";
 import { makePlan } from "./surface.mjs";
 import { resolveBundle } from "./model.mjs";
 import { authoredBehavior } from './authored-behavior.mjs';
-export async function runtime(R, figma, read = readNative, patch = patchNative, value = tokenValue, geometry = gapGeometry, sourcePatch = radiusPatch, instanceColor = instancePaint, outline = outlineFrame, componentFor = instanceComponent, borrowed = borrowedNative) {
+export async function runtime(R, figma, read = readNative, patch = patchNative, value = tokenValue, geometry = gapGeometry, sourcePatch = radiusPatch, instanceColor = instancePaint, outline = outlineFrame, componentFor = instanceComponent, borrowed = borrowedNative, textGuard = textInvariants) {
   if (figma.fileKey !== R.fileKey) throw Error("wrong target file");
   if(R.tokenLineage!==undefined&&typeof R.tokenLineage!=='boolean')throw Error('invalid figma.tokenLineage');
   if(R.tokenLineage)for(const [id,t] of Object.entries(R.bundle.system.tokens)) {
@@ -24,7 +26,7 @@ export async function runtime(R, figma, read = readNative, patch = patchNative, 
   figma.skipInvisibleInstanceChildren = false;
   try {
     if (R.references && !['create','read'].includes(R.action) && !(R.action==='patch'&&R.referenceRefresh)) throw Error('component-reference-update-not-supported');
-    const reference = R.references ? await borrowed(R.references,figma,(request,reader)=>runtime(request,figma,reader,patch,value,geometry,sourcePatch,instanceColor,outline,componentFor,borrowed),read) : null;
+    const reference = R.references ? await borrowed(R.references,figma,(request,reader)=>runtime(request,figma,reader,patch,value,geometry,sourcePatch,instanceColor,outline,componentFor,borrowed,textGuard),read,textGuard) : null;
     const B = R.bundle,
       stable = (x) =>
         JSON.stringify(x, (_, v) =>
@@ -190,7 +192,7 @@ export async function runtime(R, figma, read = readNative, patch = patchNative, 
         for (const [part, p] of Object.entries(v.parts).sort(
           (a, b) => a[1].depth - b[1].depth || a[1].order - b[1].order,
         )) {
-          if(reference?.has(part)){const n=track(reference.create(part));(p.parent?nodes[p.parent]:board).appendChild(n);nodes[part]=n;n.name=part;n.setSharedPluginData('ds_contracts_roundtrip_v1','part',part);continue;}
+          if(reference?.has(part,v.key)){const n=track(await reference.create(part,v.key));(p.parent?nodes[p.parent]:board).appendChild(n);nodes[part]=n;n.name=part;n.setSharedPluginData('ds_contracts_roundtrip_v1','part',part);continue;}
           const s = p.styles,
             n = track(
               part === "root" ? figma.createComponent() : p.kind === "text" ? figma.createText() : figma.createFrame(),
@@ -325,24 +327,25 @@ function request(bundle, options) {
   let references;
   if (bundle.references) {
     assert(epoch && canonical(epoch.resolution) === canonical(bundle.references), 'component-reference-native-epoch-required'); epoch.verify();
-    assert(!epoch.resolution.variantBindings,'component-reference-mapped-native-not-supported');
+    if(epoch.resolution.variantBindings)assert(['create','read'].includes(target.action??'create'),'component-reference-mapped-update-not-supported');
+    const groups=referenceGroups(epoch.resolution,parent.appearance.variants);
     assert.equal(bundle.root, epoch.resolution.parent, 'component-reference-parent');
     assert(!authoredBehavior(parent),'component-reference-parent-behavior-not-supported');
     const children = epoch.nativeChildren;
     JSON.stringify({bundle,children},(key,value)=>{assert(!['__proto__','constructor','prototype'].includes(key),'component-reference-native-key-not-supported');return value;});
-    for (const [part, b] of Object.entries(epoch.resolution.bindings)) {
+    for (const [part, b] of Object.values(groups).flatMap(g=>Object.entries(g))) {
       assert(makePlan(parent.appearance).variants.every(v=>!Object.keys(v.parts[part].tokens).length), 'component-reference-parent-binding');
       assert(Object.keys(children[b.member].bundle.components).length===1&&!Object.keys(children[b.member].bundle.components[b.member].instances??{}).length,'component-reference-native-child-shape-not-supported');
       assert(parent.requires.some(d=>d.id===b.member&&d.revision===children[b.member].bundle.components[b.member].revision),'component-reference-contract-changed');
     }
     plan.gaps = plan.gaps.filter(g=>!(g.code==='missing-component-contract'&&g.requiredBy===bundle.root&&children[g.id]));
     plan.status = plan.gaps.length ? 'blocked' : 'ready';
-    references = {bindings:epoch.resolution.bindings,children:Object.fromEntries(Object.entries(children).map(([id,c])=>[id,{native:c.native,request:request(c.bundle,{...c.profile.figma,action:'read'})}]))};
+    references = {...(epoch.resolution.variantBindings?{variantBindings:epoch.resolution.variantBindings}:{bindings:epoch.resolution.bindings}),children:Object.fromEntries(Object.entries(children).map(([id,c])=>[id,{...(epoch.resolution.variantBindings?{profile:c.profile}:{}),native:c.native,request:request(c.bundle,{...c.profile.figma,action:'read'})}]))};
     if(target.action==='patch'&&epoch.previous){assert.equal(canonical(target.expected),canonical(epoch.previous.state.native),'reference-refresh-native-baseline');target.referenceRefresh=true;}epoch.verify();
   }
   if (!target.fileKey || !target.page || !target.prefix) throw Error('missing Figma target');
   return {action:'create',bundle,plan,appearance:plan.status==='ready'?makePlan(parent.appearance):null,...target,authored:plan.status==='ready'?authoredBehavior(parent):undefined,...(references?{references}:{})};
 }
 export function emitSystem(bundle, options) {
-  return `return (${runtime.toString()})(${canonical(request(bundle,options))},figma,(${readNative.toString()}),(${patchNative.toString()}),(${tokenValue.toString()}),(${gapGeometry.toString()}),(${radiusPatch.toString()}),(${instancePaint.toString()}),(${outlineFrame.toString()}),(${instanceComponent.toString()}),(${borrowedNative.toString()}));\n`;
+  return `return (${runtime.toString()})(${canonical(request(bundle,options))},figma,(${readNative.toString()}),(${patchNative.toString()}),(${tokenValue.toString()}),(${gapGeometry.toString()}),(${radiusPatch.toString()}),(${instancePaint.toString()}),(${outlineFrame.toString()}),(${instanceComponent.toString()}),(${borrowedNative.toString()}),(${textInvariants.toString()}));\n`;
 }
