@@ -283,7 +283,8 @@ export async function capture(P, root, out, reader, { onGenerated = () => {}, re
     css = built.outputFiles.find((f) => f.path.endsWith(".css"))?.text ?? "",
     font = readFileSync(path.resolve(root, P.capture.font.file)).toString("base64");
   const sheets = (P.capture.styles ?? []).map((p) => read(p.replaceAll("$OUT", out))).join("\n");
-  const html = `<!doctype html><html><head><style>@font-face{font-family:${JSON.stringify(P.capture.font.family)};src:url(data:font/woff2;base64,${font});font-weight:100 900;font-style:normal}body{background:white;padding:40px}#subject{width:${P.capture.width ?? 280}px}${P.capture.contextCSS ?? ""}</style><style>${sheets}\n${css}</style></head><body><div id="subject"></div><script>${randomScript(reader.PAGE.randomSeed)}${js}</script></body></html>`;
+  const orderedCSS=P.capture.stylesOrder==='after-bundle'?`${css}\n${sheets}`:`${sheets}\n${css}`;
+  const html = `<!doctype html><html><head><style>@font-face{font-family:${JSON.stringify(P.capture.font.family)};src:url(data:font/woff2;base64,${font});font-weight:100 900;font-style:normal}body{background:white;padding:40px}#subject{width:${P.capture.width ?? 280}px}${P.capture.contextCSS ?? ""}</style><style>${orderedCSS}</style></head><body><div id="subject"></div><script>${randomScript(reader.PAGE.randomSeed)}${js}</script></body></html>`;
   const pinned = await reader.pinnedBrowser();
   try {
     const { clock, randomSeed, ...options } = reader.PAGE,

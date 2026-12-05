@@ -15,6 +15,18 @@ test('real story capture pins imported children, repeats bytes, and remounts ori
  const browser=await chromium.launch();t.after(()=>browser.close());const page=await browser.newPage();await page.setContent(f.read('repeat/preview.html'));await page.getByText('Original child').waitFor();await page.getByRole('button',{name:'0',exact:true}).click();await page.getByRole('button',{name:'1',exact:true}).waitFor();
  await page.evaluate(()=>window.render({disabled:true}));await page.getByRole('button',{name:'0',exact:true}).waitFor();assert(await page.getByRole('button').isDisabled());
  await page.evaluate(()=>window.render({disabled:false}));await page.waitForFunction(()=>!document.querySelector('button').disabled);assert.equal(await page.getByRole('button').textContent(),'0');
+ // Declared theme order is explicit; stale imported story tokens never win silently.
+ f.save('theme.css',':root{--surface:#112233}');f.save('imported.css',':root{--surface:#ffffff}div{background:var(--surface)}');
+ f.save('source.tsx',`import './imported.css';import {useState} from 'react';export function Control({children,disabled}){const [n,set]=useState(0);return <div style={{display:'flex',gap:4}}><button disabled={disabled} onClick={()=>set(n+1)}>{n}</button>{children}</div>}`);
+ for(const story of [true,false]){const Q=structuredClone(P);if(!story)delete Q.capture.storyExport;Q.capture.styles=['theme.css'];Q.capture.inputs=['theme.css'];
+  const original=await capture(Q,f.dir,path.join(f.dir,'order-default-'+story),reader);assert.equal(original.components.control.appearance.parts.root.styles.fill.base.value,'#ffffff');
+  Q.capture.stylesOrder='after-bundle';f.save('theme.tokens.json',{surface:{$type:'color',$value:'#112233'}});Q.tokens={surface:{file:'theme.tokens.json',tier:'semantic'}};Q.appearance.parts.root.bindings={fill:'surface'};const changed=await capture(Q,f.dir,path.join(f.dir,'order-explicit-'+story),reader);assert.equal(changed.components.control.appearance.parts.root.styles.fill.base.value,'#112233');
+  await capture(Q,f.dir,path.join(f.dir,'order-repeat-'+story),reader);for(const file of ['preview.html','capture.json','bundle.json','source-inputs.json'])assert.equal(f.read('order-explicit-'+story+'/'+file),f.read('order-repeat-'+story+'/'+file));
+  f.save('theme.css',':root{--surface:#ffffff}');await assert.rejects(capture(Q,f.dir,path.join(f.dir,'order-stale-'+story),reader),/binding does not resolve to rendered value/);f.save('theme.css',':root{--surface:#112233}');
+  const pins=JSON.parse(f.read('order-explicit-'+story+'/source-inputs.json'));for(const file of ['theme.css','imported.css'])assert(pins.some(p=>p.file===path.join(f.dir,file)));
+  for(const invalid of [null,'before-bundle',false])await assert.rejects(capture({...Q,capture:{...Q.capture,stylesOrder:invalid}},f.dir,path.join(f.dir,'invalid-order'),reader),/invalid capture styles order/);
+  for(const styles of [[],[null],[''],[{}]])await assert.rejects(capture({...Q,capture:{...Q.capture,styles}},f.dir,path.join(f.dir,'empty-order'),reader),/invalid capture styles order/);
+ }
  P.capture.props=JSON.parse('{"__proto__":null}');await assert.rejects(capture(P,f.dir,path.join(f.dir,'reserved'),reader),/story-reserved-input/);
  f.save('child.tsx','export function Child(){return <span>Changed child</span>}');await assert.rejects(runRoundtrip(['status','--session',session],{log(){}}),/story-source-changed/);
 });

@@ -459,6 +459,12 @@ MCP `prepare_component` / `prepare_library` retain that capture but refuse nativ
 validates saved bytes and input pins without recapture. No Figma operation, source-bound
 return or native-ready claim is produced. Use a new session for a changed profile.
 
+Declared `capture.styles` load before bundled component/story CSS by default. If the
+application loads its generated theme afterward, declare `capture.stylesOrder: "after-bundle"`
+with a nonempty styles list. This explicit capture context is pinned with the profile;
+it does not rebuild imported source styles or weaken token/render equality checks.
+Stale declared theme output still refuses. A changed order requires a new session.
+
 A new library session may additionally declare `capture.storyOwnership: "declared-parts"`
 with that story export and registered component references. Native creation then requires
 one committed original React root, every ordinary host and text leaf mapped to its actual

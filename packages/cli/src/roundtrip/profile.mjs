@@ -22,6 +22,7 @@ export function inspectProfile(P, root) {
   for (const key of ["system", "component", "appearance", "tokens", "dependencies", "instances", "capture", "figma"])
     assert(P[key], "missing profile field: " + key);
   assert(P.figma.tokenLineage===undefined||typeof P.figma.tokenLineage==='boolean','invalid figma.tokenLineage');
+  assert(P.capture.stylesOrder===undefined||P.capture.stylesOrder==='after-bundle'&&Array.isArray(P.capture.styles)&&P.capture.styles.length>0&&P.capture.styles.every(p=>typeof p==='string'&&p.trim()),'invalid capture styles order');
   assert(P.capture.storyOwnership===undefined||P.capture.storyOwnership==='declared-parts'&&P.capture.storyExport,'invalid story ownership');
   if(P.capture.storyExport!==undefined){
     assert(typeof P.capture.storyExport==='string'&&/^[A-Za-z_$][\w$]*$/.test(P.capture.storyExport)&&P.capture.storyExport!=='default','invalid story export');
