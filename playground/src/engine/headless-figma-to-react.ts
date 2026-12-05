@@ -13,6 +13,7 @@
  * interaction behavior is inferred from successful preparation.
  */
 import { CAPTURED_ALIAS_LIMIT } from '../../../core/captured-aliases.js';
+import {scalarIdentityView,originalScalarNames} from '../../../core/captured-scalar-identity.js';
 import { ContractSchema } from '../../../core/index.js';
 import { dumpClosure } from '../../../extract/figma/rest/closure.js';
 import type { FontVerticalMetrics } from '../../../core/profile-conventions.js';
@@ -48,6 +49,7 @@ export interface HeadlessImportResult {
 /** `source` is the workspace origin the page records: 'json' for a pasted or
  *  uploaded dump (the JSON tab), 'figma' for a Figma URL import. */
 export function figmaDumpToLibraryRequest(dump: FigmaImportResult['dump'], source: 'json' | 'figma' = 'json', options: { conventions?: readonly string[]; fontMetrics?: FontVerticalMetrics; figmaButton?: ButtonProfile } = {}): HeadlessImportResult {
+  const identities=scalarIdentityView(dump as Record<string,unknown>,options.conventions);dump=identities.dump as FigmaImportResult['dump'];
   const isolated = options.conventions?.includes('captured-family-contract-scope');
   const batch = proposalsFromDump(dump, 'react-runtime', options.conventions, options.fontMetrics, options.figmaButton);
   if (batch.proposals.length === 0) {
@@ -57,7 +59,7 @@ export function figmaDumpToLibraryRequest(dump: FigmaImportResult['dump'], sourc
       : 'figma-to-react-no-component-set: no component set found in the dump');
   }
   const receipts = () => ({ source: source === 'json' ? 'Figma JSON import' : 'Figma REST import', groups: [] });
-  const captured = capturedTokensFromDump(dump as Record<string, unknown>);
+  const captured = originalScalarNames(capturedTokensFromDump(dump as Record<string, unknown>),identities.names);
   const closure = dumpClosure(dump);
   const family = closure ? isolated ? selectFigmaClosure(batch, closure, 'referenced') : recordFigmaClosure(batch, closure, receipts, captured, source, 'referenced') : undefined;
   const proposal: FigmaProposal = family?.proposal ?? batch.proposals[0];
@@ -116,6 +118,6 @@ export function figmaDumpToLibraryRequest(dump: FigmaImportResult['dump'], sourc
     ...(validation.contract.semantics.button ? { buttonDeclaration: options.figmaButton ? 'system-profile' as const : 'native-metadata' as const } : {}),
     proposed: batch.proposals.map(p => p.setName),
     skipped: batch.skipped.map(s => ({ setName: s.setName, reason: s.reason })),
-    notes: [...(proposal.notes ?? []).map(String), CAPTURED_ALIAS_LIMIT],
+    notes: [...(proposal.notes ?? []).map(String), CAPTURED_ALIAS_LIMIT,...identities.names.map(n=>`Native variable ${n.id} (${n.name}) retains its separate identity at ${n.allocatedName}; historical lineage does not merge variables.`)],
   };
 }

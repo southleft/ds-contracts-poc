@@ -2763,7 +2763,7 @@ Figma's — at ±4 device px per axis, on per-platform baselines
 (`baseline.darwin.json`, `baseline.linux.json` transcribed from CI's own
 run), with `--self-test` red-testing nine refusals. First field catch: three
 `cbds-dialog` cells that had moved 8/8/32 px under green scores.
-**Gate:** `npm run extract:figma:visual:catalog` (catalog-visual lane, `FIGMA_TOKEN`).
+**Gate:** `npm run extract:figma:visual -- --summary button badge checkbox switch heading` (catalog-visual lane, `FIGMA_TOKEN`).
 
 ## D.18 The token runtime wrote `[object Object]`, an unguarded Dark mode, and reverted designer values — CLOSED
 

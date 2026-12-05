@@ -190,7 +190,7 @@ that does not exist.
   `schema:fresh`, in the fast lane; determinism itself is covered by the
   `C1-determinism` eval family, which regenerates in a scratch copy and
   byte-compares.
-- **`extract:figma:visual:catalog` / `npm run extract:figma:visual:catalog`** — needs
+- **`extract:figma:visual:catalog` / `npm run extract:figma:visual -- --summary button badge checkbox switch heading`** — needs
   `FIGMA_TOKEN` and the gitignored PNG cache; see the `maintain` paragraph under
   "The lanes" and its `EXCLUDED` entry in `lane-coverage.ts`.
 - **`conformance`, `extract:figma:gauntlet:live*`, `extract:figma:visual`,
