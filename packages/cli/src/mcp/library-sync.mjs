@@ -1,3 +1,4 @@
+import {createLibraryExecution} from './library-execution.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
@@ -28,7 +29,7 @@ export function planEpoch(registration,baseline,current){
 // Scheduling omits unaffected prerequisites; reference validation retains them.
 export function syncRegistration(initial,epoch){
  const {review,digest}=epoch;
- return {digest,plan:review.plan,sourceEpoch:{registrationDigest:initial.digest,operation:epoch.operation},
+ return {digest,plan:review.plan,...(review.baselines?{baselines:review.baselines}:{}),sourceEpoch:{registrationDigest:initial.digest,operation:epoch.operation},
   referencePlan:{...review.plan,members:review.plan.members.map(m=>({...m,requires:initial.plan.members.find(p=>p.id===m.id).requires}))}};
 }
 const approvalFile=(directory,operation)=>path.join(directory,'.sync-review-'+operation+'.json');
@@ -72,8 +73,8 @@ export function createLibrarySync(config,registration,createExecutor){
  const persist=s=>{guard();if(!fs.existsSync(marker))fs.writeFileSync(marker,initial.digest,{flag:'wx',mode:0o600});save(file,s);known=true;};
  const pinned=e=>{guard();assert(canonical(current())===canonical(e.review.current),'library-sync-inputs-changed: restore the reviewed inputs before retry');for(const p of [...e.review.dependencyPins,...e.review.extraPins])assert(fs.realpathSync(p.file)===(p.resolvedFile??p.file)&&hash(read(p.file))===p.sha256,'library-sync-external-prerequisite-changed');};
  const ready=()=>{
-  const prepared=json(path.join(directory,'.execution.json')),extra=new Map();
-  for(const m of initial.plan.members){const pending=path.join(directory,m.id,'mcp-operation.json');assert(!fs.existsSync(pending)||json(pending).phase==='complete','library-sync-pending-operation: discard or recover the member operation before reviewing library sync');const s=json(path.join(directory,m.id,'session.json')),native=prepared.members[m.id]?.receipt?.native;assert(s.stage==='ready'&&s.root===config.root&&canonical(s.profile)===canonical(m.profile)&&native&&s.native?.board===native.board&&s.native?.parent?.id===native.parent?.id,'library-sync-ready-members-required');for(const p of s.inputs??[]){if(m.inspection.registrationFiles.some(i=>i.file===p.file)){if(hash(read(p.file))!==p.sha256)assert(Object.values(m.profile.tokens??{}).some(t=>path.resolve(config.root,t.file)===p.file),'library-sync-unsupported-source-edit: use the existing source-review workflow before library sync');continue;}const resolvedFile=fs.realpathSync(p.file);assert(resolvedFile===p.file&&resolvedFile.startsWith(config.root+path.sep)&&hash(read(p.file))===p.sha256,'library-sync-undeclared-input-changed: '+p.file);extra.set(p.file,{...p,resolvedFile});}}return [...extra.values()];
+  assert(fs.existsSync(path.join(directory,'.execution.json')),'library-sync-ready-members-required: prepare the library first');const prepared=json(path.join(directory,'.execution.json')),extra=new Map();
+  for(const m of initial.plan.members){const pending=path.join(directory,m.id,'mcp-operation.json');assert(!fs.existsSync(pending)||json(pending).phase==='complete','library-sync-pending-operation: discard or recover the member operation before reviewing library sync');const stateFile=path.join(directory,m.id,'session.json');assert(fs.existsSync(stateFile),'library-sync-ready-members-required: prepare the library first');const s=json(stateFile),native=prepared.members[m.id]?.receipt?.native;assert(s.stage==='ready'&&s.root===config.root&&canonical(s.profile)===canonical(m.profile)&&native&&s.native?.board===native.board&&s.native?.parent?.id===native.parent?.id,'library-sync-ready-members-required');for(const p of s.inputs??[]){if(m.inspection.registrationFiles.some(i=>i.file===p.file)){if(hash(read(p.file))!==p.sha256)assert(Object.values(m.profile.tokens??{}).some(t=>path.resolve(config.root,t.file)===p.file),'library-sync-unsupported-source-edit: use the existing source-review workflow before library sync');continue;}const resolvedFile=fs.realpathSync(p.file);assert(resolvedFile===p.file&&resolvedFile.startsWith(config.root+path.sep)&&hash(read(p.file))===p.sha256,'library-sync-undeclared-input-changed: '+p.file);extra.set(p.file,{...p,resolvedFile});}}return [...extra.values()];
  };
  return {
   async cancel(){epoch++;draft=undefined;await executor?.cancel();},
@@ -86,11 +87,17 @@ export function createLibrarySync(config,registration,createExecutor){
    if(existing)return {status:'library-sync-saved-review',operation,digest:existing.digest,review:existing.review};
    assert(s.epochs.every(e=>e.complete),'library-sync-incomplete: finish the accepted epoch first');const extraPins=ready();
    const baseline=s.epochs.at(-1),planned=planEpoch(initial,baseline?.review.current??original,current()),dependencyPins=[...new Set(Object.values(planned.externalDependencies).flat())].flatMap(id=>createExecutor({operation,digest:planned.digest,review:planned},()=>{}).accepted(id).files),review={...planned,operation,baseline:baseline?.digest??initial.digest,runtime,dependencyPins,extraPins};
+   const baselines={};for(const id of planned.order.filter(id=>Object.keys(initial.plan.members.find(m=>m.id===id).references??{}).length)){
+    const prior=[...s.epochs].reverse().find(e=>e.review.order.includes(id)),registration=prior?syncRegistration(initial,prior):initial;
+    const previous=createLibraryExecution(config,()=>registration,()=>{throw Error('baseline-must-not-dispatch');},undefined,prior?{key:'sync-'+prior.operation,sync:true}:{});
+    try{baselines[id]=previous.baseline(id);}finally{void previous.close();}
+   }if(Object.keys(baselines).length)review.baselines=baselines;
    draft={operation,review,digest:hash(canonical(review)),complete:false};return {status:'library-sync-review',operation,digest:draft.digest,changes:review.changes,order:review.order,externalDependencies:review.externalDependencies,next:'Review affected readers, then sync_library with this exact operation and digest.'};
   },
   async advance({operation,digest,retry}){
    assert(!busy,'library-operation-in-progress');busy=true;const started=epoch;
    try{let s=load(),e=s.epochs.find(e=>e.operation===operation);if(!e){assert(draft?.operation===operation&&draft.digest===digest&&s.epochs.every(e=>e.complete),'library-sync-review-required');pinned(draft);ready();e=draft;
+    for(const [id,b]of Object.entries(e.review.baselines??{})){assert(hash(read(path.join(directory,id,'session.json')))===b.sha256,'reference-baseline-state-changed');for(const p of b.artifacts)assert(fs.realpathSync(p.file)===p.file&&hash(read(p.file))===p.sha256,'reference-baseline-artifact-changed');}
     sealReview(directory,e);
     s.epochs.push(e);persist(s);draft=undefined;}
     assert(e.digest===digest,'library-sync-review-digest-mismatch');pinned(e);executor=createExecutor(e,()=>pinned(e));const result=await executor.advance({retry});pinned(e);assert(epoch===started,'library-sync-cancelled');

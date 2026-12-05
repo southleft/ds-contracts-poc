@@ -405,8 +405,12 @@ and creates fixed references as direct instances of their accepted child mains. 
 the original imported React export, caller props and rendering context, then native main,
 properties, subtree and variable modes. Children retain their own variables and ownership;
 parent rollback removes only newly created parent objects. Reads require the saved child
-epoch and unchanged native state. Reference-bearing updates, shared refresh and returned
-React remain explicitly unavailable; preparation is not a completed composed round trip.
+epoch and unchanged native state. For declared token changes, `review_library_sync` seals
+the previous parent acceptance and new input epoch. `sync_library` accepts children first,
+then refreshes parents in separate captures without recreating their native instances. Only
+inherited paint-color changes are supported; child geometry, typography, selection and
+identity changes refuse. Interrupted dispatch resumes its saved result. Parent source
+writeback and composed generated React remain unavailable.
 Reference-bearing registrations pin the runtime before execution; incompatible older
 runtimes refuse instead of ignoring the reference declarations.
 

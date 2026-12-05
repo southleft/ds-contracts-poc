@@ -1,4 +1,4 @@
-import {readReferenceEpoch,checkReferenceCapture} from '../roundtrip/reference-capture.mjs';
+import {readReferenceEpoch,checkReferenceCapture,checkReferenceSession} from '../roundtrip/reference-capture.mjs';
 import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync, unlinkSync, realpathSync, openSync, closeSync, fstatSync, constants, renameSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
@@ -42,7 +42,7 @@ export function createAdapter({ profile, root, session, cli, references }) {
   const inputsMatch = s => (s.inputs ?? []).every(g => existsSync(g.file) && hash(bytes(g.file)) === g.sha256);
   const run = (action, extra = []) => {
     const result = new Promise((resolve, reject) => {
-      const args = [cli, 'roundtrip', action, ...(action === 'inspect' ? ['--profile', profile, '--root', root] : action === 'start' ? ['--profile', profile, '--root', root, '--out', session, ...(references?['--references',references]:[])] : ['--session', session]), ...extra];
+      const args = [cli, 'roundtrip', action, ...(action === 'inspect' ? ['--profile', profile, '--root', root] : action === 'start' ? ['--profile', profile, '--root', root, '--out', session, ...(references?['--references',references]:[])] : ['--session', session,...(action==='refresh'&&references?['--references',references]:[])]), ...extra];
       child = spawn(process.execPath, args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
       let stdout = '', stderr = '', size = 0;
       for (const [stream, output] of [[child.stdout, true], [child.stderr, false]]) stream.on('data', chunk => {
@@ -98,7 +98,7 @@ export function createAdapter({ profile, root, session, cli, references }) {
     async cancel() { child?.kill('SIGINT'); await drain; },
     async call(name, args = {}) {
       check(); const referenceFile=references??(existsSync(stateFile)?state().reference?.file:undefined);
-      if(referenceFile){referenceEpoch=await readReferenceEpoch(referenceFile,P,root,cli);if(existsSync(stateFile))checkReferenceCapture(state(),session,referenceEpoch);}
+      if(referenceFile){referenceEpoch=await readReferenceEpoch(referenceFile,P,root,cli);if(referenceEpoch.previous)checkReferenceSession(session,referenceEpoch);if(existsSync(stateFile)){const s=state();if(name==='sync_component_from_code'&&s.stage==='ready'&&referenceEpoch.previous&&s.reference?.digest!==referenceEpoch.resolution.digest)assert(stateHash()===referenceEpoch.previous.sha256,'reference-refresh-predecessor-changed');else checkReferenceCapture(s,session,referenceEpoch);}}
       const tool = tools.find(t => t.name === name); assert(tool && object(args), 'unknown-tool-or-invalid-arguments');
       assert(Object.keys(args).every(k => Object.hasOwn(tool.inputSchema.properties, k)) && (tool.inputSchema.required ?? []).every(k => Object.hasOwn(args, k)), 'invalid-tool-arguments');
       const syncing = name === 'sync_component_from_code';

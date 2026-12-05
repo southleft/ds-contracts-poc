@@ -23,7 +23,7 @@ export async function runtime(R, figma, read = readNative, patch = patchNative, 
   const previousVisibility = figma.skipInvisibleInstanceChildren;
   figma.skipInvisibleInstanceChildren = false;
   try {
-    if (R.references && !['create','read'].includes(R.action)) throw Error('component-reference-update-not-supported');
+    if (R.references && !['create','read'].includes(R.action) && !(R.action==='patch'&&R.referenceRefresh)) throw Error('component-reference-update-not-supported');
     const reference = R.references ? await borrowed(R.references,figma,(request,reader)=>runtime(request,figma,reader,patch,value,geometry,sourcePatch,instanceColor,outline,componentFor,borrowed),read) : null;
     const B = R.bundle,
       stable = (x) =>
@@ -321,6 +321,7 @@ export async function runtime(R, figma, read = readNative, patch = patchNative, 
 }
 function request(bundle, options) {
   const {referenceEpoch: epoch, ...target} = options ?? {}, parent = bundle.components[bundle.root], plan = resolveBundle(bundle);
+  delete target.referenceRefresh; // Only a verified predecessor can enable inherited-paint refresh.
   let references;
   if (bundle.references) {
     assert(epoch && canonical(epoch.resolution) === canonical(bundle.references), 'component-reference-native-epoch-required'); epoch.verify();
@@ -336,7 +337,7 @@ function request(bundle, options) {
     plan.gaps = plan.gaps.filter(g=>!(g.code==='missing-component-contract'&&g.requiredBy===bundle.root&&children[g.id]));
     plan.status = plan.gaps.length ? 'blocked' : 'ready';
     references = {bindings:epoch.resolution.bindings,children:Object.fromEntries(Object.entries(children).map(([id,c])=>[id,{native:c.native,request:request(c.bundle,{...c.profile.figma,action:'read'})}]))};
-    epoch.verify();
+    if(target.action==='patch'&&epoch.previous){assert.equal(canonical(target.expected),canonical(epoch.previous.state.native),'reference-refresh-native-baseline');target.referenceRefresh=true;}epoch.verify();
   }
   if (!target.fileKey || !target.page || !target.prefix) throw Error('missing Figma target');
   return {action:'create',bundle,plan,appearance:plan.status==='ready'?makePlan(parent.appearance):null,...target,authored:plan.status==='ready'?authoredBehavior(parent):undefined,...(references?{references}:{})};

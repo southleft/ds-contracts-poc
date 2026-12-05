@@ -110,7 +110,7 @@ export function resolveReferences({root,directory,registration,memberId,runtime,
   for(const [file,sha256] of Object.entries(runtime))pin(file,sha256);
   // Re-read all physical pins after collecting the closure; reject concurrent edits.
   for(const p of pins.values())assert.equal(rawHash(read(p.file)),p.sha256,'component-reference-changed-during-resolution');
-  const body={version:1,root,directory,registrationDigest:registration.digest,...(registration.sourceEpoch?{sourceEpoch:registration.sourceEpoch}:{}),parent:memberId,parentProfileSha256:hash(parent.profile),bindings,children,pins:[...pins.values()].sort((a,b)=>a.file.localeCompare(b.file))};
+  const body={version:1,root,directory,...(registration.baselines?.[memberId]?{predecessor:hash(registration.baselines[memberId])}:{}),registrationDigest:registration.digest,...(registration.sourceEpoch?{sourceEpoch:registration.sourceEpoch}:{}),parent:memberId,parentProfileSha256:hash(parent.profile),bindings,children,pins:[...pins.values()].sort((a,b)=>a.file.localeCompare(b.file))};
   return {digest:hash(body),...body,scope:'Saved accepted dependency bindings; live native ownership and source occurrence still require validation before dispatch.'};
 }
 

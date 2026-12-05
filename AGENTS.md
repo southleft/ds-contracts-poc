@@ -102,7 +102,7 @@ are only the non-obvious things.
   that shell out to repo scripts, so it is interactive against the real engine.
 
 ### Testing / gates
-- Fast local checks: `npm run lint` (oxlint), `npm run typecheck`, `npm run test:cli`,
+- Fast local checks: `npm run lint` (oxlint), `npm run typecheck`, `npm --prefix packages/cli run test`,
   `npm --prefix workers/assist run test`, `npm run test:playground`. `CONTRIBUTING.md` §"The gates"
   is the source of truth for the full gate list and CI lanes (`npm run ci:lane fast|full`).
 - **`npm run parity` is deliberately excluded from the gates and will exit 1 on a

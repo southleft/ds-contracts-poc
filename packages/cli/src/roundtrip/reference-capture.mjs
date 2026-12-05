@@ -9,6 +9,14 @@ const read=file=>{assert.equal(fs.realpathSync(file),file,'reference-path-change
 const parse=bytes=>{const text=bytes.toString('utf8');assert(Buffer.from(text).equals(bytes),'reference-utf8');return JSON.parse(text);};
 const freeze=value=>{if(value&&typeof value==='object'){Object.values(value).forEach(freeze);Object.freeze(value);}return value;};
 
+export function checkReferenceSession(dir,epoch){assert.equal(path.resolve(dir),path.join(epoch.resolution.directory,epoch.resolution.parent),'reference-refresh-session-changed');assert.equal(fs.realpathSync(dir),path.resolve(dir),'reference-refresh-session-changed');}
+
+export function checkReferencePaintTransition(before,after){
+  assert.equal(canonical(before.bindings),canonical(after.bindings),'reference-selection-changed');
+  const nonpaint=v=>{const copy=structuredClone(v);for(const p of Object.values(copy.parts??{}))for(const field of ['fill','stroke','color'])delete p.styles[field];return copy;};
+  for(const b of Object.values(after.bindings)){const old=before.children[b.member].variants.find(v=>v.key===b.key),next=after.children[b.member].variants.find(v=>v.key===b.key);assert(old&&next,'reference-selected-variant-missing');assert.equal(canonical(nonpaint(old)),canonical(nonpaint(next)),'reference-child-nonpaint-changed');}
+}
+
 // Reconstruct through the actual coordinator. A caller-supplied digest is not authentication.
 export async function readReferenceEpoch(file,P,root,cli=process.argv[1]){
   cli=fs.realpathSync(cli); // npm's public .bin entry is a symlink to the installed runtime.
@@ -31,6 +39,8 @@ export async function readReferenceEpoch(file,P,root,cli=process.argv[1]){
   assert.equal(canonical(saved),canonical(original()),'reference-registration-changed');pins.set(registrationFile,sum(registrationBytes));
   for(const member of saved.plan.members){const f=path.join(R.directory,member.id+'.json'),b=read(f);assert.equal(canonical(parse(b)),canonical(member.profile),'reference-member-profile-changed');pins.set(f,sum(b));}
   for(const p of registration().plan.members.find(m=>m.id===R.parent).inspection.registrationFiles){assert.equal(p.file,p.resolvedFile,'reference-parent-input-path');assert(!pins.has(p.file)||pins.get(p.file)===p.sha256,'reference-parent-input-conflict');pins.set(p.file,p.sha256);}
+  const previous=registration().baselines?.[R.parent];
+  if(previous){const prior=previous.state.bundle.references;assert.equal(prior.sourceEpoch?.registrationDigest??prior.registrationDigest,R.sourceEpoch?.registrationDigest??R.registrationDigest,'reference-predecessor-registration');assert.equal(previous.state.reference.digest,prior.digest,'reference-predecessor-binding');assert.equal(hash(previous),R.predecessor,'reference-predecessor-changed');assert.equal(canonical(previous.state.profile),canonical(P),'reference-predecessor-profile');assert.equal(previous.state.root,root,'reference-predecessor-root');checkReferencePaintTransition(previous.state.bundle.references,R);for(const p of previous.artifacts){assert(!pins.has(p.file)||pins.get(p.file)===p.sha256,'reference-predecessor-pin-conflict');pins.set(p.file,p.sha256);}}
   const pinned=file=>{assert(pins.has(file),'reference-input-unpinned');const b=read(file);assert.equal(sum(b),pins.get(file),'reference-input-changed: '+file);return b;};
   const sealed=canonical(R),verify=()=>{assert.equal(canonical(R),sealed,'reference-epoch-mutated');if(R.sourceEpoch)registration();for(const f of pins.keys())pinned(f);};verify();
   const children=Object.create(null),nativeChildren=Object.create(null);
@@ -49,7 +59,7 @@ export async function readReferenceEpoch(file,P,root,cli=process.argv[1]){
     const source=path.resolve(root,child.profile.source);pinned(source);
     children[part]={member:binding.member,selector:occurrence,inputs:binding.inputs,profile,expected:matches[0],assets:captured.assets,variant:child.profile.appearance.variants.find(v=>v.key===binding.key),source,export:child.profile.component.export};
   }
-  assert(Object.keys(children).length,'reference-empty-epoch');assert.deepEqual(Object.keys(children).sort(),Object.keys(R.bindings).sort(),'reference-witness-incomplete');verify();return {resolution:freeze(R),children:freeze(children),nativeChildren:freeze(nativeChildren),verify};
+  assert(Object.keys(children).length,'reference-empty-epoch');assert.deepEqual(Object.keys(children).sort(),Object.keys(R.bindings).sort(),'reference-witness-incomplete');verify();return {file,previous:freeze(previous),resolution:freeze(R),children:freeze(children),nativeChildren:freeze(nativeChildren),verify};
 }
 
 export async function sampleReferenceContext(page,epoch,observe){
@@ -67,16 +77,17 @@ export async function sampleReferenceContext(page,epoch,observe){
 }
 
 export function checkReferenceCapture(state,dir,epoch){
-  epoch.verify();assert.equal(state.reference.digest,epoch.resolution.digest,'reference-session-epoch');
+  if(epoch.previous)checkReferenceSession(dir,epoch);epoch.verify();assert.equal(state.reference.digest,epoch.resolution.digest,'reference-session-epoch');
   if(state.stage==='reference-starting')return;
   assert(['reference-captured','awaiting-figma','ready'].includes(state.stage),'reference-session-stage');
   assert.equal(canonical(state.bundle.references),canonical(epoch.resolution),'reference-bundle-epoch');
   if(state.native)verifyNativeReferences(state.bundle,state.native,epoch);
-  const capture=parse(read(path.join(dir,'capture','capture.json'))),bundle=parse(read(path.join(dir,'capture','bundle.json')));
+  const name=state.captureDirectory??'capture';assert(/^(capture|source-review-[a-f0-9-]+)$/.test(name),'reference-capture-directory');const out=path.join(dir,name);
+  const capture=parse(read(path.join(out,'capture.json'))),bundle=parse(read(path.join(out,'bundle.json')));
   assert.equal(canonical(bundle),canonical(state.bundle),'reference-bundle-changed');
   assert.equal(hash(capture),bundle.components[bundle.root].appearance.sources.code.sha256,'reference-capture-changed');
-  assert.equal(sum(read(path.join(dir,'capture','preview.html'))),bundle.components[bundle.root].appearance.sources.code.previewSha256,'reference-preview-changed');
-  assert.equal(canonical(state.inputs),canonical(parse(read(path.join(dir,'capture','source-inputs.json')))),'reference-capture-inputs-changed');
+  assert.equal(sum(read(path.join(out,'preview.html'))),bundle.components[bundle.root].appearance.sources.code.previewSha256,'reference-preview-changed');
+  assert.equal(canonical(state.inputs),canonical(parse(read(path.join(out,'source-inputs.json')))),'reference-capture-inputs-changed');
   assert(capture.variants.length&&capture.variants.every(v=>v.references?.epoch===state.reference.digest),'reference-capture-epoch');
   for(const p of state.inputs)assert.equal(sum(read(p.file)),p.sha256,'reference-source-changed');
 }

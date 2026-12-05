@@ -1,3 +1,4 @@
+import {hash as surfaceHash,canonical as surfaceJSON} from '../roundtrip/surface.mjs';
 import {resolveReferences,verifyReferences,saveReferences} from './component-references.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -50,7 +51,7 @@ export function createLibraryExecution(config, registration, createChild, acquir
     }
     return { status: Object.values(values).every(v => v.status === 'succeeded') ? 'prepared' : 'partial', members: values, receipt: journal, snapshot: 'Saved source/native session receipts; later canvas edits are not checked by this status.' };
   };
-  const receipt = (id, session, seal = false) => {
+  const receipt = (id, session, seal = false, historical = false) => {
     // Reads replace the working transcript, not the acceptance proof for these exact state bytes.
     const stateFile=path.join(session,'session.json'),stateBytes=read(stateFile),s=JSON.parse(stateBytes),proofFile=path.join(session,'.acceptance-'+hash(stateBytes)+'.json');
     const sealed=fs.existsSync(proofFile),proof=sealed?json(proofFile):{operation:json(path.join(session,'mcp-operation.json')),dispatch:json(path.join(session,'mcp-dispatch.json'))},op=proof.operation,dispatch=proof.dispatch;
@@ -64,13 +65,14 @@ export function createLibraryExecution(config, registration, createChild, acquir
     }
     const files = sealed||seal?[stateFile,proofFile,path.join(directory,id+'.json')]:['session.json', 'mcp-operation.json', 'mcp-dispatch.json'].map(f => path.join(session, f));
     if(Object.keys(member(id).references??{}).length){
-      const current=resolveReferences({root:config.root,directory,registration:initial,memberId:id,runtime,accepted:key=>receipt(key,path.join(directory,key))}),file=path.join(directory,'.references-'+id+'-'+current.digest+'.json');
+      if(historical)assert(s.reference?.file&&s.bundle?.references,'reference-baseline-context-required');
+      const current=historical?s.bundle.references:resolveReferences({root:config.root,directory,registration:initial,memberId:id,runtime,accepted:key=>receipt(key,path.join(directory,key))}),file=path.join(directory,'.references-'+id+'-'+current.digest+'.json');
       assert(s.reference?.file===file&&s.reference.digest===current.digest&&canonical(s.bundle?.references)===canonical(current)&&canonical(json(file))===canonical(current),'library-child-reference-changed');files.push(file);
     }
     const outputs = files.map(file => ({ file, resolvedFile: fs.realpathSync(file), sha256: hash(read(file)) }));
     assert(outputs.every(p => p.file === p.resolvedFile), 'library-child-path-changed');
     const inputs = (s.inputs ?? []).map(p => ({ ...p, resolvedFile: fs.realpathSync(p.file) }));
-    assert(inputs.length && inputs.every(p => p.resolvedFile.startsWith(config.root + path.sep)) && matches(inputs) && matches(pins(id)), 'library-child-inputs-changed');
+    assert(inputs.length && inputs.every(p => p.resolvedFile.startsWith(config.root + path.sep)) && (historical || matches(inputs) && matches(pins(id))), 'library-child-inputs-changed');
     return { native: s.native, files: [...outputs, ...inputs] };
   };
   return {
@@ -78,6 +80,16 @@ export function createLibraryExecution(config, registration, createChild, acquir
     async close() { closed = true; epoch++; try { await active?.cancel(); } finally { await drain; } },
     status() { return status(load()); },
     accepted(id) { guard(); assert(member(id),'unknown-library-member'); return receipt(id,path.join(directory,id)); },
+    baseline(id) {
+      const saved=load().members[id];assert(saved?.status==='succeeded','reference-baseline-acceptance-required');
+      const session=path.join(directory,id),stateFile=path.join(session,'session.json'),stateBytes=read(stateFile),state=JSON.parse(stateBytes),accepted=receipt(id,session,false,true);
+      assert(canonical(accepted)===canonical(saved.receipt)&&accepted.files.find(p=>p.file===stateFile)?.sha256===hash(stateBytes),'reference-baseline-receipt-changed');
+      const artifacts=accepted.files.filter(p=>p.file!==stateFile&&!state.inputs.some(i=>i.file===p.file)),name=state.captureDirectory??'capture';assert(/^(capture|source-review-[a-f0-9-]+)$/.test(name),'reference-baseline-capture-directory');
+      const capture={};for(const name2 of ['capture.json','bundle.json','preview.html','source-inputs.json']){const file=path.join(session,name,name2),bytes=read(file);assert(fs.realpathSync(file)===file,'reference-baseline-path');artifacts.push({file,sha256:hash(bytes)});capture[name2]=bytes;}
+      const source=state.bundle.components[id].appearance.sources.code;
+      assert(surfaceHash(JSON.parse(capture['capture.json']))===source.sha256&&hash(capture['preview.html'])===source.previewSha256&&surfaceJSON(JSON.parse(capture['bundle.json']))===surfaceJSON(state.bundle)&&surfaceJSON(JSON.parse(capture['source-inputs.json']))===surfaceJSON(state.inputs),'reference-baseline-capture-changed');
+      return {state,sha256:hash(stateBytes),artifacts};
+    },
     async advance({ retry } = {}) {
       assert(!busy, 'library-operation-in-progress'); assert(!cleanupFailure, 'library-cleanup-required'); busy = true; const started = epoch;
       drain = (async () => {
@@ -96,7 +108,7 @@ export function createLibraryExecution(config, registration, createChild, acquir
         } else id = initial.plan.order.find(key => view.members[key].status === 'pending' && !view.members[key].blockedBy.length);
         if (!id) return view;
         assert(!view.members[id].blockedBy.length, 'library-prerequisite-not-ready');
-        if(options.sync&&Object.keys(member(id).references??{}).length)return {...view,status:'blocked',blockedByReference:id,reason:'library-component-reference-refresh-not-supported'};
+        if(options.sync&&Object.keys(member(id).references??{}).length&&!initial.baselines?.[id])return {...view,status:'blocked',blockedByReference:id,reason:'library-component-reference-refresh-not-supported'};
         const session = path.join(directory, id); assert(!fs.existsSync(session) || fs.realpathSync(session) === session, 'library-child-directory-changed'); release = acquire(session); activeMember = id;
         state.members[id].status = 'running'; state.members[id].attempts.push({ id: randomUUID(), status: 'running' }); persist(state);
         options.check?.(); assert(matches(pins(id)), 'library-member-inputs-changed: restore reviewed inputs before retry');

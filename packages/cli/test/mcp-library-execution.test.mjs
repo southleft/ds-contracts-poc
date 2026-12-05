@@ -192,11 +192,11 @@ test('sync reconstruction verifies the complete history and current physical pat
  const alternate=s.file+'-alternate';fs.renameSync(s.file,alternate);fs.symlinkSync(alternate,s.file);assert.throws(()=>readSyncRegistration(f.config,s.registration(),'third',third.digest),/approved-input-changed/);fs.unlinkSync(s.file);fs.renameSync(alternate,s.file);
  f.write(f.config.runtime[0],'changed');assert.throws(()=>readSyncRegistration(f.config,s.registration(),'third',third.digest),/context-changed/);assert.equal(f.calls.length,calls);
 });
-test('blocked reference sync seals all approved evidence before an executor journal exists',async t=>{
- const f=fixture(t),s=shared(f);await prepareAll(f);f.members[1].references={occurrence:{id:'a'}};
+test('blocked execution seals all approved evidence before an executor journal exists',async t=>{
+ const f=fixture(t),s=shared(f);await prepareAll(f);
  const extra=path.join(f.root,'parent-import.js');f.write(extra,'original imported input');
  for(const name of ['session.json','mcp-operation.json']){const file=path.join(f.directory,'b',name),v=JSON.parse(fs.readFileSync(file));(name==='session.json'?v:v.before).inputs.push({file:extra,sha256:hash('original imported input')});f.write(file,v);}
- f.write(path.join(f.root,'b.tsx'),'updated');const w=s.make(),review=w.review('parent-change'),result=await w.advance(review);assert.equal(result.reason,'library-component-reference-refresh-not-supported');
+ f.write(path.join(f.root,'b.tsx'),'updated');const w=createLibrarySync(f.config,s.registration,()=>({advance:async()=>({status:'blocked'}),status:()=>({status:'partial',members:{}}),close:async()=>{},accepted:id=>f.make().accepted(id)})),review=w.review('parent-change'),result=await w.advance(review);assert.equal(result.status,'blocked');
  assert(!fs.existsSync(path.join(f.directory,'.sync-parent-change.json')));const approved=path.join(f.directory,'.sync-review-parent-change.json'),sealed=fs.readFileSync(approved);
  assert(JSON.parse(sealed).extraPins.some(p=>p.file===extra));assert.equal(readSyncRegistration(f.config,s.registration(),review.operation,review.digest).digest,review.digest);
  const file=path.join(f.directory,'.sync.json'),original=fs.readFileSync(file),state=JSON.parse(original);state.epochs[0].review.extraPins=[];state.epochs[0].digest=hash(canonical(state.epochs[0].review));f.write(file,state);f.write(extra,'changed imported input');
