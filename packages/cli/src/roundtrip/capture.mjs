@@ -1,3 +1,4 @@
+import {callerPolicy} from './caller-pseudo.mjs';
 import {captureCallerContexts} from './caller-context-capture.mjs';
 import { observeDisclosure } from './authored-disclosure.mjs';
 import {observeOccurrences} from './reference-occurrence.mjs';
@@ -294,9 +295,9 @@ export async function capture(P, root, out, reader, { onGenerated = () => {}, re
   const callers=Object.entries(P.capture.callerTree?.exports??{});
   if(P.capture.callerTree){
     entry=callers.map(([,d],i)=>`import {${d.export} as Caller${i}} from ${JSON.stringify(path.resolve(root,d.source))};`).join('')+entry;
-    entry+=`const callerExports=new Map([[${JSON.stringify(P.component.id)},Component],${callers.map(([id],i)=>`[${JSON.stringify(id)},Caller${i}]`).join(',')}]);if(new Set(callerExports.values()).size!==callerExports.size)throw Error('caller-tree-duplicate-export');const codec=(${callerCodec.toString()});window.__dsCallerTree=()=>(${callerWitness.toString()})(document.getElementById('subject'),callerExports,Component,key,codec);window.__dsReplayCallerTree=tree=>{const element=codec(tree,callerExports,'decode',React.createElement);if(element.type!==Component)throw Error('caller-tree-replay-root');root.render(React.cloneElement(element,{key:++key}));};`;
+    entry+=`const callerExports=new Map([[${JSON.stringify(P.component.id)},Component],${callers.map(([id],i)=>`[${JSON.stringify(id)},Caller${i}]`).join(',')}]);if(new Set(callerExports.values()).size!==callerExports.size)throw Error('caller-tree-duplicate-export');const codec=(${callerCodec.toString()});let callerPolicy={};window.__dsSetCallerPolicy=p=>callerPolicy=p;window.__dsCallerTree=()=>(${callerWitness.toString()})(document.getElementById('subject'),callerExports,Component,key,codec,callerPolicy);window.__dsReplayCallerTree=tree=>{const element=codec(tree,callerExports,'decode',React.createElement);if(element.type!==Component)throw Error('caller-tree-replay-root');root.render(React.cloneElement(element,{key:++key}));};`;
   }
-  if(callerEpoch){assert(P.capture.callerTree&&(!referenceEpoch||referenceEpoch.callerEpoch===callerEpoch),'caller-context-source-only');entry+=`let contextComponent;window.__dsRenderCallerContext=(tree,context)=>{const element=codec(tree,callerExports,'decode',React.createElement);contextComponent=element.type;Object.assign(document.getElementById('subject').style,context);root.render(React.cloneElement(element,{key:++key}));};window.__dsContextWitness=()=>(${callerWitness.toString()})(document.getElementById('subject'),callerExports,contextComponent,key,codec);`;}
+  if(callerEpoch){assert(P.capture.callerTree&&(!referenceEpoch||referenceEpoch.callerEpoch===callerEpoch),'caller-context-source-only');entry+=`let contextComponent;window.__dsRenderCallerContext=(tree,context)=>{const element=codec(tree,callerExports,'decode',React.createElement);contextComponent=element.type;Object.assign(document.getElementById('subject').style,context);root.render(React.cloneElement(element,{key:++key}));};window.__dsContextWitness=()=>(${callerWitness.toString()})(document.getElementById('subject'),callerExports,contextComponent,key,codec,callerPolicy);`;}
   const built = await build({
     absWorkingDir: root,
     stdin: { contents: entry, resolveDir: root, loader: "tsx" },
@@ -340,6 +341,8 @@ export async function capture(P, root, out, reader, { onGenerated = () => {}, re
     if(P.capture.callerTree)capture.callerTree={version:1,witnessSha256:hash(callerCodec.toString()+callerWitness.toString()),environmentSha256:hash(pinned.environment),settings:reader.PAGE};
     const spins = Object.entries(P.appearance.parts).filter(([, p]) => p.sampleSpin === true);
     for (const variant of P.appearance.variants) {
+      const policy=P.capture.callerTree?await callerPolicy(page,callerEpoch,P,variant,reader.PAGE.clock):{};
+      if(P.capture.callerTree)await page.evaluate(p=>window.__dsSetCallerPolicy(p),policy);
       await page.evaluate((p) => window.render(p), variant.props ?? {});
       await page.waitForTimeout(100);
       if (P.appearance.preview) {
@@ -359,7 +362,7 @@ export async function capture(P, root, out, reader, { onGenerated = () => {}, re
       if(field){const observed=fields.placeholder,inputs={...P.capture.props,...variant.props};assert(observed,'missing observed native field');for(const key of ['disabled','required']){const prop=field.attrs[key].slice(1,-1),fallback=field.bindings.props.find(p=>p.bindings.code.prop===prop).default;assert.equal(observed[key],inputs[prop]??fallback,'native field attribute differs: '+key);}if(field.sourceValueInk){const rgb=observed.valueColor.match(/^rgb\((\d+), (\d+), (\d+)\)$/);assert(rgb&&'#'+rgb.slice(1).map(v=>Number(v).toString(16).padStart(2,'0')).join('')===resolved(B,field.sourceValueInk.slice(1,-1)),'source-owned value ink differs');}}
       const disclosure=authoredBehavior(B.components[B.root])?.semantics.nativeDisclosure;
       const context=disclosure?await observeDisclosure(page,P,variant,disclosure,id=>resolved(B,id)):undefined;
-      const callerContext=callerEpoch?await captureCallerContexts(page,callerEpoch,P,variant,observe,reader.PAGE.clock):undefined;
+      const callerContext=callerEpoch?await captureCallerContexts(page,callerEpoch,P,variant,observe,reader.PAGE.clock,policy):undefined;
       const contextReferences=callerEpoch&&referenceEpoch?await sampleReferenceContext(page,referenceEpoch,observe,variant.key,reader.PAGE.clock):undefined;
       const ownership=P.capture.storyOwnership?await page.evaluate(k=>window.__dsInspectOwnership(k),variant.key):undefined;
       const v = await page.evaluate(observe, { P, variant, fields, ownership });
@@ -370,7 +373,7 @@ export async function capture(P, root, out, reader, { onGenerated = () => {}, re
       if(referenceEpoch)v.references=contextReferences??await sampleReferenceContext(page,referenceEpoch,observe,variant.key,reader.PAGE.clock);
       if(disclosure)v.sourceContentContext=context;
       if(field)v.fieldInputs=fields;
-      for (const [slot, dep] of Object.entries(P.instances)) if (dep.colorByAxis !== undefined && !v.parts[slot].absent) {
+      for (const [slot, dep] of Object.entries(P.instances)) if ((dep.colorByAxis !== undefined||dep.paint==='monochrome') && !v.parts[slot].absent) {
         const token = instancePaint(dep, variant.axes);
         v.parts[slot].instancePaint = { token, ...await page.evaluate(observePaint, { selector: P.appearance.parts[slot].selector + ' > svg', paint: dep.paint ?? 'fills', expected: resolved(B, token) }) };
       }
@@ -390,7 +393,7 @@ export async function capture(P, root, out, reader, { onGenerated = () => {}, re
         assert.equal(canonical(await readCaller()),canonical(v.callerTree),'caller-tree-replay-changed');
         const replay=await page.evaluate(observe,{P,variant,fields,ownership});assert.equal(canonical({parts:replay.parts,assets:replay.assets}),callerPaint,'caller-tree-replay-appearance-changed');
       }
-      if(callerEpoch)assert.equal(canonical(await captureCallerContexts(page,callerEpoch,P,variant,observe,reader.PAGE.clock)),canonical(v.callerContext),'caller-context-changed-during-capture');
+      if(callerEpoch)assert.equal(canonical(await captureCallerContexts(page,callerEpoch,P,variant,observe,reader.PAGE.clock,policy)),canonical(v.callerContext),'caller-context-changed-during-capture');
       if(referenceEpoch)assert.equal(canonical(await sampleReferenceContext(page,referenceEpoch,observe,variant.key,reader.PAGE.clock)),canonical(v.references),'reference-occurrence-changed-during-capture');
       if(ownership)assert.equal(canonical(await page.evaluate(k=>window.__dsInspectOwnership(k),variant.key)),canonical(ownership),'story-ownership-changed-during-capture');
       await assertState();

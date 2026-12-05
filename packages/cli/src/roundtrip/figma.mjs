@@ -324,6 +324,7 @@ export async function runtime(R, figma, read = readNative, patch = patchNative, 
   }
 }
 function request(bundle, options) {
+  assert(!Object.values(bundle.components).some(c=>Object.values(c.instances??{}).some(i=>i.paint==='monochrome')),'monochrome-source-only');
   const {referenceEpoch: epoch, ...target} = options ?? {}, parent = bundle.components[bundle.root], plan = resolveBundle(bundle);
   assert(!epoch?.readOnly||target.action==='read','reference-inherited-read-only');
   delete target.referenceRefresh; // Only a verified predecessor can enable inherited-paint refresh.

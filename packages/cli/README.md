@@ -508,6 +508,15 @@ retaining original omitted props. Reopen revalidates the same source, capture an
 pins. Without declared ownership this remains source-only. It does not establish standalone
 style or API equivalence.
 
+Source-only contexts may select an accepted authored native-button child in its default
+interaction state. The complete child declaration, source preview and dependency receipt
+remain pinned; caller props stay unchanged. A transparent hit-area pseudo is checked against
+that exact exported root and a separately resolved size recipe, not admitted by its tag or
+appearance. Saved hidden templates remain native data; absent source DOM stays absent.
+Declared raw SVGs require exact committed ownership. `paint: "monochrome"` observes one
+same-token fill or stroke per SVG shape in this source-only path; native creation, updates
+and return remain refused. These checks do not prove an exact pointer boundary or API equivalence.
+
 For native reuse in a **new registration**, also set `storyOwnership: "declared-parts"`
 and add `part` to each caller-context entry. Each part identifies one leaf frame in the
 parent profile; every variant must cover the same parts. Ordinary scalar `references`

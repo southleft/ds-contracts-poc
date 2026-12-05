@@ -98,6 +98,7 @@ export function resolveBundle(B) {
         });
     }
     for (const [part, s] of Object.entries(c.instances ?? {})) {
+      if(s.paint==='monochrome')gaps.push({code:'monochrome-source-only',id:part,requiredBy:id});
       if (s.replaceable !== undefined && typeof s.replaceable !== 'boolean')
         gaps.push({ code: 'invalid-instance-replaceability', id: part, requiredBy: id });
       for (const component of instanceComponents(s)) if (!(c.requires ?? []).some((d) => d.id === component))
