@@ -751,7 +751,7 @@ jobs:
         run: npm run door-register:check
       - name: door-register self-test (the gate goes red on an unregistered door, an unmarked entry, and a claimed receipt with no path)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: npm run door-register:self-test
+        run: npm run door-register:check -- --self-test
 
       # THE LOWERING REGISTER — spec/LOWERING.md + spec/lowering.json. A DOOR
       # decides whether a fact is admitted; a LOWERING decides what SHAPE a

@@ -1,5 +1,6 @@
-// Fixed native references: read/create only; borrowed children never enter parent rollback.
-export async function borrowedNative(spec, figma, invoke, read) {
+// Exact native references: read/create; borrowed mains never enter parent rollback.
+export async function borrowedNative(spec, figma, invoke, read, textGuard) {
+  const groups=spec.variantBindings??{'*':spec.bindings},group=key=>{if(!spec.variantBindings)return spec.bindings;if(!Object.hasOwn(spec.variantBindings,key))throw Error('component-reference-parent-variant');return spec.variantBindings[key];};
   const ns = 'ds_contracts_roundtrip_v1', contexts = Object.create(null), mains = Object.create(null);
   const fail = message => { throw Error('component-reference-' + message); };
   const wrap = (node, overrides) => new Proxy(node, { get(target, key) {
@@ -38,7 +39,7 @@ export async function borrowedNative(spec, figma, invoke, read) {
       const actual=await invoke(child.request,async context=>{contexts[id]=context;return read(context);}),c=contexts[id];
       if (c.stable(actual) !== c.stable(child.native)) fail('child-changed');
       const expected = Object.fromEntries(Object.values(child.native.tokens).map(t => [t.collection, t.mode]));
-      for (const [part, binding] of Object.entries(spec.bindings)) if (binding.member === id) {envelope(mains[part],c);for (const node of [mains[part], ...mains[part].findAll()]) modes(node, expected);}
+      for (const binding of Object.values(groups).flatMap(g=>Object.values(g))) if (binding.member === id) {envelope(mains[binding.mainId],c);for (const node of [mains[binding.mainId], ...mains[binding.mainId].findAll()]) modes(node, expected);}
     }
   };
   const modes = (node, expected) => {
@@ -46,25 +47,26 @@ export async function borrowedNative(spec, figma, invoke, read) {
       if (Object.keys(current.explicitVariableModes ?? {}).some(id => Object.hasOwn(expected, id))) fail('explicit-mode');
     for (const [id, mode] of Object.entries(expected)) if (node.resolvedVariableModes[id] !== mode) fail('resolved-mode');
   };
-  for (const [part, binding] of Object.entries(spec.bindings)) {
+  for (const binding of Object.values(groups).flatMap(g=>Object.values(g))) {
     const c = contexts[binding.member], child = spec.children[binding.member];
     const main = await figma.getNodeByIdAsync(binding.mainId);
     if (main?.type !== 'COMPONENT' || !child.native.variants.some(v => v.id === main.id && v.key === binding.key)) fail('main-missing');
-    mains[part] = main;
+    mains[binding.mainId] = main;
     const expected = Object.fromEntries(Object.values(child.native.tokens).map(t => [t.collection, t.mode]));
     for (const node of [main, ...main.findAll()]) modes(node, expected);
     if (c.components[c.B.root].id !== binding.setId) fail('set-changed');
   }
   await verify();
-  const inspect = async (part, instance) => {
-    const binding = spec.bindings[part], child = spec.children[binding.member], c = contexts[binding.member];
+  const inspect = async (part, instance, key) => {
+    const binding = group(key)[part], child = spec.children[binding.member], c = contexts[binding.member];
     if (instance.type !== 'INSTANCE' || (await instance.getMainComponentAsync())?.id !== binding.mainId) fail('instance-main-changed');
     const selected = child.native.variants.find(v => v.key === binding.key);
     const properties = Object.fromEntries(Object.entries(instance.componentProperties).map(([key, p]) => [key, {type: p.type, value: p.value}]));
     const expectedProperties = Object.fromEntries(Object.entries(c.components[c.B.root].componentPropertyDefinitions).map(([key, p]) => [key, {type: p.type, value: p.type === 'VARIANT' ? selected.axes[key] : p.defaultValue}]));
+    if(binding.textOverride){const property=definitions(c)[child.profile.appearance.parts[binding.textOverride].binds.text];expectedProperties[property]={type:'TEXT',value:binding.inputs.children};textGuard(instance,mains[binding.mainId],{...binding,part},child.profile,c.stable,c.components[c.B.root]);}
     if (c.stable(properties) !== c.stable(expectedProperties)) fail('instance-props-changed');
     envelope(instance,c);
-    const nodes = [instance, ...instance.findAll()], mainNodes = [mains[part], ...mains[part].findAll()];
+    const nodes = [instance, ...instance.findAll()], mainNodes = [mains[binding.mainId], ...mains[binding.mainId].findAll()];
     if (nodes.length !== mainNodes.length) fail('instance-structure-changed');
     const expectedModes = Object.fromEntries(Object.values(child.native.tokens).map(t => [t.collection, t.mode]));
     for (const node of [...nodes, ...mainNodes]) modes(node, expectedModes);
@@ -73,24 +75,26 @@ export async function borrowedNative(spec, figma, invoke, read) {
     const root = wrap(instance, {...(single?{type:'COMPONENT'}:{}),getSharedPluginData: (namespace, key) => namespace === ns && key === 'part' ? 'root' : instance.getSharedPluginData(namespace, key)});
     const set = single ? root : wrap(c.components[c.B.root], {children: [root]});
     const actual = await read({...c, components: {...c.components, [c.B.root]: set}});
-    if (c.stable(withoutIds(actual.variants[0])) !== c.stable(withoutIds(selected))) fail('instance-subtree-changed');
+    const normalized=value=>{const v=withoutIds(value);if(binding.textOverride){delete v.parts[binding.textOverride].styles.text;delete v.parts[binding.textOverride].styles.width;}return v;};
+    if (c.stable(normalized(actual.variants[0])) !== c.stable(normalized(selected))) fail('instance-subtree-changed');
     return {id: instance.id, main: binding.mainId, member: binding.member, key: binding.key, inputs: binding.inputs};
   };
   return {
     verify,
-    has: part => Object.hasOwn(spec.bindings, part),
-    create: part => mains[part].createInstance(),
+    has: (part,key) => Object.hasOwn(group(key), part),
+    async create(part,key){const binding=group(key)[part],main=mains[binding.mainId],c=contexts[binding.member];if(binding.textOverride){const targets=main.findAll(n=>n.getSharedPluginData(ns,'part')===binding.textOverride);if(targets.length!==1||targets[0].type!=='TEXT')fail('text-target');await figma.loadFontAsync(targets[0].fontName);}const instance=main.createInstance();try{if(binding.textOverride){const property=definitions(c)[spec.children[binding.member].profile.appearance.parts[binding.textOverride].binds.text];instance.setProperties({[property]:binding.inputs.children});}return instance;}catch(error){instance.remove();throw error;}},
     async read(c) {
       await verify();
       if (!c.board) return null;
       const set = c.components[c.B.root], single = c.parent.appearance.axes?.length === 0;
       const roots = single ? [set] : set.children, proxies = [], references = Object.create(null);
       for (const root of roots) {
+        const key=root.getSharedPluginData(ns,'variant'),bindings=group(key);if(!bindings)fail('parent-variant');
         const instances = [], facts = Object.create(null);
-        for (const part of Object.keys(spec.bindings)) {
-          const found = root.findAll(n => {if(n.getSharedPluginData(ns,'part')!==part)return false;for(let p=n.parent;p&&p!==root;p=p.parent)if(p.type==='INSTANCE'&&Object.hasOwn(spec.bindings,p.getSharedPluginData(ns,'part')))return false;return true;});
+        for (const part of Object.keys(bindings)) {
+          const found = root.findAll(n => {if(n.getSharedPluginData(ns,'part')!==part)return false;for(let p=n.parent;p&&p!==root;p=p.parent)if(p.type==='INSTANCE'&&Object.hasOwn(bindings,p.getSharedPluginData(ns,'part')))return false;return true;});
           if (found.length !== 1) fail('occurrence-count');
-          facts[part] = await inspect(part, found[0]); instances.push(found[0]);
+          facts[part] = await inspect(part, found[0],key); instances.push(found[0]);
         }
         envelope(root,c,instances);
         const owned = node => { for (let p = node.parent; p && p !== root; p = p.parent) if (instances.includes(p)) return false; return true; };

@@ -28,8 +28,8 @@ export async function runRoundtrip(
     flags[key] = args[i + 1];
   }
   assert(
-    ["inspect", "start", "accept", "read", "review", "apply", "refresh", "status", "sync", "discard", "review-source", "apply-source"].includes(action),
-    "roundtrip action: inspect | start | sync | accept | read | review | apply | review-source | apply-source | refresh | status | discard",
+    ["inspect", "start", "prepare", "accept", "read", "review", "apply", "refresh", "status", "sync", "discard", "review-source", "apply-source"].includes(action),
+    "roundtrip action: inspect | start | prepare | sync | accept | read | review | apply | review-source | apply-source | refresh | status | discard",
   );
   if (action === "inspect") {
     assert(flags.profile, "--profile required");
@@ -78,7 +78,7 @@ export async function runRoundtrip(
       if(existsSync(stateFile)){const previous=json(stateFile);same(previous.reference,reference,'reference-epoch-changed');same(previous.profile,state.profile,'reference-profile-changed');same(previous.root,state.root,'reference-root-changed');}
       state.reference=reference;
       if(action==='start'){state.stage='reference-starting';assert(!existsSync(path.join(dir,'figma.js')),'reference-session-has-native-program');}
-      else {checkReferenceCapture(state,dir,referenceEpoch);assert(['status','read','review','accept','sync','discard'].includes(action),'component-reference-update-not-supported');}
+      else {checkReferenceCapture(state,dir,referenceEpoch);assert(['status','prepare','read','review','accept','sync','discard'].includes(action),'component-reference-update-not-supported');}
     }
     if (action === "start") saveState(stateFile, state);
     const P = state.profile,
@@ -89,6 +89,12 @@ export async function runRoundtrip(
       writeFileSync(file, emitSystem(B, { ...target, referenceEpoch, ...(state.sourceUpdate ? {sourceDelta:state.sourceUpdate} : {}), ...options }));
       return file;
     };
+    if(action==='prepare'){
+      assert(referenceEpoch&&state.stage==='reference-captured'&&!state.native,'no captured reference to prepare');
+      const code=emitSystem(state.bundle,{...target,referenceEpoch,action:'create'}),program=path.join(dir,'figma.js');
+      state.stage='awaiting-figma';saveState(stateFile,state);save(path.join(dir,'bundle.json'),state.bundle);writeFileSync(program,code);
+      log({status:'awaiting-figma',program,session:dir});return 0;
+    }
     if (action === "review-source") {
       log(await reviewSource(dir,state,captureSource,reader ?? (await import(new URL("./storybook-reader.js", import.meta.url).href))));return 0;
     }
@@ -265,7 +271,7 @@ export async function runRoundtrip(
       if(referenceEpoch){
         referenceEpoch.verify();state.inputs=json(path.join(dir,'capture','source-inputs.json'));state.bundle=B;state.stage='reference-captured';
         checkReferenceCapture(state,dir,referenceEpoch);
-        if(B.references.variantBindings){saveState(stateFile,state);committed=true;log({status:'reference-captured',native:'component-reference-mapped-native-not-supported',session:dir});return 0;}
+        saveState(stateFile,state);committed=true;
       }
       if (action !== "start") {
         const before = bundle().components[B.root].appearance,
@@ -311,7 +317,7 @@ export async function runRoundtrip(
       });
       return 0;
     } catch (error) {
-      if (committed) throw Error("session committed; retry sync to regenerate artifacts: " + error.message);
+      if (committed) throw Error((state.stage==='reference-captured'?"source captured; retry prepare: ":"session committed; retry sync to regenerate artifacts: ") + error.message);
       const failures = restore();
       if (failures.length)
         throw new AggregateError(

@@ -8,7 +8,7 @@ import {inspectProfile} from '../src/roundtrip/profile.mjs';
 import {authoredFixture} from './roundtrip-fixture.mjs';
 import {createFigmaMock} from '../../../scripts/plugin-engine-mock-figma.mjs';
 
-for(const standalone of [false,true])test('fixed references preserve ownership and refuse drift; standalone child='+standalone, async t => {
+for(const fixedKey of ['default','constructor','toString'])for(const standalone of [false,true])test('fixed references preserve ownership and refuse drift; standalone child='+standalone+' key='+fixedKey, async t => {
   const f=authoredFixture(t); delete f.P.component.behaviorContract;
   if(standalone){f.P.appearance.axes=[];f.P.appearance.variants=[{key:'default',axes:{},props:{label:'Caption'}}];}
   const child=inspectProfile(f.P,f.dir);child.components[child.root].appearance=f.P.appearance;delete f.P.appearance.parts.box;child.system.tokens=f.B.system.tokens;f.P.appearance.parts.root.styles.fill={base:{value:'#123456',token:'component'}};seal(child);
@@ -24,7 +24,7 @@ for(const standalone of [false,true])test('fixed references preserve ownership a
   // Live instances inherit root plugin data and expose variantProperties; this older mock only models sublayer inheritance.
   const nativeCreate=main.createInstance;main.createInstance=function(){const n=nativeCreate.call(this);n._shared=new Map(this._shared);const a=[this,...this.findAll()],b=[n,...n.findAll()];for(let i=0;i<a.length;i++){b[i].strokesIncludedInLayout=a[i].strokesIncludedInLayout;b[i].layoutSizingHorizontal=a[i].layoutSizingHorizontal;b[i].layoutSizingVertical=a[i].layoutSizingVertical;}Object.defineProperty(n,'variantProperties',{get:()=>this.variantProperties});return n;};
   const parent=structuredClone(child),contract=parent.components[child.root];delete parent.components[child.root];parent.root='parent';parent.components.parent=contract;contract.id='parent';contract.name='Parent';
-  contract.appearance.axes=[];contract.appearance.props=[];contract.appearance.variants=[{key:'default',axes:{}}];
+  contract.appearance.axes=[];contract.appearance.props=[];contract.appearance.variants=[{key:fixedKey,axes:{}}];
   const part=structuredClone(contract.appearance.parts.root);contract.appearance.parts={root:part,first:{...structuredClone(part),parent:'root',order:0},second:{...structuredClone(part),parent:'root',order:1}};
   for(const id of ['first','second'])for(const cell of Object.values(contract.appearance.parts[id].styles))delete cell.base.token;
   contract.requires=[{id:child.root,revision:child.components[child.root].revision}];seal(parent);
@@ -37,7 +37,7 @@ for(const standalone of [false,true])test('fixed references preserve ownership a
   const program=emitSystem(parent,options);assert.equal(program,emitSystem(parent,options));
   const result=await run(program),set=root.findOne(n=>n.id===result.snapshot.parent.id),instances=set.findAll(n=>n.type==='INSTANCE');
   assert.equal(instances.length,2);assert(instances.every(n=>n._mainComponent.id===main.id));
-  assert.equal(result.snapshot.references.default.first.main,result.snapshot.references.default.second.main);
+  assert.equal(result.snapshot.references[fixedKey].first.main,result.snapshot.references[fixedKey].second.main);
   assert.equal((await run(program)).status,'unchanged');assert.equal(JSON.stringify(await run(emitSystem(child,{...target,action:'read'}))),original);
   const read=()=>run(emitSystem(parent,{...options,action:'read'}));
   const first=instances[0],width=first.width;Object.defineProperty(first,'width',{configurable:true,get:()=>width+1});await assert.rejects(read(),/subtree-changed/);delete first.width;

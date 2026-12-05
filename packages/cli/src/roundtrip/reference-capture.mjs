@@ -109,11 +109,11 @@ export function checkReferenceCapture(state,dir,epoch){
 }
 
 export function verifyNativeReferences(bundle,native,epoch){
-  assert(!epoch.resolution.variantBindings,'component-reference-mapped-native-not-supported');
+  const groups=referenceGroups(epoch.resolution,bundle.components[bundle.root].appearance.variants);
   epoch.verify();
   const expected=Object.fromEntries(bundle.components[bundle.root].appearance.variants.map(v=>{
     const found=native.variants.find(n=>n.key===v.key);assert(found,'reference-native-variant-missing');
-    return [v.key,Object.fromEntries(Object.entries(epoch.resolution.bindings).map(([part,b])=>{
+    return [v.key,Object.fromEntries(Object.entries(epoch.resolution.variantBindings?groups[v.key]:groups['*']).map(([part,b])=>{
       const id=found.parts[part]?.id;assert(typeof id==='string'&&id&&id!==b.mainId,'reference-native-instance-id');
       return [part,{id,main:b.mainId,member:b.member,key:b.key,inputs:b.inputs}];
     }))];
