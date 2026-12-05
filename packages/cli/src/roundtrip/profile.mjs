@@ -78,6 +78,7 @@ export function inspectProfile(P, root) {
     assert(P.appearance.variants.some(v => matches(v, c)), 'profile condition matches no variant');
   };
   for (const [id, p] of Object.entries(P.appearance.parts ?? {})) {
+    assert(p.textMeasurement===undefined||p.textMeasurement==='single-line'&&p.textNode===true&&p.kind==='text'&&p.sizing?.length===2&&p.sizing.every(x=>x==='hug')&&P.appearance.parts[p.parent]?.kind==='frame','invalid measured text declaration: '+id);
     if(P.capture.storyOwnership&&p.textNode)assert(p.textNode===true&&p.kind==='text'&&Array.isArray(p.sizing)&&p.sizing.length===2&&p.sizing.every(x=>x==='hug'),'invalid story text node: '+id);
     assert(p.fieldBox===undefined||p.fieldBox===true&&p.kind==='frame'&&p.element==='input'&&!p.assetContainer&&!p.leafBox&&!p.textNode,'invalid native field box: '+id);
     assert(p.fieldPlaceholder===undefined||p.fieldPlaceholder===true&&p.kind==='text'&&p.element==='input::placeholder'&&!p.textNode&&!p.presentWhen&&p.sizing?.every(s=>s==='hug'),'invalid native field placeholder: '+id);

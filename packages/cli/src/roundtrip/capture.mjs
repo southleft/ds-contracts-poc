@@ -54,6 +54,31 @@ export async function sampleDeclaredSpin(selectors) {
 }
 
 export function observe({ P, variant, fields = {}, ownership }) {
+  function measureText(node) {
+    const fail = reason => { throw Error('measured-text-' + reason); };
+    if (node.childNodes.length !== 1 || node.firstChild.nodeType !== 3 || !/^\S+(?: \S+)*$/u.test(node.textContent)) fail('ownership');
+    const s = getComputedStyle(node), range = document.createRange(); range.selectNodeContents(node.firstChild);
+    const rects = [...range.getClientRects()], r = range.getBoundingClientRect(), box = node.getBoundingClientRect();
+    const typography = {fontStyle:'normal',fontSizeAdjust:'none',textEmphasisStyle:'none',textRendering:'auto',wordSpacing:'0px',textIndent:'0px',direction:'ltr',webkitTextStrokeWidth:'0px',fontVariantCaps:'normal',fontVariantLigatures:'normal',fontVariantNumeric:'normal',fontVariantEastAsian:'normal',fontVariantPosition:'normal',fontVariantAlternates:'normal',fontFeatureSettings:'normal',fontVariationSettings:'normal',fontStretch:'100%',fontKerning:'auto',fontOpticalSizing:'auto',textTransform:'none',writingMode:'horizontal-tb',textOrientation:'mixed'};
+    for (const [key,value] of Object.entries(typography)) if (s[key] !== value) fail('typography-' + key);
+    if (!['normal','isolate'].includes(s.unicodeBidi)) fail('bidi');
+    if (s.webkitTextFillColor !== s.color || !['normal','nowrap'].includes(s.whiteSpace) || !['left','start'].includes(s.textAlign)) fail('typography');
+    if (!['flex','inline-flex'].includes(s.display) || s.flexDirection !== 'row' || s.flexWrap !== 'nowrap' || !['normal','start','flex-start','center'].includes(s.justifyContent) || !['normal','stretch','start','flex-start','center'].includes(s.alignItems)) fail('layout');
+    for (let ancestor = node; ancestor; ancestor = ancestor.parentElement) {
+      const a = getComputedStyle(ancestor);
+      if (a.opacity !== '1' || a.clip !== 'auto' || a.textDecorationLine !== 'none' || a.visibility !== 'visible' || a.zoom !== '1' || a.mixBlendMode !== 'normal' || ancestor.getAnimations().length || a.overflowX !== 'visible' || a.overflowY !== 'visible' || /paint|strict|content/.test(a.contain) || ['transform','translate','rotate','scale','perspective','filter','backdropFilter','clipPath','maskImage','offsetPath'].some(k => a[k] !== 'none')) fail('clipped-or-transformed');
+    }
+    if (!['static','relative'].includes(s.position) || Number(s.order) !== 0 || ['top','right','bottom','left'].some(k=>s[k]!=='auto'&&parseFloat(s[k])!==0) || ['marginTop','marginRight','marginBottom','marginLeft'].some(k=>parseFloat(s[k])!==0)) fail('placement');
+    if (['::before','::after'].some(p => !['none','normal'].includes(getComputedStyle(node,p).content))) fail('pseudo');
+    if (rects.length !== 1 || [r,box].some(b => !['x','y','width','height'].every(k=>Number.isFinite(b[k])) || b.width <= 0 || b.height <= 0)) fail('single-line');
+    const edges = ['Top','Right','Bottom','Left'].map(side => parseFloat(s['padding'+side]) + parseFloat(s['border'+side+'Width']));
+    if (!edges.every(v=>Number.isFinite(v) && v >= 0)) fail('edges');
+    const width = box.width-edges[1]-edges[3], height = box.height-edges[0]-edges[2], line = s.lineHeight === 'normal' ? r.height : parseFloat(s.lineHeight);
+    if (!Number.isFinite(line) || line <= 0 || Math.abs(height-line) > .01 || r.width > width+.01) fail('line-box');
+    const x = box.x+edges[3]+(s.justifyContent==='center'?(width-r.width)/2:0), y = box.y+edges[0]+(height-r.height)/2;
+    if (Math.abs(r.x-x) > .01 || Math.abs(r.y-y) > .01) fail('origin');
+    return {text:node.textContent,width:r.width,height:line,whiteSpace:s.whiteSpace};
+  }
   const num = (s) => parseFloat(s) || 0,
     color = (s) => {
       if (!/^rgba?\([\d\s.,]+\)$/.test(s)) throw Error("unsupported computed color: " + s);
@@ -81,6 +106,7 @@ export function observe({ P, variant, fields = {}, ownership }) {
     if (matches.length !== 1) throw Error("ambiguous part: " + id);
     const n = matches[0];
     let s = getComputedStyle(n);
+    const measured = p.textMeasurement === "single-line" ? measureText(n) : undefined;
     let r = n.getBoundingClientRect(),
       text = n.textContent;
     if(p.fieldPlaceholder){const f=fields[id];if(!f||!(n instanceof HTMLInputElement)||n.value||n.placeholder!==f.text||n.disabled!==f.disabled||n.required!==f.required||["x","y","width","height"].some(k=>r[k]!==f.host[k])||f.styles.fontStyle!=="normal")throw Error("native field changed during observation: "+id);r=f.range;text=f.text;s=f.styles;}
@@ -88,7 +114,7 @@ export function observe({ P, variant, fields = {}, ownership }) {
       if (
         document.querySelector(P.appearance.parts[p.parent]?.selector) !== n ||
         p.sizing[0] !== "hug" ||
-        (s.whiteSpace !== "nowrap" && !(P.capture.storyOwnership==='declared-parts'&&ownership?.measurements[id]))
+        (s.whiteSpace !== "nowrap" && !measured && !(P.capture.storyOwnership==='declared-parts'&&ownership?.measurements[id]))
       )
         throw Error("unsupported text-node ownership: " + id);
       const nodes = [...n.childNodes].filter((x) => x.nodeType === 3 && x.textContent.trim());
@@ -104,7 +130,7 @@ export function observe({ P, variant, fields = {}, ownership }) {
       visible: s.display !== "none",
       opacity: p.textNode ? 1 : num(s.opacity),
       width: r.width,
-      height: p.textNode ? ownership?.measurements[id]?.height ?? num(s.lineHeight) : r.height,
+      height: p.textNode ? measured?.height ?? ownership?.measurements[id]?.height ?? num(s.lineHeight) : r.height,
       "width-sizing": p.sizing[0],
       "height-sizing": p.sizing[1],
     };
@@ -124,7 +150,7 @@ export function observe({ P, variant, fields = {}, ownership }) {
         "font-style": P.capture.font.styles[s.fontWeight],
         "font-weight": num(s.fontWeight),
         "font-size": num(s.fontSize),
-        "line-height": s.lineHeight === "normal" ? r.height : num(s.lineHeight),
+        "line-height": measured?.height ?? (s.lineHeight === "normal" ? r.height : num(s.lineHeight)),
         "letter-spacing": num(s.letterSpacing),
         color: color(s.color),
         "text-align": s.textAlign === "center" ? "center" : "left",
