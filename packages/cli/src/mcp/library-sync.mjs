@@ -1,3 +1,4 @@
+import {operationSourceTransition,sourceTransitionContext,sourceTransitionBaseline} from '../roundtrip/source-transition.mjs';
 import {createLibraryExecution} from './library-execution.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -90,7 +91,7 @@ export function createLibrarySync(config,registration,createExecutor){
    const baselines={};for(const id of planned.order.filter(id=>Object.keys(initial.plan.members.find(m=>m.id===id).references??{}).length)){
     const prior=[...s.epochs].reverse().find(e=>e.review.order.includes(id)),registration=prior?syncRegistration(initial,prior):initial;
     const previous=createLibraryExecution(config,()=>registration,()=>{throw Error('baseline-must-not-dispatch');},undefined,prior?{key:'sync-'+prior.operation,sync:true}:{});
-    try{baselines[id]=previous.baseline(id);}finally{void previous.close();}
+    try{baselines[id]=previous.baseline(id);const session=path.join(directory,id),op=json(path.join(session,'mcp-operation.json'));if(op.sourceTransition){const context=sourceTransitionContext(config.root,session,hash(read(path.join(directory,id+'.json'))),config.cli);operationSourceTransition(session,op,context);const pending=sourceTransitionBaseline(session,op.sourceTransition,context);assert(canonical(pending.state)===canonical(baselines[id].state)&&pending.sha256===baselines[id].sha256,'source-transition-baseline-changed');baselines[id]=pending;}}finally{void previous.close();}
    }if(Object.keys(baselines).length)review.baselines=baselines;
    draft={operation,review,digest:hash(canonical(review)),complete:false};return {status:'library-sync-review',operation,digest:draft.digest,changes:review.changes,order:review.order,externalDependencies:review.externalDependencies,next:'Review affected readers, then sync_library with this exact operation and digest.'};
   },

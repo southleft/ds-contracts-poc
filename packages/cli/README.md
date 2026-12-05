@@ -429,9 +429,14 @@ in the parent capture. Native create/read preserves those selections as instance
 exact accepted child mains. Literal text uses the declared Figma TEXT property and must
 fit without changing typography, transforms, bindings or other child content. A sealed
 library token review can refresh inherited paint through these exact mapped selections;
-it retains instance IDs, child mains and literal text. Changed selections, geometry,
-typography and parent source writeback remain refused. Interrupted parent refresh resumes
-its saved operation without repeating a successful child update.
+it retains instance IDs, child mains and literal text. Changed selections, geometry
+and typography remain refused. `library_component` can review and apply one owned color
+file from the parent canvas back to its original source. It re-reads before applying,
+preserves the accepted capture, and reports `source-written-sync-required`; review and
+finish `sync_library` to refresh affected children before the parent. Interrupted source
+writes recover only their exact sealed bytes and dead CLI lock; unknown writes refuse.
+Parent refresh retains the reviewed canvas precondition and does not repeat a successful
+child update. Geometry edits, multiple source files and new caller APIs remain unsupported.
 If native admission refuses, the session retains `reference-captured` without a native
 handoff. `roundtrip prepare --session <dir>` retries that saved capture without rendering
 again. Once preparation commits `awaiting-figma`, an interrupted artifact write recovers

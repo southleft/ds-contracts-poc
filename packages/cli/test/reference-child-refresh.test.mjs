@@ -1,3 +1,4 @@
+import {epochFixture} from './reference-fixture.mjs';
 import {acquireSession} from '../src/mcp/lease.mjs';
 import {createLibrarySession} from '../src/mcp/library-session.mjs';
 import {createLibrarySync,readSyncRegistration} from '../src/mcp/library-sync.mjs';
@@ -6,38 +7,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
-import {createHash} from 'node:crypto';
 import {hash,canonical} from '../src/roundtrip/surface.mjs';
-import {canonical as planJSON} from '../src/mcp/library-plan.mjs';
 import {createLibraryExecution,runtimePins} from '../src/mcp/library-execution.mjs';
 import {resolveReferences,saveReferences} from '../src/mcp/component-references.mjs';
 import {readReferenceEpoch} from '../src/roundtrip/reference-capture.mjs';
 import {runRoundtrip} from '../src/roundtrip/index.mjs';
-function epochFixture(t,part='occurrence',refresh=false,mapped=false,prepareCLI=false){
- const base=fileURLToPath(new URL('../../../private/reference-capture-tests/',import.meta.url));fs.mkdirSync(base,{recursive:true});const root=fs.mkdtempSync(path.join(base,'run-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
- const directory=path.join(root,'saved.library'),childDir=path.join(directory,'child'),cli=path.join(root,'runtime/cli.js'),out=path.join(directory,'parent');fs.mkdirSync(path.dirname(cli),{recursive:true});fs.mkdirSync(childDir+'/capture',{recursive:true});fs.writeFileSync(cli,prepareCLI?`import {register} from 'tsx/esm/api';register();const {runRoundtrip}=await import(${JSON.stringify(new URL('../src/roundtrip/index.mjs',import.meta.url).href)});process.exitCode=await runRoundtrip(process.argv.slice(3),{cli:process.argv[1],reader:{}});`:'import('+JSON.stringify(new URL('./mcp-child-fixture.mjs',import.meta.url).href)+');');fs.writeFileSync(root+'/child.js','original child');
- const pin=file=>({file,resolvedFile:file,sha256:createHash('sha256').update(fs.readFileSync(file)).digest('hex')}),write=(file,v)=>fs.writeFileSync(file,canonical(v));
- const profile={component:{id:'child',export:'Child'},source:'child.js',system:{id:'system'},figma:{fileKey:'file',page:'Page',prefix:'child'},dependencies:{},instances:{},tokens:{},capture:{props:{children:'AB'}},appearance:{axes:[],props:[{prop:'children',type:'text'}],parts:{root:{kind:'frame',selector:'#subject > span'}},variants:[{key:'default',axes:{},props:{children:'AB'}}]}};
- if(mapped){profile.appearance.props[0].name='Label';profile.appearance.parts.label={kind:'text',parent:'root',selector:'#subject > span',textNode:true,sizing:['hug','hug'],binds:{text:'Label'}};}
- const child={id:'child',profile,requires:[],inspection:{registrationFiles:[pin(root+'/child.js')]}},P=structuredClone(profile);P.component.id='parent';P.source='parent.js';fs.writeFileSync(root+'/parent.js','original parent');Object.defineProperty(P.appearance.parts,part,{value:{kind:'frame',parent:'root',selector:'#subject > article > span'},enumerable:true});
- if(refresh){profile.tokens={ink:{file:'child.js',tier:'semantic'}};P.tokens={own:{file:'parent.js',tier:'semantic'},ink:{file:'child.js',tier:'semantic'}};}
- const parent={id:'parent',profile:P,requires:['child'],references:{[part]:{id:'child',text:'AB'}},inspection:{registrationFiles:[...child.inspection.registrationFiles,pin(root+'/parent.js')]}},plan={root,session:root+'/saved',order:['child','parent'],members:[child,parent]};
- if(mapped)parent.references[part].text='Name';
- plan.inputReaders=Object.fromEntries(parent.inspection.registrationFiles.map(p=>[p.file,p.file.endsWith('/child.js')?['child','parent']:['parent']]));
- const registration={digest:hash(planJSON(plan)),plan};fs.writeFileSync(directory+'/library.json',planJSON(registration));for(const m of plan.members)fs.writeFileSync(directory+'/'+m.id+'.json',planJSON(m.profile));
- const capture={variants:[{key:'default',axes:{},parts:{root:{styles:{width:24},tokens:{}}}}],assets:{}},html='<html>original child</html>';
- const state={version:1,stage:'ready',root,profile,inputs:[pin(root+'/child.js')],native:{board:'board',parent:{id:'set'},variants:[{key:'default',axes:{},id:'main'}]},bundle:{root:'child',system:{revision:'child-system'},components:{child:{revision:'child-revision',appearance:{sources:{code:{pairing:{sha256:hash(profile)},sha256:hash(capture),previewSha256:hash(html)}}}}}}};
- state.bundle.system={id:'system',tokens:{},revision:'child-system'};Object.assign(state.bundle.components.child,{id:'child',requires:[],instances:{},systemRef:{id:'system',revision:'child-system'}});Object.assign(state.bundle.components.child.appearance,{contract:'0.3',component:{name:'Fixture',slug:'fixture'},axes:[],props:[],variants:[{key:'default',axes:{}}],parts:{root:{kind:'frame',parent:null,styles:{layout:{base:{value:'row'}}}}}});
- state.native.variants[0].parts={label:{id:'child-label',styles:{text:'AB',color:'#123456',width:24},tokens:{}}};capture.variants[0].parts.label={styles:{text:'AB',color:'#123456',width:24},tokens:{}};state.bundle.components.child.appearance.sources.code.sha256=hash(capture);write(childDir+'/session.json',state);write(childDir+'/capture/capture.json',capture);fs.writeFileSync(childDir+'/capture/preview.html',html);
- const code='native acceptance',codeSha256=hash(code),operationId='accepted';write(childDir+'/mcp-operation.json',{phase:'complete',action:'accept',operationId,code,codeSha256,fileKey:'file',profileHash:pin(directory+'/child.json').sha256,before:{...state,stage:'awaiting-figma'},native:state.native});write(childDir+'/mcp-dispatch.json',{phase:'result-saved',operationId,codeSha256,result:{fileKey:'file',value:state.native}});
- const acceptance={operation:JSON.parse(fs.readFileSync(childDir+'/mcp-operation.json')),dispatch:JSON.parse(fs.readFileSync(childDir+'/mcp-dispatch.json'))};write(childDir+'/.acceptance-'+createHash('sha256').update(fs.readFileSync(childDir+'/session.json')).digest('hex')+'.json',acceptance);
- const config={root,session:root+'/saved',cli},execution=createLibraryExecution(config,()=>registration,()=>{throw Error('dispatch forbidden');});
- const R=resolveReferences({root,directory,registration,memberId:'parent',runtime:runtimePins(config),accepted:id=>execution.accepted(id)}),file=saveReferences(directory,R);write(root+'/profile.json',P);
- return {root,directory,childDir,cli,out,P,R,file,write,execution,args:['start','--root',root,'--profile',root+'/profile.json','--out',out,'--references',file]};
-}
+
 test('new accepted child receipt reconstructs sealed mapped parent refresh and recovers without recapture',async t=>{
- const f=epochFixture(t,'occurrence',true,true);t.after(()=>f.execution.close());const config={root:f.root,session:f.directory.slice(0,-8),cli:f.cli,runtime:Object.keys(runtimePins({cli:f.cli}))},registration=()=>JSON.parse(fs.readFileSync(f.directory+'/library.json'));
+ const f=epochFixture(t,'occurrence',true,true,false,{childPaint:true});t.after(()=>f.execution.close());const config={root:f.root,session:f.directory.slice(0,-8),cli:f.cli,runtime:Object.keys(runtimePins({cli:f.cli}))},registration=()=>JSON.parse(fs.readFileSync(f.directory+'/library.json'));
  let captures=0,fail=false,drift=false,late=false,latestChild=false;const captureSource=async(P,root,out,reader,{referenceEpoch:e})=>{
   captures++;if(latestChild){assert.equal(e.resolution.children.child.contractRevision,'child-revision-new');assert.equal(e.variantChildren.default.occurrence.expected.parts.label.styles.color,'#abcdef');assert.equal(e.nativeChildren.child.native.variants[0].parts.label.styles.color,'#abcdef');}if(fail)throw Error('capture interrupted');fs.mkdirSync(out,{recursive:true});
   const captured={variants:[{key:'default',references:{epoch:e.resolution.digest}}]},preview='<html>parent</html>',bundle={contract:'system-aware/0.1',root:'parent',references:e.resolution,system:{id:'system',tokens:{},revision:'parent-system'},components:{parent:{id:'parent',systemRef:{id:'system',revision:'parent-system'},requires:[{id:'child',revision:e.resolution.children.child.contractRevision}],instances:{},appearance:{contract:'0.3',component:{name:'Parent',slug:'parent'},axes:[],props:[],variants:[{key:'default',axes:{}}],parts:{root:{kind:'frame',parent:null,styles:{layout:{base:{value:'row'}}}},occurrence:{kind:'frame',parent:'root',styles:{layout:{base:{value:drift?'column':'row'}}}}},sources:{code:{sha256:hash(captured),previewSha256:hash(preview)}}}}}};

@@ -1,3 +1,4 @@
+import {epochFixture} from './reference-fixture.mjs';
 import {createLibrarySession} from '../src/mcp/library-session.mjs';
 import {createLibrarySync,planEpoch,readSyncRegistration,syncRegistration} from '../src/mcp/library-sync.mjs';
 import {createAdapter} from '../src/mcp/adapter.mjs';
@@ -8,7 +9,6 @@ import {referenceWitness} from '../src/roundtrip/reference-selection.mjs';
 import vm from 'node:vm';
 import fs from 'node:fs';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {hash,canonical} from '../src/roundtrip/surface.mjs';
 import {canonical as planJSON} from '../src/mcp/library-plan.mjs';
@@ -41,28 +41,7 @@ test('forwardRef and memo use the exact exported wrapper, not function names',()
 test('stray host text and nested portals cannot masquerade as one root',()=>{const f=occurrenceFixture();f.fiber.child.sibling={tag:6,type:null,stateNode:{nodeType:3}};assert.throws(f.run,/root-not-single-element/);delete f.fiber.child.sibling;f.fiber.child.child={tag:4,child:{type:'span',stateNode:{}}};assert.throws(f.run,/portal-unsupported/);});
 test('different exported wrappers cannot both own the same DOM root',()=>{const f=occurrenceFixture(),Wrapper=()=>{};f.container.__reactContainer$test.stateNode.current.child={type:Wrapper,memoizedProps:{},child:f.fiber};f.declarations.wrapper={member:'wrapper',selector:'span',inputs:{}};assert.throws(()=>observeOccurrences(f.container,f.declarations,new Map([['avatar',f.Component],['wrapper',Wrapper]]),()=>[f.element]),/overlapping-dom-ownership/);});
 
-function epochFixture(t,part='occurrence',refresh=false,mapped=false,prepareCLI=false){
- const base=fileURLToPath(new URL('../../../private/reference-capture-tests/',import.meta.url));fs.mkdirSync(base,{recursive:true});const root=fs.mkdtempSync(path.join(base,'run-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
- const directory=path.join(root,'saved.library'),childDir=path.join(directory,'child'),cli=path.join(root,'runtime/cli.js'),out=path.join(directory,'parent');fs.mkdirSync(path.dirname(cli),{recursive:true});fs.mkdirSync(childDir+'/capture',{recursive:true});fs.writeFileSync(cli,prepareCLI?`import {register} from 'tsx/esm/api';register();const {runRoundtrip}=await import(${JSON.stringify(new URL('../src/roundtrip/index.mjs',import.meta.url).href)});process.exitCode=await runRoundtrip(process.argv.slice(3),{cli:process.argv[1],reader:{}});`:'import('+JSON.stringify(new URL('./mcp-child-fixture.mjs',import.meta.url).href)+');');fs.writeFileSync(root+'/child.js','original child');
- const pin=file=>({file,resolvedFile:file,sha256:createHash('sha256').update(fs.readFileSync(file)).digest('hex')}),write=(file,v)=>fs.writeFileSync(file,canonical(v));
- const profile={component:{id:'child',export:'Child'},source:'child.js',system:{id:'system'},figma:{fileKey:'file',page:'Page',prefix:'child'},dependencies:{},instances:{},tokens:{},capture:{props:{children:'AB'}},appearance:{axes:[],props:[{prop:'children',type:'text'}],parts:{root:{kind:'frame',selector:'#subject > span'}},variants:[{key:'default',axes:{},props:{children:'AB'}}]}};
- if(mapped){profile.appearance.props[0].name='Label';profile.appearance.parts.label={kind:'text',parent:'root',selector:'#subject > span',textNode:true,sizing:['hug','hug'],binds:{text:'Label'}};}
- const child={id:'child',profile,requires:[],inspection:{registrationFiles:[pin(root+'/child.js')]}},P=structuredClone(profile);P.component.id='parent';P.source='parent.js';fs.writeFileSync(root+'/parent.js','original parent');Object.defineProperty(P.appearance.parts,part,{value:{kind:'frame',parent:'root',selector:'#subject > article > span'},enumerable:true});
- if(refresh)P.tokens={own:{file:'parent.js',tier:'semantic'}};
- const parent={id:'parent',profile:P,requires:['child'],references:{[part]:{id:'child',text:'AB'}},inspection:{registrationFiles:[...child.inspection.registrationFiles,pin(root+'/parent.js')]}},plan={root,session:root+'/saved',order:['child','parent'],members:[child,parent]};
- if(mapped)parent.references[part].text='Name';
- plan.inputReaders=Object.fromEntries(parent.inspection.registrationFiles.map(p=>[p.file,p.file.endsWith('/child.js')?['child','parent']:['parent']]));
- const registration={digest:hash(planJSON(plan)),plan};fs.writeFileSync(directory+'/library.json',planJSON(registration));for(const m of plan.members)fs.writeFileSync(directory+'/'+m.id+'.json',planJSON(m.profile));
- const capture={variants:[{key:'default',axes:{},parts:{root:{styles:{width:24},tokens:{}}}}],assets:{}},html='<html>original child</html>';
- const state={version:1,stage:'ready',root,profile,inputs:[pin(root+'/child.js')],native:{board:'board',parent:{id:'set'},variants:[{key:'default',axes:{},id:'main'}]},bundle:{root:'child',system:{revision:'child-system'},components:{child:{revision:'child-revision',appearance:{sources:{code:{pairing:{sha256:hash(profile)},sha256:hash(capture),previewSha256:hash(html)}}}}}}};
- state.bundle.system={id:'system',tokens:{},revision:'child-system'};Object.assign(state.bundle.components.child,{id:'child',requires:[],instances:{},systemRef:{id:'system',revision:'child-system'}});Object.assign(state.bundle.components.child.appearance,{contract:'0.3',component:{name:'Fixture',slug:'fixture'},axes:[],props:[],variants:[{key:'default',axes:{}}],parts:{root:{kind:'frame',parent:null,styles:{layout:{base:{value:'row'}}}}}});
- write(childDir+'/session.json',state);write(childDir+'/capture/capture.json',capture);fs.writeFileSync(childDir+'/capture/preview.html',html);
- const code='native acceptance',codeSha256=hash(code),operationId='accepted';write(childDir+'/mcp-operation.json',{phase:'complete',action:'accept',operationId,code,codeSha256,fileKey:'file',profileHash:pin(directory+'/child.json').sha256,before:{...state,stage:'awaiting-figma'},native:state.native});write(childDir+'/mcp-dispatch.json',{phase:'result-saved',operationId,codeSha256,result:{fileKey:'file',value:state.native}});
- const acceptance={operation:JSON.parse(fs.readFileSync(childDir+'/mcp-operation.json')),dispatch:JSON.parse(fs.readFileSync(childDir+'/mcp-dispatch.json'))};write(childDir+'/.acceptance-'+createHash('sha256').update(fs.readFileSync(childDir+'/session.json')).digest('hex')+'.json',acceptance);
- const config={root,session:root+'/saved',cli},execution=createLibraryExecution(config,()=>registration,()=>{throw Error('dispatch forbidden');});
- const R=resolveReferences({root,directory,registration,memberId:'parent',runtime:runtimePins(config),accepted:id=>execution.accepted(id)}),file=saveReferences(directory,R);write(root+'/profile.json',P);
- return {root,directory,childDir,cli,out,P,R,file,write,execution,args:['start','--root',root,'--profile',root+'/profile.json','--out',out,'--references',file]};
-}
+
 test('capture admission reconstructs accepted child evidence; forged envelopes and late source edits refuse',async t=>{
  const f=epochFixture(t);t.after(()=>f.execution.close());const e=await readReferenceEpoch(f.file,f.P,f.root,f.cli);assert.equal(e.children.occurrence.expected.parts.root.styles.width,24);
  fs.mkdirSync(f.root+'/bin');fs.symlinkSync(f.cli,f.root+'/bin/ds-contracts');assert.equal((await readReferenceEpoch(f.file,f.P,f.root,f.root+'/bin/ds-contracts')).resolution.digest,f.R.digest);

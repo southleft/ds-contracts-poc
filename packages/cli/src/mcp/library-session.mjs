@@ -1,3 +1,4 @@
+import {hash} from '../roundtrip/surface.mjs';
 import {createLibrarySync,syncRegistration} from './library-sync.mjs';
 import {resolveReferences,saveReferences} from './component-references.mjs';
 import fs from 'node:fs';
@@ -34,6 +35,8 @@ export function createLibrarySession(config, registration, connect = figmaBacken
     async call(name,args) {
       if(busy)throw Error('library-operation-in-progress');const view=execution.status(),cleanup=fs.existsSync(path.join(config.session+'.library','.member-cleanup-required.json'))||Object.values(view.members).some(m=>m.status==='cleanup-required')||sync.cleanupRequired();
       if(name==='library_execution_status')return {...view,...(cleanup?{status:'cleanup-required',cleanupRequired:true}:{})};if(name==='library_sync_status')return sync.status(args.operation);if(cleanup)throw Error('library-cleanup-required');
+      const pendingSources=registration().plan.members.filter(m=>{const file=path.join(config.session+'.library',m.id,'mcp-operation.json');if(!fs.existsSync(file))return false;const op=JSON.parse(fs.readFileSync(file));return op.sourceTransition&&op.action==='preapply'&&hash(fs.readFileSync(path.join(config.session+'.library',m.id,'session.json'),'utf8'))===op.stateSha256;}).map(m=>m.id);
+      if(pendingSources.length&&!['review_library_sync','sync_library'].includes(name)&&!(name===memberTool.name&&['component_status','apply_component_changes'].includes(args.tool)&&pendingSources.includes(args.member)))throw Error('source-written-sync-required: recover the pending member apply, then review and finish library synchronization');
       busy=true;try{
         if(name==='review_library_sync')return sync.review(args.operation);if(name==='sync_library')return await sync.advance(args);
         if(sync.incomplete()&&!(name===memberTool.name&&['component_status','inspect_component'].includes(args.tool)))throw Error('library-sync-incomplete: finish the accepted epoch before other component operations');

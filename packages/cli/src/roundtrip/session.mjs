@@ -1,5 +1,5 @@
 import { fileHash } from "./files.mjs";
-import { readFileSync, writeFileSync, openSync, closeSync, renameSync, existsSync, unlinkSync } from "node:fs";
+import { readFileSync, writeFileSync, openSync, closeSync, fstatSync, renameSync, existsSync, unlinkSync } from "node:fs";
 import path from "node:path";
 import { canonical, hash } from "./surface.mjs";
 
@@ -72,5 +72,6 @@ export function acquireLock(file, onInterrupt = () => {}) {
   process.once("exit", release);
   process.once("SIGINT", interrupt);
   process.once("SIGTERM", terminate);
+  const stat=fstatSync(fd);Object.defineProperty(release,"sourceTransitionLock",{value:Object.freeze({file,pid:process.pid,dev:stat.dev,ino:stat.ino})});
   return release;
 }
