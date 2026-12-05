@@ -35,7 +35,7 @@ export function selectReference(reference,profile,allowText=false){
   for(const [name,value] of Object.entries(inputs)){
     const declaration=declarations.get(name);assert(declaration,'component-reference-unknown-prop: '+name);
     assert(['string','boolean'].includes(typeof value),'component-reference-literal-required');
-    assert(!(typeof value==='string'&&/^\{.+\}$/.test(value)&&name!=='children'),'component-reference-mapping-not-supported');
+    assert(!(typeof value==='string'&&/^\{.+\}$/.test(value)&&name!=='children'&&declaration.type!=='text'),'component-reference-mapping-not-supported');
     if(axes.includes(declaration))assert(declaration.values.some(v=>v.code===value),'component-reference-enum-value');
     else assert(typeof value===(declaration.type==='text'?'string':declaration.type==='boolean'?'boolean':'unsupported'),'component-reference-prop-type');
   }
@@ -51,7 +51,7 @@ export function selectReference(reference,profile,allowText=false){
   assert(Object.keys(effective).every(name=>Object.hasOwn(inputs,name)),'component-reference-captured-input-must-be-explicit');
   let textOverride;
   for(const [name,value] of Object.entries(inputs)){
-    if(allowText&&name==='children'&&Object.hasOwn(reference,'text')&&Object.hasOwn(effective,name)&&effective[name]!==value){textOverride=textReferencePart(profile);effective[name]=value;}
+    if(allowText&&(name==='children'?Object.hasOwn(reference,'text'):declarations.get(name)?.type==='text')&&Object.hasOwn(effective,name)&&effective[name]!==value){assert(!textOverride,'component-reference-multiple-text-overrides');textOverride=textReferencePart(profile,name);effective[name]=value;}
     assert(Object.hasOwn(effective,name)&&effective[name]===value,'component-reference-uncaptured-input: '+name);
   }
   return {key:variant.key,axes:variant.axes,inputs:effective,reference,...(textOverride?{textOverride}:{})};

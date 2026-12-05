@@ -1,6 +1,6 @@
 import {verifyStoryBundle} from './reference-capture.mjs';
 import {sourceTransitionNative} from './source-transition.mjs';
-import {textInvariants} from './reference-text.mjs';
+import {textInvariants,referenceTextValue} from './reference-text.mjs';
 import assert from 'node:assert/strict';
 import {referenceGroups} from './reference-selection.mjs';
 import {borrowedNative} from './reference-native.mjs';
@@ -16,7 +16,7 @@ import { canonical } from "./surface.mjs";
 import { makePlan } from "./surface.mjs";
 import { resolveBundle } from "./model.mjs";
 import { authoredBehavior } from './authored-behavior.mjs';
-export async function runtime(R, figma, read = readNative, patch = patchNative, value = tokenValue, geometry = gapGeometry, sourcePatch = radiusPatch, instanceColor = instancePaint, outline = outlineFrame, componentFor = instanceComponent, borrowed = borrowedNative, textGuard = textInvariants) {
+export async function runtime(R, figma, read = readNative, patch = patchNative, value = tokenValue, geometry = gapGeometry, sourcePatch = radiusPatch, instanceColor = instancePaint, outline = outlineFrame, componentFor = instanceComponent, borrowed = borrowedNative, textGuard = textInvariants, textValue = referenceTextValue) {
   if (figma.fileKey !== R.fileKey) throw Error("wrong target file");
   if(R.tokenLineage!==undefined&&typeof R.tokenLineage!=='boolean')throw Error('invalid figma.tokenLineage');
   if(R.tokenLineage)for(const [id,t] of Object.entries(R.bundle.system.tokens)) {
@@ -28,7 +28,7 @@ export async function runtime(R, figma, read = readNative, patch = patchNative, 
   figma.skipInvisibleInstanceChildren = false;
   try {
     if (R.references && !['create','read'].includes(R.action) && !(R.action==='patch'&&R.referenceRefresh)) throw Error('component-reference-update-not-supported');
-    const reference = R.references ? await borrowed(R.references,figma,(request,reader)=>runtime(request,figma,reader,patch,value,geometry,sourcePatch,instanceColor,outline,componentFor,borrowed,textGuard),read,textGuard) : null;
+    const reference = R.references ? await borrowed(R.references,figma,(request,reader)=>runtime(request,figma,reader,patch,value,geometry,sourcePatch,instanceColor,outline,componentFor,borrowed,textGuard,textValue),read,textGuard,textValue) : null;
     const B = R.bundle,
       stable = (x) =>
         JSON.stringify(x, (_, v) =>
@@ -350,5 +350,5 @@ function request(bundle, options) {
 }
 export function emitSystem(bundle, options) {
   if(options?.referenceEpoch?.storyOwnership||Object.values(bundle.components).some(c=>c.appearance?.sources?.code?.storybook?.export!==undefined))verifyStoryBundle(bundle,options?.referenceEpoch);
-  return `return (${runtime.toString()})(${canonical(request(bundle,options))},figma,(${readNative.toString()}),(${patchNative.toString()}),(${tokenValue.toString()}),(${gapGeometry.toString()}),(${radiusPatch.toString()}),(${instancePaint.toString()}),(${outlineFrame.toString()}),(${instanceComponent.toString()}),(${borrowedNative.toString()}),(${textInvariants.toString()}));\n`;
+  return `return (${runtime.toString()})(${canonical(request(bundle,options))},figma,(${readNative.toString()}),(${patchNative.toString()}),(${tokenValue.toString()}),(${gapGeometry.toString()}),(${radiusPatch.toString()}),(${instancePaint.toString()}),(${outlineFrame.toString()}),(${instanceComponent.toString()}),(${borrowedNative.toString()}),(${textInvariants.toString()}),(${referenceTextValue.toString()}));\n`;
 }

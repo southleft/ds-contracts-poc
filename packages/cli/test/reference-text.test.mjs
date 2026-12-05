@@ -11,11 +11,16 @@ function fixture(){
    getStyledTextSegments(fields){return [{characters:this.characters,start:0,end:this.characters.length,...Object.fromEntries(fields.map(k=>[k,k==='listOptions'?{type:'NONE'}:k==='indentation'?0:this[k]]))}];}},'label');
  const main=root(),original=makeText(main);main.findAll=()=>[original];main.parent={type:'FRAME'};
  const instance=metadata({...root(),id:'instance',type:'INSTANCE',name:'reference',scaleFactor:1,relativeTransform:[[1,0,300],[0,1,200]],overrides:[{id:'instance',overriddenFields:['name','pluginData']}]},'reference'),text=makeText(instance);text.characters='Name';instance.findAll=()=>[text];
- const owner={type:'COMPONENT_SET',componentPropertyDefinitions:{[key]:{type:'TEXT',defaultValue:'Header'}}},profile={appearance:{parts:{label:{kind:'text',textNode:true,binds:{text:'Label'}}}}},binding={part:'reference',textOverride:'label',inputs:{children:'Name'}};
+ const owner={type:'COMPONENT_SET',componentPropertyDefinitions:{[key]:{type:'TEXT',defaultValue:'Header'}}},profile={appearance:{props:[{name:'Label',prop:'children',type:'text'}],parts:{label:{kind:'text',textNode:true,binds:{text:'Label'}}}}},binding={part:'reference',textOverride:'label',inputs:{children:'Name'}};
  return {main,original,instance,text,owner,binding,profile,run:()=>textInvariants(instance,main,binding,profile,stable,owner)};
 }
 test('exact literal retains font/geometry with independent root placement and validated property owner',()=>{
  const f=fixture();assert.deepEqual(f.run(),{part:'label',property:'Label#1:2',text:'Name',width:40,height:17});f.owner.type='COMPONENT';assert.equal(f.main.parent.type,'FRAME');assert.equal(f.run().text,'Name');
+});
+test('native text comes from its unique declared prop, with no children fallback',()=>{
+ const f=fixture();f.profile.appearance.props[0].prop='caption';f.binding.inputs={caption:'Name',children:'Wrong'};assert.equal(f.run().text,'Name');
+ for(const value of [undefined,null,false,0]){f.binding.inputs.caption=value;assert.throws(f.run,/input-property/);}delete f.binding.inputs.caption;assert.throws(f.run,/input-property/);f.binding.inputs.caption='Name';
+ f.profile.appearance.props.push({name:'Label',prop:'other',type:'text'});assert.throws(f.run,/input-property/);f.profile.appearance.props.pop();f.profile.appearance.axes=[{prop:'caption'}];assert.throws(f.run,/input-property/);
 });
 for(const [name,change,reason]of [
  ['invisible target',f=>f.text.visible=false,/unsupported-format/],

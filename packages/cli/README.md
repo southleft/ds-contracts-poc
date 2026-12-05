@@ -414,17 +414,22 @@ the previous parent acceptance and new input epoch. `sync_library` accepts child
 then refreshes parents in separate captures without recreating their native instances. Only
 inherited paint-color changes are supported; child geometry, typography, selection and
 identity changes refuse. Interrupted dispatch resumes its saved result. Parent source
-writeback remains unavailable. Canvas-led generation can retain captured child imports;
+writeback is limited to the owned color path described below. Canvas-led generation can retain captured child imports;
 that does not establish equivalence to the original parent's API or caller slots.
 Reference-bearing registrations pin the runtime before execution; incompatible older
 runtimes refuse instead of ignoring the reference declarations.
 
 Source capture also accepts a declared parent enum forwarded to a child enum, for
 example `props: { density: "{density}" }`, and an explicit literal `text` override
-on one bound natural-width text node. Every parent variant has its own pinned child
+for `children` on one bound natural-width text node. A child with one declared named
+text prop can instead use `props: { label: "Overview" }`; its declared prop and unique
+text part determine the value on both surfaces. This path still requires a declared raw
+text node inside its parent; a separate text element remains unsupported. Braces in text
+stay literal. Omitted props remain omitted, and multiple text targets refuse. Every parent variant has its own pinned child
 selection; the original imported child and exact caller inputs are checked in each
 occurrence. A literal override is independently rendered from the pinned child preview
-and must preserve every other observed field. Supplemental observations are sealed
+and must preserve every other observed field, including its parent's width. Named text
+support alone does not admit a composition whose labels resize child roots. Supplemental observations are sealed
 in the parent capture. Native create/read preserves those selections as instances of the
 exact accepted child mains. Literal text uses the declared Figma TEXT property and must
 fit without changing typography, transforms, bindings or other child content. A sealed

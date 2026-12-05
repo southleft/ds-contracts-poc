@@ -1,5 +1,6 @@
+import {referenceTextValue} from './reference-text.mjs';
 // Exact native references: read/create; borrowed mains never enter parent rollback.
-export async function borrowedNative(spec, figma, invoke, read, textGuard) {
+export async function borrowedNative(spec, figma, invoke, read, textGuard, textValue=referenceTextValue) {
   const groups=spec.variantBindings??{'*':spec.bindings},group=key=>{if(!spec.variantBindings)return spec.bindings;if(!Object.hasOwn(spec.variantBindings,key))throw Error('component-reference-parent-variant');return spec.variantBindings[key];};
   const ns = 'ds_contracts_roundtrip_v1', contexts = Object.create(null), mains = Object.create(null);
   const fail = message => { throw Error('component-reference-' + message); };
@@ -63,7 +64,7 @@ export async function borrowedNative(spec, figma, invoke, read, textGuard) {
     const selected = child.native.variants.find(v => v.key === binding.key);
     const properties = Object.fromEntries(Object.entries(instance.componentProperties).map(([key, p]) => [key, {type: p.type, value: p.value}]));
     const expectedProperties = Object.fromEntries(Object.entries(c.components[c.B.root].componentPropertyDefinitions).map(([key, p]) => [key, {type: p.type, value: p.type === 'VARIANT' ? selected.axes[key] : p.defaultValue}]));
-    if(binding.textOverride){const property=definitions(c)[child.profile.appearance.parts[binding.textOverride].binds.text];expectedProperties[property]={type:'TEXT',value:binding.inputs.children};textGuard(instance,mains[binding.mainId],{...binding,part},child.profile,c.stable,c.components[c.B.root]);}
+    if(binding.textOverride){const property=definitions(c)[child.profile.appearance.parts[binding.textOverride].binds.text];expectedProperties[property]={type:'TEXT',value:textValue(child.profile,binding)};textGuard(instance,mains[binding.mainId],{...binding,part},child.profile,c.stable,c.components[c.B.root],textValue(child.profile,binding));}
     if (c.stable(properties) !== c.stable(expectedProperties)) fail('instance-props-changed');
     envelope(instance,c);
     const nodes = [instance, ...instance.findAll()], mainNodes = [mains[binding.mainId], ...mains[binding.mainId].findAll()];
@@ -82,7 +83,7 @@ export async function borrowedNative(spec, figma, invoke, read, textGuard) {
   return {
     verify,
     has: (part,key) => Object.hasOwn(group(key), part),
-    async create(part,key){const binding=group(key)[part],main=mains[binding.mainId],c=contexts[binding.member];if(binding.textOverride){const targets=main.findAll(n=>n.getSharedPluginData(ns,'part')===binding.textOverride);if(targets.length!==1||targets[0].type!=='TEXT')fail('text-target');await figma.loadFontAsync(targets[0].fontName);}const instance=main.createInstance();try{if(binding.textOverride){const property=definitions(c)[spec.children[binding.member].profile.appearance.parts[binding.textOverride].binds.text];instance.setProperties({[property]:binding.inputs.children});}return instance;}catch(error){instance.remove();throw error;}},
+    async create(part,key){const binding=group(key)[part],main=mains[binding.mainId],c=contexts[binding.member];if(binding.textOverride){const targets=main.findAll(n=>n.getSharedPluginData(ns,'part')===binding.textOverride);if(targets.length!==1||targets[0].type!=='TEXT')fail('text-target');await figma.loadFontAsync(targets[0].fontName);}const instance=main.createInstance();try{if(binding.textOverride){const property=definitions(c)[spec.children[binding.member].profile.appearance.parts[binding.textOverride].binds.text];instance.setProperties({[property]:textValue(spec.children[binding.member].profile,binding)});}return instance;}catch(error){instance.remove();throw error;}},
     async read(c) {
       await verify();
       if (!c.board) return null;

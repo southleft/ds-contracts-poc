@@ -1,5 +1,11 @@
+// Serialized with the native runtime: derive the input from its authenticated declaration.
+export function referenceTextValue(profile,binding){
+  const name=profile.appearance.parts[binding.textOverride]?.binds?.text,props=profile.appearance.props??[],matches=props.filter(p=>p.name===name);
+  if(!name||matches.length!==1||matches[0].type!=='text'||typeof matches[0].prop!=='string'||!matches[0].prop||[...props,...(profile.appearance.axes??[])].filter(p=>p.prop===matches[0].prop).length!==1||!Object.hasOwn(binding.inputs,matches[0].prop)||typeof binding.inputs[matches[0].prop]!=='string')throw Error('reference-text-input-property');
+  return binding.inputs[matches[0].prop];
+}
 // Only the declared literal TEXT target may change intrinsic width.
-export function textInvariants(instance, main, binding, profile, stable, owner) {
+export function textInvariants(instance, main, binding, profile, stable, owner, value=referenceTextValue(profile,binding)) {
   const ns='ds_contracts_roundtrip_v1',fail=reason=>{throw Error('reference-text-'+reason);};
   const same=(a,b,reason)=>{if(stable(a)!==stable(b))fail(reason);};
   const byPart=(root,part)=>[root,...root.findAll()].filter(n=>n.getSharedPluginData(ns,'part')===part);
@@ -9,8 +15,8 @@ export function textInvariants(instance, main, binding, profile, stable, owner) 
   if(keys.length!==1||owner.componentPropertyDefinitions[keys[0]].type!=='TEXT')fail('property');
   const text=byPart(instance,target),original=byPart(main,target);
   if(text.length!==1||original.length!==1||text[0].type!=='TEXT'||original[0].type!=='TEXT')fail('target-count');
-  if(typeof binding.inputs.children!=='string'||!binding.inputs.children||/[\r\n\u2028\u2029]/.test(binding.inputs.children))fail('single-line');
-  if(text[0].characters!==binding.inputs.children)fail('characters');
+  if(typeof value!=='string'||!value||/[\r\n\u2028\u2029]/.test(value))fail('single-line');
+  if(text[0].characters!==value)fail('characters');
   same(text[0].componentPropertyReferences,{characters:keys[0]},'property-binding');
   same(original[0].componentPropertyReferences,{characters:keys[0]},'main-property-binding');
   const metadata=n=>Object.fromEntries(n.getSharedPluginDataKeys(ns).sort().map(k=>[k,n.getSharedPluginData(ns,k)]));
@@ -46,5 +52,5 @@ export function textInvariants(instance, main, binding, profile, stable, owner) 
   same(Object.fromEntries(fields.map(k=>[k,text[0][k]])),Object.fromEntries(fields.map(k=>[k,original[0][k]])),'format-or-geometry');
   const normalized=n=>n.getStyledTextSegments(ranges).map(({characters,start,end,...rest})=>rest);
   same(normalized(text[0]),normalized(original[0]),'range-format');
-  return {part:target,property:keys[0],text:binding.inputs.children,width:text[0].width,height:text[0].height};
+  return {part:target,property:keys[0],text:value,width:text[0].width,height:text[0].height};
 }

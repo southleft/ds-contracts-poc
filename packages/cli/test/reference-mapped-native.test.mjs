@@ -8,9 +8,9 @@ import {inspectProfile} from '../src/roundtrip/profile.mjs';
 import {authoredFixture} from './roundtrip-fixture.mjs';
 import {createFigmaMock} from '../../../scripts/plugin-engine-mock-figma.mjs';
 
-test('emitted mapped refresh preserves six instances and literal text through child text paint, refusal and retry',async t=>{
+for(const textProp of ['children','label'])test('emitted mapped refresh preserves six instances and '+textProp+' text through child paint, refusal and retry',async t=>{
   const standalone=false;
-  const f=authoredFixture(t); delete f.P.component.behaviorContract;
+  const f=authoredFixture(t); delete f.P.component.behaviorContract;f.P.appearance.props[0].prop=textProp;
   if(standalone){f.P.appearance.axes=[];f.P.appearance.variants=[{key:'default',axes:{},props:{label:'Caption'}}];}
   f.P.appearance.parts.caption.textNode=true;f.P.appearance.parts.caption.styles['width-sizing']={base:{value:'hug'}};f.P.appearance.parts.caption.styles['height-sizing']={base:{value:'hug'}};f.P.appearance.parts.root.styles.width={base:{value:120}};f.P.appearance.parts.root.styles.height={base:{value:40}};f.P.appearance.parts.caption.styles.width={base:{value:40}};f.P.appearance.parts.caption.styles.height={base:{value:20}};
   const child=inspectProfile(f.P,f.dir);child.components[child.root].appearance=f.P.appearance;delete f.P.appearance.parts.box;child.system.tokens=f.B.system.tokens;f.P.appearance.parts.root.styles.fill={base:{value:'#123456',token:'component'}};child.system.tokens.ink={...structuredClone(child.system.tokens.primitive),id:'ink',css:'--ink'};f.P.appearance.parts.caption.styles.color.base.token='ink';seal(child);
@@ -33,7 +33,7 @@ test('emitted mapped refresh preserves six instances and literal text through ch
   const part=structuredClone(contract.appearance.parts.root);contract.appearance.parts={root:part,first:{...structuredClone(part),parent:'root',order:0},second:{...structuredClone(part),parent:'root',order:1},third:{...structuredClone(part),parent:'root',order:2}};
   for(const id of ['first','second','third'])for(const cell of Object.values(contract.appearance.parts[id].styles))delete cell.base.token;
   contract.requires=[{id:child.root,revision:child.components[child.root].revision}];seal(parent);
-  const binding=v=>({member:child.root,mainId:v.id,setId:native.parent.id,key:v.key,textOverride:'caption',inputs:{checkedState:v.key,label:'Caption',children:'Name'}});
+  const binding=v=>({member:child.root,mainId:v.id,setId:native.parent.id,key:v.key,textOverride:'caption',inputs:{checkedState:v.key,[textProp]:'Name'}});
   parent.references={parent:'parent',variantBindings:Object.fromEntries(native.variants.map((v,i)=>[v.key,{first:binding(v),second:binding(native.variants[1-i]),third:binding(v)}]))};
   let checks=0;const referenceEpoch={resolution:parent.references,nativeChildren:{[child.root]:{bundle:child,profile:{...f.P,figma:target},native}},verify(){checks++;}},options={...target,prefix:'Mapped parent',referenceEpoch};
   const program=emitSystem(parent,options);assert.equal(program,emitSystem(parent,options));const created=await run(program),set=root.findOne(n=>n.id===created.snapshot.parent.id);
@@ -59,7 +59,7 @@ test('emitted mapped refresh preserves six instances and literal text through ch
   for(const v of childPatch.after.variants){assert.equal(v.parts.caption.styles.color,'#abcdef');assert.equal(v.parts.root.styles.fill,'#123456');}
   const oldReference={...parent.references,children:{[child.root]:{variants:native.variants}}},newReference={...parent.references,children:{[child.root]:{variants:childPatch.after.variants}}};
   checkReferencePaintTransition(oldReference,newReference);
-  for(const mutate of [r=>r.children[child.root].variants[1].parts.caption.styles.width++,r=>r.children[child.root].variants[0].parts.caption.styles.text='Changed',r=>r.children[child.root].variants[1].id='wrong',r=>r.variantBindings.off.first.key='on',r=>r.variantBindings.off.third.inputs.children='Wrong',r=>delete r.variantBindings.off,r=>{r.bindings=r.variantBindings.off;delete r.variantBindings;}]){const bad=structuredClone(newReference);mutate(bad);assert.throws(()=>checkReferencePaintTransition(oldReference,bad),/reference-(child-nonpaint|selection)/);}
+  for(const mutate of [r=>r.children[child.root].variants[1].parts.caption.styles.width++,r=>r.children[child.root].variants[0].parts.caption.styles.text='Changed',r=>r.children[child.root].variants[1].id='wrong',r=>r.variantBindings.off.first.key='on',r=>r.variantBindings.off.third.inputs[textProp]='Wrong',r=>delete r.variantBindings.off,r=>{r.bindings=r.variantBindings.off;delete r.variantBindings;}]){const bad=structuredClone(newReference);mutate(bad);assert.throws(()=>checkReferencePaintTransition(oldReference,bad),/reference-(child-nonpaint|selection)/);}
   const nextParent=structuredClone(parent);nextParent.components.parent.requires=[{id:nextChild.root,revision:nextChild.components[nextChild.root].revision}];nextParent.system.tokens.primitive.value='#334455';nextParent.components.parent.appearance.parts.root.styles.fill.base.value='#334455';seal(nextParent);
   const nextEpoch={...referenceEpoch,previous:{state:{native:created.snapshot}},nativeChildren:{[child.root]:{bundle:nextChild,profile:{...f.P,figma:target},native:childPatch.after}}};
   const nextOptions={...options,referenceEpoch:nextEpoch,action:'patch',expected:created.snapshot};
