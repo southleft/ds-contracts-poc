@@ -641,7 +641,7 @@ jobs:
         run: npm run extract:figma:visual:anchors
       - name: visual-truth:report:fresh (visual-truth REPORT.md re-renders byte-identically from its committed scorecards)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: npm run visual-truth:report:fresh
+        run: node scripts/visual-truth-report.mjs --check
 
       # The TOKEN half of `npm run parity`, split out so it can be automated.
       # parity itself is excluded from every lane (it needs a snapshot younger
