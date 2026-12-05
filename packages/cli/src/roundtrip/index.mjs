@@ -79,7 +79,7 @@ export async function runRoundtrip(
       assert(action==='status','story-capture-incomplete: retry start with the saved profile');log({stage:state.stage,nativeReady:false,reason:'story-capture-incomplete',session:dir});return 0;
     }
     const ownedStory=state.profile.capture?.storyOwnership==='declared-parts';
-    if(ownedStory){assert(state.profile.capture.storyExport&&(flags.references||state.reference),'story-ownership-reference-required');assert(!['refresh','apply','review-source','apply-source'].includes(action),'story-native-update-not-supported');}
+    if(ownedStory){assert(state.profile.capture.storyExport&&(flags.references||state.reference),'story-ownership-reference-required');assert(!['review-source','apply-source'].includes(action),'story-native-update-not-supported');}
     if(action!=='start'&&(state.stage==='source-captured'||!ownedStory&&(state.profile.capture?.storyExport!==undefined||storySource(state.bundle)!==undefined))){
       const view=storyStatus(state,dir);assert(action==='status',storyBlocker+': '+view.note);log(view);return 0;
     }
@@ -205,7 +205,6 @@ export async function runRoundtrip(
       assert(state.stage === "ready", "accept the pending projection first");
       assert(flags.snapshot, "--snapshot required");
       const native = snapshot(json(path.resolve(flags.snapshot)));
-      if(ownedStory){assert.equal(canonical(native),canonical(state.native),'story-native-update-not-supported');log({status:'unchanged',edits:[]});return 0;}
       const plan = planWriteback(bundle(), state.native, native, state.policy,referenceEpoch);
       save(path.join(dir, "plan.json"), plan);
       if (!plan.edits.length) {

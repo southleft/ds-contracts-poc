@@ -459,6 +459,12 @@ MCP `prepare_component` / `prepare_library` retain that capture but refuse nativ
 validates saved bytes and input pins without recapture. No Figma operation, source-bound
 return or native-ready claim is produced. Use a new session for a changed profile.
 
+Declared `capture.styles` load before bundled component/story CSS by default. If the
+application loads its generated theme afterward, declare `capture.stylesOrder: "after-bundle"`
+with a nonempty styles list. This explicit capture context is pinned with the profile;
+it does not rebuild imported source styles or weaken token/render equality checks.
+Stale declared theme output still refuses. A changed order requires a new session.
+
 A new library session may additionally declare `capture.storyOwnership: "declared-parts"`
 with that story export and registered component references. Native creation then requires
 one committed original React root, every ordinary host and text leaf mapped to its actual
@@ -469,8 +475,13 @@ clipping, transforms, padded text leaves and ambiguous line boxes refuse. Text r
 separate editable leaf inside its declared padded frame. The ownership observations are
 bound to the saved profile, capture and registered dependency epoch before native emission.
 This option never upgrades an existing source-only capture. Reopen/read/retry preserve the
-saved capture; source/native updates and source-bound return of owned stories remain
-explicitly unsupported. Use a new session for changed caller contents or profiles.
+saved capture. Existing explicitly bound owned colors may return to one original source
+file through the same reviewed member apply and child-first library synchronization above.
+The full original story is recaptured into a new immutable directory; original TSX,
+caller inputs, geometry, text and borrowed identities must remain unchanged. A failed
+native-program output resumes from that verified capture without repeating the source write.
+Other style/content changes and source-bound generated return remain unsupported.
+Use a new session for changed caller contents or profiles.
 
 A source profile with exactly one variant and no axes creates one native `COMPONENT`,
 without a synthetic variant property. Read and supported updates preserve that root's

@@ -36,7 +36,7 @@ preview command.
 | shadcn Badge (secondary) | React → Figma | **Partial (text only)** | native vs React source 2.614% white, 2.614% black, size differs (snap-outward-v1) — darwin-arm64, 2026-09-27. |
 | shadcn Card (composed) | React → Figma | **Pass** | native vs React source 1.331% white, 1.331% black, exact size (snap-outward-effects-included-v1) — darwin-arm64, 2026-10-13. |
 
-_Generated from `benchmark/pins` by `npm run benchmark:doc`. Every row is replayed from its frozen input on every push (`npm run benchmark:check`). Images are compared with the unchanged 5% limit on white and black; text-only overages are reported as partials, never as passes._
+_Generated from `benchmark/pins` by `npx tsx scripts/benchmark-doc.ts`. Every row is replayed from its frozen input on every push (`npm run benchmark:check`). Images are compared with the unchanged 5% limit on white and black; text-only overages are reported as partials, never as passes._
 <!-- benchmark:end -->
 
 What that means for your own components:

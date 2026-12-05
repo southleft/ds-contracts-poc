@@ -1,6 +1,6 @@
 /**
  * The benchmark scoreboard in the docs is GENERATED from benchmark/pins, never
- * typed: `npm run benchmark:doc` rewrites the table between
+ * typed: `npx tsx scripts/benchmark-doc.ts` rewrites the table between
  *   <!-- benchmark:begin -->  and  <!-- benchmark:end -->
  * in every document listed below; `npm run benchmark:doc:check` fails when a
  * document's table differs from what the pins say. A cell is described from
@@ -42,7 +42,7 @@ export function scoreboard(root = repoRoot): string {
     '| --- | --- | --- | --- |',
     ...rows,
     '',
-    '_Generated from `benchmark/pins` by `npm run benchmark:doc`. Every row is replayed from its frozen input on every push (`npm run benchmark:check`). Images are compared with the unchanged 5% limit on white and black; text-only overages are reported as partials, never as passes._',
+    '_Generated from `benchmark/pins` by `npx tsx scripts/benchmark-doc.ts`. Every row is replayed from its frozen input on every push (`npm run benchmark:check`). Images are compared with the unchanged 5% limit on white and black; text-only overages are reported as partials, never as passes._',
     END].join('\n');
 }
 
@@ -59,6 +59,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (process.argv.includes('--check')) { if (next !== text) stale.push(doc); }
     else if (next !== text) { writeFileSync(file, next); console.log('updated ' + doc); }
   }
-  if (stale.length) { console.error(`✖ benchmark scoreboard out of date in ${stale.join(', ')} — run npm run benchmark:doc`); process.exit(1); }
+  if (stale.length) { console.error(`✖ benchmark scoreboard out of date in ${stale.join(', ')} — run npx tsx scripts/benchmark-doc.ts`); process.exit(1); }
   if (process.argv.includes('--check')) console.log('✔ every benchmark scoreboard matches the pins');
 }
