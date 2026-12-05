@@ -171,7 +171,7 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: npm run lint
 
-      - name: ordered source paint stacks and instance strokes
+      - name: source paint stacks, instance strokes and recipe IR
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: npm run test:fill-stack
 
@@ -223,25 +223,8 @@ jobs:
         run: npm run test:playground
 
 
-      # The recipe/IR pivot's Phase 0 surface (docs/32-recipe-ir-pivot.md): the
-      # primitive Figma IR, canonical envelope, normalization, and hashing.
-      # Named here on the day it is added rather than later — an experimental
-      # path is still a surface, and this repo's recurring lesson is that
-      # UNGATED SURFACES ROT. The two properties under test are the ones the
-      # pivot dies without: the IR vocabulary is CLOSED (no CSS passthrough
-      # survives a node schema) and the envelope's account of every input fact
-      # is TOTAL in both directions (no silent loss, no fabricated disclosure).
-      # Nine Input/Field adjudication, calibration and multi-rater tests re-derive committed receipts
-      # against the MUI SOURCE in the git-ignored recipe/sandboxes/input-field-mui
-      # sandbox; CI never has it, so they sat in this step and kept the lane
-      # red from 2026-09-01 06:41 (ENOENT scandir), hiding every other verdict.
-      # They run OUT OF BAND as `npm run test:recipe:sandbox` on a machine
-      # with the sandbox, the same rule as the capture half of
-      # corpus:reproducible below.
-      - name: test experimental recipe path (docs/32)
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: npm run test:recipe
-      # The CODE-LED twin of the row above: React -> contract -> native Figma.
+      # Recipe vocabulary/envelope tests run with test:fill-stack above.
+      # React -> contract -> native Figma fidelity remains separate below.
       # Offline: from the committed bytes in recipe/evidence/react-native-fidelity-v1/
       # it recomputes, per variant, the historical ink-trim score, the
       # layout-origin-aligned score and the glyph-masked score with the existing

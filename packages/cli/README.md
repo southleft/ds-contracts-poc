@@ -95,6 +95,13 @@ selected contexts. Ambiguous consumers, conflicting modes or values still refuse
 It does not merge variables by name, value or historical source lineage, create
 shared Figma ownership, or grant source writeback.
 
+`captured-color-identity-paths` provides the corresponding COLOR alias allocation.
+Nested instance paint hints require a fresh plugin capture carrying their actual
+paint-owner path, variable ID, selected alias graph and observed solid paint.
+Missing witnesses, conflicting modes, unsupported paint stacks and differing
+values refuse; the referenced main's same-name color is never substituted.
+Older captures remain usable without this convention under their existing limits.
+
 For a self-contained captured family, add `captured-family-contract-scope` to the
 profile's `conventions`. Contract names and dependencies then resolve within that
 capture, without bundled examples or earlier workspace imports. Existing token
