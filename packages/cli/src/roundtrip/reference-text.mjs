@@ -26,7 +26,7 @@ export function textInvariants(instance, main, binding, profile, stable, owner, 
   const semantics=n=>Object.fromEntries(n.getSharedPluginDataKeys('ds_contracts').sort().map(k=>[k,n.getSharedPluginData('ds_contracts',k)]));
   same(semantics(instance),semantics(main),'instance-semantics');
   const overrideIds=new Set();
-  for(const o of instance.overrides){if(overrideIds.has(o.id)||o.id!==instance.id||new Set(o.overriddenFields).size!==o.overriddenFields.length||o.overriddenFields.some(f=>!['name','pluginData'].includes(f)))fail('direct-override');overrideIds.add(o.id);}
+  for(const o of instance.overrides){if(overrideIds.has(o.id)||o.id!==instance.id||new Set(o.overriddenFields).size!==o.overriddenFields.length||o.overriddenFields.some(f=>!['name','pluginData',...(bare?['width','height']:[])].includes(f)))fail('direct-override');overrideIds.add(o.id);}
   if(instance.scaleFactor!==1)fail('instance-scale');
   const linear=n=>n.relativeTransform.map(row=>row.slice(0,2));
   same(linear(instance),[[1,0],[0,1]],'root-transform');

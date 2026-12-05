@@ -430,7 +430,9 @@ and must preserve every other observed field. The raw-text path keeps its parent
 A separate text element is supported only as the sole direct child of one HUG/HUG root:
 both surfaces must independently prove root size equals text size plus unchanged padding.
 The source baseline, override and parent occurrence are checked together; native sizing
-must remain automatic with no manual override. Nested content, wrapping, effects,
+must remain automatic. Figma may mark width/height as overridden after a text property
+change; those root markers require the same exact HUG proof, while active fixed sizing
+and unrelated or descendant overrides refuse. Nested content, wrapping, effects,
 nonstandard typography, tabs, repeated spaces and leading/trailing spaces refuse in this
 path. This permits the derived root width change, without copying browser text widths
 into Figma or relaxing unrelated geometry checks. Supplemental observations are sealed

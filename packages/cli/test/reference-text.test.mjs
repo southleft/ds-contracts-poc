@@ -50,7 +50,7 @@ function bareFixture(){
  const f=fixture();f.profile.appearance.parts.root={kind:'frame',sizing:['hug','hug']};Object.assign(f.profile.appearance.parts.label,{textNode:false,parent:'root',sizing:['hug','hug']});
  for(const [r,t]of [[f.main,f.original],[f.instance,f.text]])Object.assign(r,{children:[t],strokes:[],width:64,height:25,layoutMode:'HORIZONTAL',layoutWrap:'NO_WRAP',primaryAxisSizingMode:'AUTO',counterAxisSizingMode:'AUTO',layoutSizingHorizontal:'HUG',layoutSizingVertical:'HUG',minWidth:null,maxWidth:null,minHeight:null,maxHeight:null,relativeTransform:[[1,0,0],[0,1,0]]});
  // These are native widths, deliberately unrelated to Chromium's fractional measurements.
- f.text.width=67.5;f.instance.width=91.5;return f;
+ f.text.width=67.5;f.instance.width=91.5;f.instance.overrides[0].overriddenFields.push('width','height');return f;
 }
 test('bare text derives the root from its own native text width',()=>{const f=bareFixture();assert.equal(f.run().width,67.5);assert.equal(f.main.width,64);});
 for(const [name,change]of [
@@ -61,3 +61,5 @@ for(const [name,change]of [
 ])test('bare native refuses '+name,()=>{const f=bareFixture();change(f);assert.throws(f.run,/reference-text-bare-/);});
 
 for(const value of ['A  B',' A B ','A\tB','A\u00a0B'])test('bare native refuses ambiguous whitespace '+JSON.stringify(value),()=>{const f=bareFixture();f.binding.inputs.children=f.text.characters=value;assert.throws(f.run,/bare-whitespace/);f.binding.inputs.children=f.text.characters='Name';f.original.characters=value;assert.throws(f.run,/bare-whitespace/);});
+
+for(const change of [f=>f.instance.overrides[0].overriddenFields.push('opacity'),f=>f.instance.overrides.push({id:f.text.id,overriddenFields:['width']})])test('bare sizing never admits unrelated or descendant markers',()=>{const f=bareFixture();change(f);assert.throws(f.run,/direct-override/);});
