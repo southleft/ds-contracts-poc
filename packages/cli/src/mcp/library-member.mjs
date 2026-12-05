@@ -1,3 +1,4 @@
+import {ownsReferences} from '../roundtrip/reference-selection.mjs';
 import {operationSourceTransition,sourceTransitionContext} from '../roundtrip/source-transition.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,14 +23,14 @@ export function createMemberRouter(config,registration,connect,createChild=creat
   async call({member,tool,arguments:args}){
    assert(!busy,'library-member-operation-in-progress');guard();const selected=initial.plan.members.find(m=>m.id===member),schema=registrationTools.find(t=>t.name===tool)?.inputSchema;
    assert(selected&&allowed.includes(tool)&&schema,'unknown-library-member-or-tool');assert(args&&typeof args==='object'&&!Array.isArray(args)&&Object.keys(args).every(k=>Object.hasOwn(schema.properties,k))&&(schema.required??[]).every(k=>Object.hasOwn(args,k)),'invalid-library-member-arguments');
-   const generating=tool==='generate_component_from_figma'&&Object.keys(selected.references??{}).length;assert(!generating||(!args.fromRegisteredSource&&!args.capturedCallerInputs),'library-reference-source-return-not-supported');
-   assert(!Object.keys(selected.references??{}).length||generating||['inspect_component','component_status','read_component_changes','discard_component_changes','apply_component_changes'].includes(tool),'library-component-reference-update-not-supported');
+   const generating=tool==='generate_component_from_figma'&&ownsReferences(selected);assert(!generating||(!args.fromRegisteredSource&&!args.capturedCallerInputs),'library-reference-source-return-not-supported');
+   assert(!ownsReferences(selected)||generating||['inspect_component','component_status','read_component_changes','discard_component_changes','apply_component_changes'].includes(tool),'library-component-reference-update-not-supported');
    const pins=selected.inspection.registrationFiles.map(p=>{assert(fs.realpathSync(p.file)===p.resolvedFile,'library-member-input-path-changed');return {...p,sha256:hash(read(p.file))};});
    const session=path.join(directory,member);assert(!fs.existsSync(session)||fs.realpathSync(session)===session,'library-child-directory-changed');const planFile=path.join(session,'plan.json');if(tool==='apply_component_changes')assert(fs.existsSync(planFile),'library-member-review-required');const planBytes=tool==='apply_component_changes'?read(planFile):undefined,plan=planBytes?JSON.parse(planBytes):undefined;
    if(generating)assert(fs.existsSync(path.join(session,'session.json')),'library-generation-member-not-ready');
    const generationState=generating?read(path.join(session,'session.json')):undefined;
    if(generationState){const state=JSON.parse(generationState);assert(state.version===1&&state.stage==='ready'&&state.root===config.root&&canonical(state.profile)===canonical(selected.profile),'library-generation-member-not-ready');assert(state.profile.figma.fileKey===args.fileKey&&state.native?.parent?.id===args.nodeId,'library-generation-member-target-mismatch');}
-   const referenced=Object.keys(selected.references??{}).length,opFile=path.join(session,'mcp-operation.json'),sourceContext=referenced?sourceTransitionContext(config.root,session,hash(read(path.join(directory,member+'.json'))),config.cli):undefined,priorOp=fs.existsSync(opFile)?JSON.parse(read(opFile)):undefined,sourceProof=priorOp?.sourceTransition?operationSourceTransition(session,priorOp,sourceContext):undefined;
+   const referenced=ownsReferences(selected),opFile=path.join(session,'mcp-operation.json'),sourceContext=referenced?sourceTransitionContext(config.root,session,hash(read(path.join(directory,member+'.json'))),config.cli):undefined,priorOp=fs.existsSync(opFile)?JSON.parse(read(opFile)):undefined,sourceProof=priorOp?.sourceTransition?operationSourceTransition(session,priorOp,sourceContext):undefined;
    if(plan)assert(plan.digest===args.digest&&Array.isArray(plan.files),'library-member-review-digest-mismatch');
    const writes=new Map((plan?.files??[]).map(p=>{const file=path.resolve(config.root,p.file);assert(pins.some(i=>i.file===file&&(i.sha256===p.beforeSha256||referenced&&sourceProof?.status==='source-written-sync-required'&&i.sha256===p.afterSha256)),'library-member-write-outside-reviewed-inputs');return [file,p.afterSha256];}));let advanced=false;
    const inputs=()=>{

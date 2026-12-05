@@ -1,3 +1,4 @@
+import {ownsReferences} from '../roundtrip/reference-selection.mjs';
 import {hash as surfaceHash,canonical as surfaceJSON} from '../roundtrip/surface.mjs';
 import {resolveCallerContexts,saveCallerContexts} from './caller-context.mjs';
 import {resolveReferences,verifyReferences,saveReferences} from './component-references.mjs';
@@ -64,18 +65,21 @@ export function createLibraryExecution(config, registration, createChild, acquir
     if(seal&&!sealed){
       const temporary=proofFile+'.'+randomUUID();try{fs.writeFileSync(temporary,canonical(proof),{flag:'wx',mode:0o600});assert(fs.realpathSync(session)===session,'library-child-path-changed');fs.linkSync(temporary,proofFile);}finally{fs.rmSync(temporary,{force:true});}
     }
+    const inherited=!historical&&initial.sourceEpoch&&!initial.plan.order.includes(id),dependencies=[];
     const files = sealed||seal?[stateFile,proofFile,path.join(directory,id+'.json')]:['session.json', 'mcp-operation.json', 'mcp-dispatch.json'].map(f => path.join(session, f));
-    if(Object.keys(member(id).references??{}).length||member(id).callerContexts&&member(id).profile.capture.storyOwnership){
-      if(historical)assert(s.reference?.file&&s.bundle?.references,'reference-baseline-context-required');
-      const current=historical?s.bundle.references:resolveReferences({root:config.root,directory,registration:initial,memberId:id,runtime,accepted:key=>receipt(key,path.join(directory,key))}),file=path.join(directory,'.references-'+id+'-'+current.digest+'.json');
-      assert(s.reference?.file===file&&s.reference.digest===current.digest&&canonical(s.bundle?.references)===canonical(current)&&canonical(json(file))===canonical(current),'library-child-reference-changed');files.push(file);
+    if(ownsReferences(member(id))){
+      if(historical||inherited)assert(s.reference?.file&&s.bundle?.references,'reference-baseline-context-required');
+      const current=historical||inherited?s.bundle.references:resolveReferences({root:config.root,directory,registration:initial,memberId:id,runtime,accepted:key=>receipt(key,path.join(directory,key))}),file=path.join(directory,'.references-'+id+'-'+current.digest+'.json');
+      assert(s.reference?.file===file&&s.reference.digest===current.digest&&canonical(s.bundle?.references)===canonical(current)&&canonical(json(file))===canonical(current),'library-child-reference-changed');files.push(file);dependencies.push(...current.pins.map(p=>({...p,resolvedFile:p.file})));
       if(current.callerContext){const contextFile=path.join(directory,`.caller-context-${id}-${current.callerContext.digest}.json`);assert(canonical(json(contextFile))===canonical(current.callerContext),'library-child-caller-context-changed');files.push(contextFile);}
     }
     const outputs = files.map(file => ({ file, resolvedFile: fs.realpathSync(file), sha256: hash(read(file)) }));
     assert(outputs.every(p => p.file === p.resolvedFile), 'library-child-path-changed');
     const inputs = (s.inputs ?? []).map(p => ({ ...p, resolvedFile: fs.realpathSync(p.file) }));
     assert(inputs.length && inputs.every(p => p.resolvedFile.startsWith(config.root + path.sep)) && (historical || matches(inputs) && matches(pins(id))), 'library-child-inputs-changed');
-    return { native: s.native, files: [...outputs, ...inputs] };
+    const all=[...outputs,...inputs,...dependencies];
+    if(inherited)assert(all.every(p=>initial.dependencyPins?.some(a=>a.file===p.file&&a.sha256===p.sha256))&&matches(all),'library-inherited-dependency-changed');
+    return { native: s.native, files: [...outputs,...inputs] };
   };
   return {
     async cancel() { epoch++; try { await active?.cancel(); } finally { await drain; } },
@@ -110,12 +114,12 @@ export function createLibraryExecution(config, registration, createChild, acquir
         } else id = initial.plan.order.find(key => view.members[key].status === 'pending' && !view.members[key].blockedBy.length);
         if (!id) return view;
         assert(!view.members[id].blockedBy.length, 'library-prerequisite-not-ready');
-        if(options.sync&&Object.keys(member(id).references??{}).length&&!initial.baselines?.[id])return {...view,status:'blocked',blockedByReference:id,reason:'library-component-reference-refresh-not-supported'};
+        if(options.sync&&ownsReferences(member(id))&&!initial.baselines?.[id])return {...view,status:'blocked',blockedByReference:id,reason:'library-component-reference-refresh-not-supported'};
         const session = path.join(directory, id); assert(!fs.existsSync(session) || fs.realpathSync(session) === session, 'library-child-directory-changed'); release = acquire(session); activeMember = id;
         state.members[id].status = 'running'; state.members[id].attempts.push({ id: randomUUID(), status: 'running' }); persist(state);
         options.check?.(); assert(matches(pins(id)), 'library-member-inputs-changed: restore reviewed inputs before retry');
         let references, checkReferences=()=>{};
-        if(Object.keys(member(id).references??{}).length||member(id).callerContexts&&member(id).profile.capture.storyOwnership){
+        if(ownsReferences(member(id))){
           const args={root:config.root,directory,registration:initial,memberId:id,runtime,accepted:key=>receipt(key,path.join(directory,key))},resolution=resolveReferences(args);
           const binding={file:path.join(directory,'.references-'+id+'-'+resolution.digest+'.json'),digest:resolution.digest};
           if(state.members[id].reference)assert(canonical(state.members[id].reference)===canonical(binding)&&fs.existsSync(binding.file),'library-reference-epoch-changed');

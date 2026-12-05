@@ -20,14 +20,19 @@ export function checkReferencePaintTransition(before,after){
   const oldGroups=before.variantBindings??{'*':before.bindings},groups=after.variantBindings??{'*':after.bindings};
   assert.equal(Boolean(before.variantBindings),Boolean(after.variantBindings),'reference-selection-kind-changed');
   assert.equal(canonical(oldGroups),canonical(groups),'reference-selection-changed');
+  assert.equal(canonical(Object.keys(before.children).sort()),canonical(Object.keys(after.children).sort()),'reference-closure-changed');
+  for(const [id,old]of Object.entries(before.children))for(const field of ['profile','closure','fileKey','page','setId','board'])assert.equal(canonical(old[field]),canonical(after.children[id][field]),'reference-closure-identity: '+id+'.'+field);
   const nonpaint=v=>{const copy=structuredClone(v);for(const p of Object.values(copy.parts??{}))for(const field of ['fill','stroke','color'])delete p.styles[field];return copy;};
+  for(const [id,old]of Object.entries(before.children))assert.equal(canonical(old.variants.map(nonpaint)),canonical(after.children[id].variants.map(nonpaint)),'reference-child-nonpaint-changed: '+id);
   for(const b of Object.values(groups).flatMap(g=>Object.values(g))){const old=before.children[b.member].variants.find(v=>v.key===b.key),next=after.children[b.member].variants.find(v=>v.key===b.key);assert(old&&next,'reference-selected-variant-missing');assert.equal(canonical(nonpaint(old)),canonical(nonpaint(next)),'reference-child-nonpaint-changed');}
 }
 
 // Reconstruct through the actual coordinator. A caller-supplied digest is not authentication.
-export async function readReferenceEpoch(file,P,root,cli=process.argv[1]){
+export const readReferenceEpoch=(file,P,root,cli=process.argv[1])=>readEpoch(file,P,root,cli);
+async function readEpoch(file,P,root,cli,inherited){
   cli=fs.realpathSync(cli); // npm's public .bin entry is a symlink to the installed runtime.
   file=path.resolve(file);const bytes=read(file),R=parse(bytes);
+  if(inherited){inherited.verify();assert.equal(R.parent,inherited.member,'reference-inherited-member');assert(inherited.read(file).equals(bytes),'reference-inherited-receipt');}
   assert.equal(R.root,root,'reference-root');assert.equal(R.parent,P.component.id,'reference-parent');assert.equal(R.parentProfileSha256,hash(P),'reference-parent-profile');
   assert(typeof R.directory==='string'&&R.directory.startsWith(root+path.sep)&&R.directory.endsWith('.library'),'reference-library-directory');
   assert.equal(file,path.join(R.directory,`.references-${R.parent}-${R.digest}.json`),'reference-receipt-path');
@@ -36,7 +41,7 @@ export async function readReferenceEpoch(file,P,root,cli=process.argv[1]){
   const original=()=>readLibraryRegistration(config,R.sourceEpoch?.registrationDigest??R.registrationDigest);
   const {readSyncRegistration}=await import('../mcp/library-sync.mjs');
   if(R.sourceEpoch)assert.deepEqual(Object.keys(R.sourceEpoch).sort(),['operation','registrationDigest'],'reference-source-epoch-fields');
-  const registration=()=>R.sourceEpoch?readSyncRegistration(config,original(),R.sourceEpoch.operation,R.registrationDigest):original();
+  const registration=()=>R.sourceEpoch?readSyncRegistration(config,original(),R.sourceEpoch.operation,R.registrationDigest,inherited):original();
   const execution=createLibraryExecution(config,registration,()=>{throw Error('reference-capture-must-not-dispatch');},undefined,R.sourceEpoch?{key:'sync-'+R.sourceEpoch.operation,sync:true}:{});
   try{execution.status();verifyReferences(R,{root,directory:R.directory,registration:registration(),memberId:R.parent,runtime:runtimePins(config),accepted:id=>execution.accepted(id)});}
   finally{await execution.close();}
@@ -46,23 +51,24 @@ export async function readReferenceEpoch(file,P,root,cli=process.argv[1]){
   assert.equal(canonical(saved),canonical(original()),'reference-registration-changed');pins.set(registrationFile,sum(registrationBytes));
   for(const member of saved.plan.members){const f=path.join(R.directory,member.id+'.json'),b=read(f);assert.equal(canonical(parse(b)),canonical(member.profile),'reference-member-profile-changed');pins.set(f,sum(b));}
   for(const p of registration().plan.members.find(m=>m.id===R.parent).inspection.registrationFiles){assert.equal(p.file,p.resolvedFile,'reference-parent-input-path');assert(!pins.has(p.file)||pins.get(p.file)===p.sha256,'reference-parent-input-conflict');pins.set(p.file,p.sha256);}
-  const previous=registration().baselines?.[R.parent];
+  const readOnly=Boolean(inherited),previous=readOnly?undefined:registration().baselines?.[R.parent];
   if(previous){const prior=previous.state.bundle.references;assert.equal(prior.sourceEpoch?.registrationDigest??prior.registrationDigest,R.sourceEpoch?.registrationDigest??R.registrationDigest,'reference-predecessor-registration');assert.equal(previous.state.reference.digest,prior.digest,'reference-predecessor-binding');assert.equal(hash(previous),R.predecessor,'reference-predecessor-changed');assert.equal(canonical(previous.state.profile),canonical(P),'reference-predecessor-profile');assert.equal(previous.state.root,root,'reference-predecessor-root');checkReferencePaintTransition(previous.state.bundle.references,R);for(const p of previous.artifacts){assert(!pins.has(p.file)||pins.get(p.file)===p.sha256,'reference-predecessor-pin-conflict');pins.set(p.file,p.sha256);}}
   const pinned=file=>{assert(pins.has(file),'reference-input-unpinned');const b=read(file);assert.equal(sum(b),pins.get(file),'reference-input-changed: '+file);return b;};
   let callerEpoch;
   if(R.callerContext){
-    assert(P.capture.storyOwnership==='declared-parts'&&P.capture.callerTree&&!R.sourceEpoch,'caller-context-native-ownership');
-    callerEpoch=await readCallerContext(path.join(R.directory,`.caller-context-${R.parent}-${R.callerContext.digest}.json`),P,root,cli,path.join(R.directory,R.parent));assert.equal(canonical(callerEpoch.resolution),canonical(R.callerContext),'caller-context-reference-epoch');
+    assert(P.capture.storyOwnership==='declared-parts'&&P.capture.callerTree,'caller-context-native-ownership');
+    callerEpoch=await readCallerContext(path.join(R.directory,`.caller-context-${R.parent}-${R.callerContext.digest}.json`),P,root,cli,path.join(R.directory,R.parent),inherited);assert.equal(canonical(callerEpoch.resolution),canonical(R.callerContext),'caller-context-reference-epoch');
   }
   assert(Boolean(P.capture.callerTree&&P.capture.storyOwnership)===Boolean(callerEpoch),'caller-context-native-marker');
-  const sealed=canonical(R),verify=()=>{assert.equal(canonical(R),sealed,'reference-epoch-mutated');callerEpoch?.verify();if(R.sourceEpoch)registration();for(const f of pins.keys())pinned(f);};verify();
+  const sealed=canonical(R),verify=()=>{inherited?.verify();if(inherited)assert(inherited.read(file).equals(bytes),'reference-inherited-receipt');assert.equal(canonical(R),sealed,'reference-epoch-mutated');callerEpoch?.verify();if(R.sourceEpoch)registration();for(const f of pins.keys())pinned(f);};verify();
   const groups=referenceGroups(R,P.appearance.variants),variantChildren=Object.create(null),nativeChildren=Object.create(null);
   for(const [key,bindings]of Object.entries(groups)){const children=variantChildren[key]=Object.create(null);
   for(const [part,binding]of Object.entries(bindings)){
     const child=R.children[binding.member];assert((!child.closure.length||binding.callerContext&&callerEpoch)&&!child.profile.component.behaviorContract,'reference-child-context-not-supported');
     const state=parse(pinned(path.join(R.directory,binding.member,'session.json')));
     if(!nativeChildren[binding.member]){
-      const nested=state.reference?await readReferenceEpoch(state.reference.file,state.profile,root,cli):undefined;
+      const authority={...(inherited??{consumer:R.parent,root:binding.member,currentDigest:R.registrationDigest}),member:binding.member,verify,read:pinned};
+      const nested=state.reference?await readEpoch(state.reference.file,state.profile,root,cli,authority):undefined;
       if(nested)checkReferenceCapture(state,path.join(R.directory,binding.member),nested);
       nativeChildren[binding.member]={bundle:state.bundle,profile:state.profile,native:state.native,...(nested?{referenceEpoch:nested}:{})};
     }
@@ -77,7 +83,7 @@ export async function readReferenceEpoch(file,P,root,cli=process.argv[1]){
     const source=path.resolve(root,child.profile.source);pinned(source);
     children[part]={member:binding.member,selector:occurrence,...(binding.callerContext?{callerContext:binding.callerContext}:{inputs:binding.inputs}),profile,expected:matches[0],assets:captured.assets,variant:child.profile.appearance.variants.find(v=>v.key===binding.key),source,export:child.profile.component.export,...(binding.textOverride?{textOverride:binding.textOverride,originalProfile:child.profile,html:pinned(path.join(R.directory,binding.member,state.captureDirectory??'capture','preview.html')).toString('utf8')}:{})};
   }assert(Object.keys(children).length,'reference-empty-epoch');}
-  verify();return {file,callerEpoch,...(P.capture?.storyOwnership?{storyOwnership:P.capture.storyOwnership}:{}),previous:freeze(previous),resolution:freeze(R),...(groups['*']?{children:freeze(variantChildren['*'])}:{variantChildren:freeze(variantChildren)}),nativeChildren:freeze(nativeChildren),verify};
+  verify();return {file,callerEpoch,readOnly,...(P.capture?.storyOwnership?{storyOwnership:P.capture.storyOwnership}:{}),previous:freeze(previous),resolution:freeze(R),...(groups['*']?{children:freeze(variantChildren['*'])}:{variantChildren:freeze(variantChildren)}),nativeChildren:freeze(nativeChildren),verify};
 }
 
 export async function sampleReferenceContext(page,epoch,observe,key,clock){

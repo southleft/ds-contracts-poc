@@ -18,6 +18,11 @@ export async function refreshReference(dir,state,epoch,captureSource,reader){
   assert(!state.profile.capture.generated?.length,'reference-refresh-generated-files-not-supported');epoch.verify();
   const name='source-review-'+randomUUID(),out=path.join(dir,name);mkdirSync(out);
   const B=await captureSource(state.profile,state.root,out,reader,{referenceEpoch:epoch});
+  if(epoch.callerEpoch){
+    const stable=c=>{const {environmentSha256,...witness}=c.callerTree;return {witness,variants:c.variants.map(v=>{const {renderSha256,...tree}=v.callerTree,{epoch,comparisons,...context}=v.callerContext;return {key:v.key,tree,context,comparisons:comparisons.map(({baselineSha256,baselineSubtreeSha256,observedSha256,subtreeSha256,...stable})=>stable)};})};};
+    const old=json(path.join(dir,state.captureDirectory??'capture','capture.json')),next=json(path.join(out,'capture.json'));
+    same(stable(old),stable(next),'caller-context-refresh-data-changed');
+  }
   const before=state.bundle.components[state.bundle.root].appearance,after=B.components[B.root].appearance;
   same(state.bundle.root,B.root,'reference-refresh-root');same(before.axes,after.axes,'reference-refresh-axes');same(before.props,after.props,'reference-refresh-props');
   same(Object.keys(before.parts).sort(),Object.keys(after.parts).sort(),'reference-refresh-parts');same(before.variants,after.variants,'reference-refresh-variants');

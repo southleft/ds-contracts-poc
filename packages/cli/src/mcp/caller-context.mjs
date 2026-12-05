@@ -35,7 +35,7 @@ const read=file=>{assert.equal(fs.realpathSync(file),file,'caller-context-path-c
 const rawHash=b=>createHash('sha256').update(b).digest('hex');
 const text=b=>new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(b),json=file=>JSON.parse(text(read(file)));
 export function resolveCallerContexts({config,registration,memberId,runtime,accepted}){
- const directory=config.session+'.library',members=registration.plan.members,member=members.find(m=>m.id===memberId);
+ const directory=config.session+'.library',members=(registration.referencePlan??registration.plan).members,member=members.find(m=>m.id===memberId);
  assert(member?.callerContexts,'caller-context-required');validateCallerContexts(member,members);
  const pins=new Map(),children=Object.create(null),resolving=new Set();
  const pin=(file,sha256)=>{const b=read(file),digest=rawHash(b);
@@ -63,7 +63,7 @@ export function resolveCallerContexts({config,registration,memberId,runtime,acce
  for(const p of member.inspection.registrationFiles){assert.equal(p.file,p.resolvedFile,'caller-context-parent-path');pin(p.file,p.sha256);}for(const [file,digest]of Object.entries(runtime))pin(file,digest);
  pin(path.join(directory,'library.json'));
  for(const m of members)pin(path.join(directory,m.id+'.json'));
- const body={version:1,root:config.root,directory,parent:memberId,registrationDigest:registration.digest,parentProfileSha256:hash(member.profile),declarations:member.callerContexts,children,pins:[...pins].sort(([a],[b])=>a.localeCompare(b)).map(([file,sha256])=>({file,sha256}))};
+ const body={version:1,root:config.root,directory,parent:memberId,registrationDigest:registration.digest,...(registration.sourceEpoch?{sourceEpoch:registration.sourceEpoch}:{}),parentProfileSha256:hash(member.profile),declarations:member.callerContexts,children,pins:[...pins].sort(([a],[b])=>a.localeCompare(b)).map(([file,sha256])=>({file,sha256}))};
  for(const p of body.pins)assert.equal(rawHash(read(p.file)),p.sha256,'caller-context-concurrent-change');
  return {digest:hash(body),...body};
 }
@@ -71,19 +71,23 @@ export function saveCallerContexts(directory,value){const file=path.join(directo
  if(fs.existsSync(file)){assert.equal(text(read(file)),bytes,'caller-context-saved-change');
  return file;}const tmp=file+'.'+randomUUID();try{fs.writeFileSync(tmp,bytes,{flag:'wx',mode:0o600});fs.linkSync(tmp,file);}
  finally{fs.rmSync(tmp,{force:true});}return file;}
-export async function readCallerContext(file,P,root,cli,session){
+export async function readCallerContext(file,P,root,cli,session,inherited){
  file=path.resolve(file);
  const bytes=read(file),R=JSON.parse(text(bytes));
+ if(inherited){inherited.verify();assert.equal(R.parent,inherited.member,'caller-context-inherited-member');assert(inherited.read(file).equals(bytes),'caller-context-inherited-receipt');}
  assert(R.version===1&&R.root===root&&R.parent===P.component.id&&R.parentProfileSha256===hash(P)&&typeof R.directory==='string'&&R.directory.startsWith(root+path.sep)&&R.directory.endsWith('.library'),'caller-context-parent');
  assert.equal(file,path.join(R.directory,`.caller-context-${R.parent}-${R.digest}.json`),'caller-context-file-name');
  assert.equal(session,path.join(R.directory,R.parent),'caller-context-session');
  const checkSession=()=>assert(fs.existsSync(session)&&fs.realpathSync(session)===session,'caller-context-session-path');checkSession();
- const {readLibraryRegistration}=await import('./library.mjs'),{createLibraryExecution,runtimePins}=await import('./library-execution.mjs'),config={root,session:R.directory.slice(0,-8),cli:fs.realpathSync(cli)},registration=()=>readLibraryRegistration(config,R.registrationDigest),execution=createLibraryExecution(config,registration,()=>{throw Error('caller-context-must-not-dispatch');});
+ const {readLibraryRegistration}=await import('./library.mjs'),{readSyncRegistration}=await import('./library-sync.mjs'),{createLibraryExecution,runtimePins}=await import('./library-execution.mjs'),config={root,session:R.directory.slice(0,-8),cli:fs.realpathSync(cli)};config.runtime=Object.keys(runtimePins(config));
+ if(R.sourceEpoch)fields(R.sourceEpoch,['operation','registrationDigest']);
+ const original=()=>readLibraryRegistration(config,R.sourceEpoch?.registrationDigest??R.registrationDigest),registration=()=>R.sourceEpoch?readSyncRegistration(config,original(),R.sourceEpoch.operation,R.registrationDigest,inherited):original();
+ const execution=createLibraryExecution(config,registration,()=>{throw Error('caller-context-must-not-dispatch');},undefined,R.sourceEpoch?{key:'sync-'+R.sourceEpoch.operation,sync:true}:{});
  try{execution.status();
  assert.equal(canonical(resolveCallerContexts({config,registration:registration(),memberId:R.parent,runtime:runtimePins(config),accepted:id=>execution.accepted(id)})),canonical(R),'caller-context-epoch-changed');}
  finally{await execution.close();}
  const sealed=canonical(R);
- const verify=()=>{checkSession();assert.equal(canonical(R),sealed,'caller-context-epoch-mutated');assert(read(file).equals(bytes),'caller-context-file-changed');
+ const verify=()=>{inherited?.verify();if(inherited)assert(inherited.read(file).equals(bytes),'caller-context-inherited-receipt');checkSession();if(R.sourceEpoch)registration();assert.equal(canonical(R),sealed,'caller-context-epoch-mutated');assert(read(file).equals(bytes),'caller-context-file-changed');
  for(const p of R.pins)assert.equal(rawHash(read(p.file)),p.sha256,'caller-context-pin-changed');};verify();
  return {resolution:R,verify,read:file=>{assert(R.pins.some(p=>p.file===file),'caller-context-unpinned');verify();
  return text(read(file));}};

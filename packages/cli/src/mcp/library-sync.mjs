@@ -1,3 +1,4 @@
+import {ownsReferences} from '../roundtrip/reference-selection.mjs';
 import {operationSourceTransition,sourceTransitionContext,sourceTransitionBaseline} from '../roundtrip/source-transition.mjs';
 import {createLibraryExecution} from './library-execution.mjs';
 import fs from 'node:fs';
@@ -30,7 +31,7 @@ export function planEpoch(registration,baseline,current){
 // Scheduling omits unaffected prerequisites; reference validation retains them.
 export function syncRegistration(initial,epoch){
  const {review,digest}=epoch;
- return {digest,plan:review.plan,...(review.baselines?{baselines:review.baselines}:{}),sourceEpoch:{registrationDigest:initial.digest,operation:epoch.operation},
+ return {digest,plan:review.plan,dependencyPins:review.dependencyPins,...(review.baselines?{baselines:review.baselines}:{}),sourceEpoch:{registrationDigest:initial.digest,operation:epoch.operation},
   referencePlan:{...review.plan,members:review.plan.members.map(m=>({...m,requires:initial.plan.members.find(p=>p.id===m.id).requires}))}};
 }
 const approvalFile=(directory,operation)=>path.join(directory,'.sync-review-'+operation+'.json');
@@ -53,15 +54,26 @@ function validateEpochs(initial,runtime,state,directory){
  }
  return state;
 }
-export function readSyncRegistration(config,initial,operation,digest){
+export function readSyncRegistration(config,initial,operation,digest,inherited){
  assert(/^[a-z0-9][a-z0-9-]{0,63}$/.test(operation),'library-sync-operation');
  const directory=config.session+'.library';assert(fs.realpathSync(directory)===directory,'library-sync-directory-changed');
  assert(read(path.join(directory,'.sync-started')).toString()===initial.digest,'library-sync-context-changed');
  const runtime=Object.fromEntries(config.runtime.map(f=>[f,hash(read(f))])),state=validateEpochs(initial,runtime,json(path.join(directory,'.sync.json')),directory),selected=state.epochs.find(e=>e.operation===operation);
  assert(selected&&selected.digest===digest,'library-sync-approved-epoch-required');
- assert(selected===state.epochs.at(-1),'library-sync-reference-epoch-superseded');
- assert(fs.existsSync(approvalFile(directory,operation)),'library-sync-review-unpinned: review a new synchronization epoch');
- for(const p of [...selected.review.current,...selected.review.dependencyPins,...selected.review.extraPins])assert(fs.realpathSync(p.file)===(p.resolvedFile??p.file)&&hash(read(p.file))===p.sha256,'library-sync-approved-input-changed');
+ const latest=state.epochs.at(-1),inheriting=selected!==latest;
+ if(inheriting){
+  assert(inherited,'library-sync-reference-epoch-superseded');inherited.verify();
+  const {consumer,root,member,currentDigest}=inherited,r=latest.review;
+  assert(latest.digest===currentDigest&&r.order.includes(consumer)&&r.externalDependencies[consumer]?.includes(root)&&!r.order.includes(member),'library-sync-inherited-scope');
+  const pinned=file=>{const bytes=read(file);assert(r.dependencyPins.some(p=>p.file===file&&p.sha256===hash(bytes)),'library-sync-inherited-pin');return JSON.parse(bytes);};
+  const rootState=pinned(path.join(directory,root,'session.json')),child=pinned(path.join(directory,member,'session.json')),reference=child.bundle?.references;
+  assert(member===root||Object.hasOwn(rootState.bundle?.references?.children??{},member),'library-sync-inherited-closure');
+  assert(selected.complete&&[...state.epochs].reverse().find(e=>e.review.order.includes(member))===selected&&reference?.registrationDigest===digest&&reference.sourceEpoch?.operation===operation&&child.reference?.digest===reference.digest,'library-sync-inherited-origin');
+  assert(canonical(pinned(child.reference.file))===canonical(reference),'library-sync-inherited-reference');
+  for(const p of reference.pins)assert(r.dependencyPins.some(q=>q.file===p.file&&q.sha256===p.sha256),'library-sync-inherited-closure-pin');
+ }
+ assert(fs.existsSync(approvalFile(directory,operation))&&fs.existsSync(approvalFile(directory,latest.operation)),'library-sync-review-unpinned: review a new synchronization epoch');
+ for(const p of [...latest.review.current,...latest.review.dependencyPins,...latest.review.extraPins])assert(fs.realpathSync(p.file)===(p.resolvedFile??p.file)&&hash(read(p.file))===p.sha256,'library-sync-approved-input-changed');
  return syncRegistration(initial,selected);
 }
 export function createLibrarySync(config,registration,createExecutor){
@@ -87,8 +99,8 @@ export function createLibrarySync(config,registration,createExecutor){
    assert(!busy&&typeof operation==='string'&&/^[a-z0-9][a-z0-9-]{0,63}$/.test(operation),'invalid-library-sync-operation');draft=undefined;const s=load(),existing=s.epochs.find(e=>e.operation===operation);
    if(existing)return {status:'library-sync-saved-review',operation,digest:existing.digest,review:existing.review};
    assert(s.epochs.every(e=>e.complete),'library-sync-incomplete: finish the accepted epoch first');const extraPins=ready();
-   const baseline=s.epochs.at(-1),planned=planEpoch(initial,baseline?.review.current??original,current()),dependencyPins=[...new Set(Object.values(planned.externalDependencies).flat())].flatMap(id=>createExecutor({operation,digest:planned.digest,review:planned},()=>{}).accepted(id).files),review={...planned,operation,baseline:baseline?.digest??initial.digest,runtime,dependencyPins,extraPins};
-   const baselines={};for(const id of planned.order.filter(id=>Object.keys(initial.plan.members.find(m=>m.id===id).references??{}).length)){
+   const baseline=s.epochs.at(-1),planned=planEpoch(initial,baseline?.review.current??original,current()),dependencyPins=[...new Set(Object.values(planned.externalDependencies).flat())].flatMap(id=>{const prior=[...s.epochs].reverse().find(e=>e.review.order.includes(id));const executor=createLibraryExecution(config,()=>prior?syncRegistration(initial,prior):initial,()=>{throw Error('dependency-must-not-dispatch');},undefined,prior?{key:'sync-'+prior.operation,sync:true}:{});try{const accepted=executor.accepted(id),state=json(path.join(directory,id,'session.json'));return [...accepted.files,...(state.bundle?.references?.pins??[])];}finally{void executor.close();}}),review={...planned,operation,baseline:baseline?.digest??initial.digest,runtime,dependencyPins,extraPins};
+   const baselines={};for(const id of planned.order.filter(id=>ownsReferences(initial.plan.members.find(m=>m.id===id)))){
     const prior=[...s.epochs].reverse().find(e=>e.review.order.includes(id)),registration=prior?syncRegistration(initial,prior):initial;
     const previous=createLibraryExecution(config,()=>registration,()=>{throw Error('baseline-must-not-dispatch');},undefined,prior?{key:'sync-'+prior.operation,sync:true}:{});
     try{baselines[id]=previous.baseline(id);const session=path.join(directory,id),op=json(path.join(session,'mcp-operation.json'));if(op.sourceTransition){const context=sourceTransitionContext(config.root,session,hash(read(path.join(directory,id+'.json'))),config.cli);operationSourceTransition(session,op,context);const pending=sourceTransitionBaseline(session,op.sourceTransition,context);assert(canonical(pending.state)===canonical(baselines[id].state)&&pending.sha256===baselines[id].sha256,'source-transition-baseline-changed');baselines[id]=pending;}}finally{void previous.close();}

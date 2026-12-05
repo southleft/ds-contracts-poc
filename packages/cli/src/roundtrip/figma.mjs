@@ -325,6 +325,7 @@ export async function runtime(R, figma, read = readNative, patch = patchNative, 
 }
 function request(bundle, options) {
   const {referenceEpoch: epoch, ...target} = options ?? {}, parent = bundle.components[bundle.root], plan = resolveBundle(bundle);
+  assert(!epoch?.readOnly||target.action==='read','reference-inherited-read-only');
   delete target.referenceRefresh; // Only a verified predecessor can enable inherited-paint refresh.
   let references;
   if (bundle.references) {
@@ -334,7 +335,7 @@ function request(bundle, options) {
     assert.equal(bundle.root, epoch.resolution.parent, 'component-reference-parent');
     assert(!authoredBehavior(parent),'component-reference-parent-behavior-not-supported');
     const children = epoch.nativeChildren;
-    if(Object.values(children).some(c=>c.referenceEpoch))assert(['create','read'].includes(target.action??'create'),'component-reference-recursive-update-not-supported');
+    if(Object.values(children).some(c=>c.referenceEpoch))assert(['create','read'].includes(target.action??'create')||target.action==='patch'&&epoch.previous,'component-reference-recursive-update-not-supported');
     // A literal variant named constructor is data only in a validated native reference map.
     const variantMaps=new Set(),seen=new Set(),visit=children=>{
       if(seen.has(children))return;seen.add(children);
@@ -343,7 +344,7 @@ function request(bundle, options) {
         if(child.referenceEpoch)visit(child.referenceEpoch.nativeChildren);
       }
     };visit(children);
-    JSON.stringify({bundle,children},function(key,value){assert(!['__proto__','constructor','prototype'].includes(key)||key==='constructor'&&variantMaps.has(this),'component-reference-native-key-not-supported');return value;});
+    JSON.stringify({bundle,children:Object.fromEntries(Object.entries(children).map(([id,{bundle,profile,native}])=>[id,{bundle,profile,native}]))},function(key,value){assert(!['__proto__','constructor','prototype'].includes(key)||key==='constructor'&&variantMaps.has(this),'component-reference-native-key-not-supported');return value;});
     for (const [part, b] of Object.values(groups).flatMap(g=>Object.entries(g))) {
       assert(makePlan(parent.appearance).variants.every(v=>!Object.keys(v.parts[part].tokens).length), 'component-reference-parent-binding');
       assert(Object.keys(children[b.member].bundle.components).length===1&&!Object.keys(children[b.member].bundle.components[b.member].instances??{}).length,'component-reference-native-child-shape-not-supported');
