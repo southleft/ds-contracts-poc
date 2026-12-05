@@ -103,7 +103,7 @@ test('preparation keeps a failed parent on its saved child epoch across reopen a
     calls.push(path.basename(c.session));files.push(c.references);assert(c.references&&fs.existsSync(c.references));if(fail)throw Error('injected parent failure');
     const resolution=JSON.parse(fs.readFileSync(c.references));accept(c.session,c.profile,{...f.state,profile:f.parent.profile,reference:{file:c.references,digest:resolution.digest},bundle:{...f.state.bundle,references:resolution},native:{...f.state.native,board:'parent-board'}});
   }}),()=>()=>{});
-  let w=make();assert.equal(w.status().members.parent.referenceStatus,'declared-component-reference');assert.equal((await w.advance()).members.child.status,'succeeded');const childBytes=fs.readFileSync(f.dir+'/session.json');
+  let w=make();assert.equal(w.status().members.parent.referenceStatus,'declared-component-reference');assert.equal(w.status().members.parent.status,'dependency-blocked');assert.equal((await w.advance()).members.child.status,'succeeded');const childBytes=fs.readFileSync(f.dir+'/session.json');
   assert.equal((await w.advance()).members.parent.status,'failed');const saved=JSON.parse(fs.readFileSync(f.args.directory+'/.execution.json')).members.parent.reference;await w.close();
   w=make();f.save('capture/preview.html','changed');assert.equal((await w.advance({retry:'parent'})).members.parent.status,'failed');assert.deepEqual(calls,['parent']);
   f.save('capture/preview.html','<html>captured source</html>');fail=false;const final=await w.advance({retry:'parent'});assert.equal(final.status,'prepared',JSON.stringify(final));
