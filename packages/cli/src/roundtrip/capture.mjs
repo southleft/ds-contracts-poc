@@ -13,6 +13,7 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { build } from "esbuild";
 import { canonical, hash, contractFromCapture } from "./surface.mjs";
+import {renderStory} from './story-render.mjs';
 import { resolved, seal } from "./model.mjs";
 
 export const randomScript = (seed) => `{let s=${seed >>> 0};Math.random=()=>{s=(s+0x6d2b79f5)>>>0;
@@ -252,7 +253,11 @@ export async function capture(P, root, out, reader, { onGenerated = () => {}, re
   const props = depImports
     .flatMap((d) => (d.props ?? []).map((p) => JSON.stringify(p) + ":React.createElement(" + d.local + ")"))
     .join(",");
-  const entry = `import React from 'react';import {createRoot} from 'react-dom/client';import {${P.component.export} as Component} from ${JSON.stringify(path.resolve(root, P.source))};${imports}const root=createRoot(document.getElementById('subject'));let key=0;window.render=(p={})=>root.render(React.createElement(Component,{key:++key,...${JSON.stringify(P.capture.props ?? {})},${props}${props ? "," : ""}...p}));window.render();${witness}`;
+  let entry = `import React from 'react';import {createRoot} from 'react-dom/client';import {${P.component.export} as Component} from ${JSON.stringify(path.resolve(root, P.source))};${imports}const root=createRoot(document.getElementById('subject'));let key=0;window.render=(p={})=>root.render(React.createElement(Component,{key:++key,...${JSON.stringify(P.capture.props ?? {})},${props}${props ? "," : ""}...p}));window.render();${witness}`;
+  if(P.capture.storyExport){
+    assert(!referenceEpoch,'story-native-ownership-required');
+    entry=`import React from 'react';import {createRoot} from 'react-dom/client';import {${P.component.export} as Component} from ${JSON.stringify(path.resolve(root,P.source))};import * as Story from ${JSON.stringify(path.resolve(root,P.story))};const root=createRoot(document.getElementById('subject'));let key=0;window.render=(p={})=>{const element=(${renderStory.toString()})(React,Story,Component,${JSON.stringify(P.capture.storyExport)},JSON.parse(${JSON.stringify(JSON.stringify(P.capture.props??{}))}),p);root.render(React.cloneElement(element,{key:++key}));};window.render();`;
+  }
   const built = await build({
     absWorkingDir: root,
     stdin: { contents: entry, resolveDir: root, loader: "tsx" },
@@ -350,7 +355,7 @@ export async function capture(P, root, out, reader, { onGenerated = () => {}, re
       sha256: hash(capture),
       previewSha256: hash(html),
       pairing: { path: "profile.json", sha256: hash(P) },
-      storybook: { url: P.story, indexSha256: fileHash(path.resolve(root, P.story)) },
+      storybook: { url: P.story, indexSha256: fileHash(path.resolve(root, P.story)), ...(P.capture.storyExport?{export:P.capture.storyExport}:{}) },
     });
     for (const [id, asset] of Object.entries(capture.assets)) Object.assign(B.components[id], asset);
     seal(B);
@@ -369,6 +374,7 @@ export async function capture(P, root, out, reader, { onGenerated = () => {}, re
     for (const g of inputs) assert.equal(fileHash(g.file), g.sha256, "source changed during capture: " + g.file);
     referenceEpoch?.verify();
     for (const [file, value] of Object.entries({
+      ...(P.capture.storyExport?{'profile.json':P}:{}),
       "capture.json": capture,
       "bundle.json": B,
       "environment.json": pinned.environment,

@@ -13,6 +13,7 @@ export function readSourceImportTarget(dir, includePreview = false) {
   const release = acquireLock(path.join(dir, '.lock'));
   try {
     const state = json(path.join(dir, 'session.json'));
+    assert(state.profile?.capture?.storyExport===undefined&&state.bundle?.components?.[state.bundle.root]?.appearance?.sources?.code?.storybook?.export===undefined,'story-native-ownership-required');
     assert(state.version === 1 && state.stage === 'ready', 'figma-session-import-source-not-ready');
     assert(Array.isArray(state.inputs) && state.inputs.length, 'figma-session-import-source-inputs-missing');
     assert.equal(state.bundle.components[state.bundle.root].appearance.sources?.code?.pairing?.sha256, hash(state.profile), 'figma-session-import-source-profile-changed');

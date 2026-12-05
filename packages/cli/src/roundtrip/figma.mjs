@@ -348,5 +348,6 @@ function request(bundle, options) {
   return {action:'create',bundle,plan,appearance:plan.status==='ready'?makePlan(parent.appearance):null,...target,authored:plan.status==='ready'?authoredBehavior(parent):undefined,...(references?{references}:{})};
 }
 export function emitSystem(bundle, options) {
+  assert(!Object.values(bundle.components).some(c=>c.appearance?.sources?.code?.storybook?.export!==undefined),'story-native-ownership-required');
   return `return (${runtime.toString()})(${canonical(request(bundle,options))},figma,(${readNative.toString()}),(${patchNative.toString()}),(${tokenValue.toString()}),(${gapGeometry.toString()}),(${radiusPatch.toString()}),(${instancePaint.toString()}),(${outlineFrame.toString()}),(${instanceComponent.toString()}),(${borrowedNative.toString()}),(${textInvariants.toString()}));\n`;
 }

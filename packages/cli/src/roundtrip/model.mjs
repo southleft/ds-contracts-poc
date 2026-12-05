@@ -84,6 +84,7 @@ export function resolveBundle(B) {
       return;
     }
     componentActive.add(id);
+    if(c.appearance?.sources?.code?.storybook?.export!==undefined)gaps.push({code:'story-native-ownership-required',id});
     try { authoredBehavior(c); } catch (error) { gaps.push({ code: 'authored-behavior-invalid', id, reason: error.message }); }
     if (c.systemRef.id !== B.system.id || c.systemRef.revision !== B.system.revision)
       gaps.push({ code: 'system-revision-mismatch', id });

@@ -20,7 +20,7 @@ export function profileInspection(P, root) {
     component: P.component, inputs: { scope: 'declared-only', files }, tokens,
     dependencies: Object.keys(B.components).sort().map(id => ({ id, source: B.components[id].source, requires: B.components[id].requires })),
     variants: P.appearance.variants, parts: P.appearance.parts,
-    capture: { ...P.capture, status: 'not-run' }, figma: { ...P.figma, status: 'not-contacted' },
+    capture: { ...P.capture, status: 'not-run', ...(P.capture.storyExport?{mode:'plain-csf-object',nativeReady:false,reason:'story-native-ownership-required',note:'Project Storybook annotations are not loaded; source capture only.'}:{}) }, figma: { ...P.figma, status: 'not-contacted' },
     unchecked: ['Module exports and transitive imports', 'Selector matches, rendered styles and token correspondence',
       'Generated outputs and injected styles not listed as declared inputs',
       'Browser and Figma font availability', 'Figma target access and native projection', 'Runtime behavior and source-to-design fidelity'],

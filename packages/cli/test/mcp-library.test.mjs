@@ -19,6 +19,14 @@ function fixture(t) {
   let calls = 0; const fallback = { call: async () => { calls++; return 'component'; }, cancel: async () => {}, close: async () => {} };
   return { ...f, library, config, fallback, calls: () => calls, registry: createLibraryRegistry(config, fallback) };
 }
+test('a story-only library pins its runtime before first execution',async t=>{
+ const f=fixture(t);f.library.components[1].profile.capture.storyExport='Populated';
+ const reviewed=await f.registry.call('review_library_registration',{library:f.library});assert.equal(reviewed.members[0].inspection.capture.nativeReady,false);
+ await f.registry.call('register_library',{digest:reviewed.digest});f.save('old-runtime.js','old runtime');
+ const old=createLibraryRegistry({...f.config,runtime:[path.join(f.dir,'old-runtime.js')]},f.fallback);
+ await assert.rejects(old.call('prepare_library'),/execution-context-changed/);assert.equal(f.calls(),0);
+ assert.equal((await f.registry.call('library_execution_status')).members.parent.status,'dependency-blocked');
+});
 test('component references inherit child input readers and inspect as blocked without native execution',async t=>{
   const f=fixture(t),parent=f.library.components[0],child=f.library.components[1];parent.profile.dependencies={};parent.references={box:{id:'child',props:{checkedState:'off'}}};f.save('child.css','child styles');child.profile.stylesheet='child.css';
   const reviewed=await f.registry.call('review_library_registration',{library:f.library});assert.deepEqual(reviewed.inputReaders[path.join(f.dir,'child.css')],['child','parent']);

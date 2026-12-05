@@ -97,7 +97,7 @@ export function createWorkflow(config, backend) {
         await backend.afterPersist?.(op); guard(value); value = await adapter.call('complete_figma_operation', { operationId: op.operationId, result: dispatch.result }); guard(value);
       }
       if (name === 'inspect_component') return value;
-      return Object.fromEntries(Object.entries(value).filter(([key]) => ['status', 'stage', 'session', 'system', 'component', 'native', 'edits', 'digest', 'unobservedSourceFields', 'sourceNote', 'note', 'differences', 'discarded', 'recovered'].includes(key)));
+      return Object.fromEntries(Object.entries(value).filter(([key]) => ['status', 'stage', 'session', 'system', 'component', 'native', 'nativeReady', 'reason', 'edits', 'digest', 'unobservedSourceFields', 'sourceNote', 'note', 'differences', 'discarded', 'recovered'].includes(key)));
       } catch (error) {
         if (epoch !== started && existsSync(path.join(config.session, 'mcp-operation.json'))) {
           const pending = JSON.parse(readFileSync(path.join(config.session, 'mcp-operation.json'), 'utf8'));
