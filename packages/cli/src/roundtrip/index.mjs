@@ -1,4 +1,5 @@
 import {applyReferenceSource} from './source-write-prepare.mjs';
+import {readCallerContext} from '../mcp/caller-context.mjs';
 import {storySource,storyStatus,storyBlocker} from './story-session.mjs';
 import {refreshReference} from './reference-refresh.mjs';
 import { reviewSource, applySourceReview } from "./source-update.mjs";
@@ -25,7 +26,7 @@ export async function runRoundtrip(
   for (let i = 0; i < args.length; i += 2) {
     assert(args[i].startsWith("--") && args[i + 1] && !args[i + 1].startsWith("--"), "expected --name value");
     const key = args[i].slice(2);
-    assert(["profile", "out", "session", "root", "snapshot", "digest", "port", "references"].includes(key), "unknown flag: " + key);
+    assert(["profile", "out", "session", "root", "snapshot", "digest", "port", "references", "caller-context"].includes(key), "unknown flag: " + key);
     assert(!flags[key], "duplicate flag: " + key);
     flags[key] = args[i + 1];
   }
@@ -42,12 +43,13 @@ export async function runRoundtrip(
   const dir = path.resolve(flags.session ?? flags.out ?? "");
   assert(flags.session || flags.out, "--session or --out required");
   const stateFile = path.join(dir, "session.json");
+  assert(!flags['caller-context']||action==='start','caller-context is accepted only at start');
   assert(!flags.references||['start','refresh'].includes(action),'references are accepted only at start or approved refresh');
   if (action === "start") {
     assert(flags.profile, "--profile required");
     const previous = existsSync(stateFile) ? json(stateFile) : null;
     assert(
-      !existsSync(dir) || readdirSync(dir).length === 0 || (previous?.version === 1 && ['starting','reference-starting','story-starting'].includes(previous.stage)),
+      !existsSync(dir) || readdirSync(dir).length === 0 || (previous?.version === 1 && ['starting','reference-starting','story-starting','caller-context-starting'].includes(previous.stage)),
       "output directory is not empty",
     );
     mkdirSync(dir, { recursive: true });
@@ -57,9 +59,10 @@ export async function runRoundtrip(
   try {
     if (action === "start" && existsSync(stateFile)) {
       const previous = json(stateFile);
-      assert(previous.version === 1 && ['starting','reference-starting','story-starting'].includes(previous.stage), "session already started");
-      assert((previous.stage==='story-starting')===(previous.profile?.capture?.storyExport!==undefined&&previous.profile.capture.storyOwnership!=='declared-parts'),'story-start-marker-changed');
-      if(previous.stage==='story-starting'){same(previous.profile,json(path.resolve(flags.profile)),'story-start-profile-changed');assert.equal(previous.root,path.resolve(flags.root??process.cwd()),'story-start-root-changed');}
+      assert(previous.version === 1 && ['starting','reference-starting','story-starting','caller-context-starting'].includes(previous.stage), "session already started");
+      assert((['story-starting','caller-context-starting'].includes(previous.stage))===(previous.profile?.capture?.storyExport!==undefined&&previous.profile.capture.storyOwnership!=='declared-parts'),'story-start-marker-changed');
+      assert((previous.stage==='caller-context-starting')===Boolean(previous.callerContext),'caller-context-start-marker-changed');
+      if(['story-starting','caller-context-starting'].includes(previous.stage)){same(previous.profile,json(path.resolve(flags.profile)),'story-start-profile-changed');assert.equal(previous.root,path.resolve(flags.root??process.cwd()),'story-start-root-changed');}
       assert((previous.stage==='reference-starting')===Boolean(previous.reference),'reference-session-marker-changed');
       assert(Boolean(previous.reference)===Boolean(flags.references)&&(!previous.reference||previous.reference.file===path.resolve(flags.references)),'reference-start-option-changed');
     }
@@ -72,9 +75,13 @@ export async function runRoundtrip(
             stage: "starting",
           }
         : json(stateFile);
-    let referenceEpoch;
-    if(action==='start'&&state.profile.capture?.storyExport!==undefined&&state.profile.capture.storyOwnership!=='declared-parts'){assert(!flags.references,'story-native-ownership-required');state.stage='story-starting';}
-    if(action!=='start'&&state.stage==='story-starting'){
+    const previous=action==='start'&&existsSync(stateFile)?json(stateFile):null;
+    let referenceEpoch,callerEpoch;const callerFile=flags['caller-context']??state.callerContext?.file;
+    if(callerFile){assert(!flags.references&&!state.reference,'caller-context-source-only');callerEpoch=await readCallerContext(callerFile,state.profile,state.root,cli,dir);const binding={file:path.resolve(callerFile),digest:callerEpoch.resolution.digest};if(previous?.callerContext||action!=='start')same(previous?.callerContext??state.callerContext,binding,'caller-context-binding-changed');state.callerContext=binding;}
+    if(action==='start'&&previous)same(previous.callerContext,state.callerContext,'caller-context-start-option-changed');
+    if(action==='start'&&state.profile.capture?.storyExport!==undefined&&state.profile.capture.storyOwnership!=='declared-parts'){assert(!flags.references,'story-native-ownership-required');state.stage=callerEpoch?'caller-context-starting':'story-starting';}
+    if(action!=='start'&&['story-starting','caller-context-starting'].includes(state.stage)){
+      assert((state.stage==='caller-context-starting')===Boolean(state.callerContext),'caller-context-start-marker-changed');
       assert(state.profile.capture?.storyExport!==undefined&&!state.bundle&&!state.native&&!state.reference,'story-start-marker-changed');
       assert(action==='status','story-capture-incomplete: retry start with the saved profile');log({stage:state.stage,nativeReady:false,reason:'story-capture-incomplete',session:dir});return 0;
     }
@@ -275,7 +282,7 @@ export async function runRoundtrip(
         path.join(dir, "capture"),
         reader ?? (await import(new URL("./storybook-reader.js", import.meta.url).href)),
         {
-          referenceEpoch,
+          referenceEpoch,callerEpoch,
           onGenerated: (file, sha256) => {
             if (rollback.has(file)) rollback.get(file).after = sha256;
           },

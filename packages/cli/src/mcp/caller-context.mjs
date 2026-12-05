@@ -1,0 +1,84 @@
+import fs from 'node:fs';import path from 'node:path';import assert from 'node:assert/strict';import {randomUUID,createHash} from 'node:crypto';
+import {hash,canonical} from '../roundtrip/surface.mjs';
+const record=v=>v&&typeof v==='object'&&!Array.isArray(v);
+const fields=(v,keys)=>assert(record(v)&&canonical(Object.keys(v).sort())===canonical(keys.toSorted()),'caller-context-fields');
+export function validateCallerContexts(member,members){
+ const groups=member.callerContexts;
+ if(groups===undefined)return;
+ const P=member.profile;
+ assert(P.capture.callerTree&&!P.capture.storyOwnership&&!Object.keys(member.references??{}).length,'caller-context-source-only');
+ fields(groups,P.appearance.variants.map(v=>v.key));
+ for(const entries of Object.values(groups)){
+  assert(Array.isArray(entries)&&entries.length>0&&entries.length<=128,'caller-context-count');
+ const paths=[];
+  for(const d of entries){fields(d,['path','member','variant','layout']);
+ assert(Array.isArray(d.path)&&d.path.length>1&&d.path.length<=32&&d.path[0]===0&&d.path.every(n=>Number.isSafeInteger(n)&&n>=0),'caller-context-path');
+ assert(!paths.some(p=>p.every((n,i)=>d.path[i]===n)||d.path.every((n,i)=>p[i]===n)),'caller-context-overlapping-path');paths.push(d.path);
+   const child=members.find(m=>m.id===d.member),exp=P.capture.callerTree.exports[d.member];
+ assert(child&&member.requires.includes(d.member)&&exp?.source===child.profile.source&&exp.export===child.profile.component.export&&!child.profile.component.behaviorContract,'caller-context-child');
+ assert(child.profile.appearance.variants.filter(v=>v.key===d.variant).length===1,'caller-context-variant');
+   assert(Array.isArray(d.layout)&&d.layout.length>0&&new Set(d.layout).size===d.layout.length&&d.layout.every(k=>['display','flexDirection','alignItems','width'].includes(k)),'caller-context-layout');
+  }
+ }
+}
+const read=file=>{assert.equal(fs.realpathSync(file),file,'caller-context-path-changed');
+ const fd=fs.openSync(file,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);try{const s=fs.fstatSync(fd);
+ assert(s.isFile()&&s.size<=64e6,'caller-context-file');
+ return fs.readFileSync(fd);}
+ finally{fs.closeSync(fd);}};
+const rawHash=b=>createHash('sha256').update(b).digest('hex');
+const text=b=>new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(b),json=file=>JSON.parse(text(read(file)));
+export function resolveCallerContexts({config,registration,memberId,runtime,accepted}){
+ const directory=config.session+'.library',members=registration.plan.members,member=members.find(m=>m.id===memberId);
+ assert(member?.callerContexts,'caller-context-required');validateCallerContexts(member,members);
+ const pins=new Map(),children=Object.create(null),resolving=new Set();
+ const pin=(file,sha256)=>{const b=read(file),digest=rawHash(b);
+ if(sha256)assert.equal(digest,sha256,'caller-context-input-changed');
+ assert(!pins.has(file)||pins.get(file)===digest,'caller-context-pin-conflict');pins.set(file,digest);
+ return b;};
+ const child=id=>{if(children[id])return;
+ assert(!resolving.has(id),'caller-context-cycle');resolving.add(id);
+ const m=members.find(m=>m.id===id),declaration=member.profile.capture.callerTree.exports[id];
+ assert(m&&declaration?.source===m.profile.source&&declaration.export===m.profile.component.export&&!m.profile.component.behaviorContract,'caller-context-export');
+  const receipt=accepted(id);
+ for(const p of receipt.files)pin(p.file,p.sha256);
+ const session=path.join(directory,id),state=JSON.parse(text(pin(path.join(session,'session.json')))),source=state.bundle.components[id].appearance.sources.code;
+  assert(state.stage==='ready'&&state.root===config.root&&canonical(state.profile)===canonical(m.profile)&&canonical(state.native)===canonical(receipt.native),'caller-context-acceptance');
+ assert.equal(source.pairing.sha256,hash(m.profile),'caller-context-profile');
+  const captureDirectory=state.captureDirectory??'capture';
+ assert(/^(capture|source-review-[a-f0-9-]+)$/.test(captureDirectory),'caller-context-capture-directory');
+ const captureFile=path.join(session,captureDirectory,'capture.json'),capture=JSON.parse(text(pin(captureFile))),preview=path.join(session,captureDirectory,'preview.html');
+ assert.equal(hash(capture),source.sha256,'caller-context-capture');pin(preview,source.previewSha256);
+  const closure=[...new Set(Object.values(m.references??{}).map(r=>r.id))].sort();
+ for(const id2 of closure)child(id2);
+  children[id]={profile:m.profile,native:state.native,captureFile,preview,closure};resolving.delete(id);
+ };
+ for(const d of Object.values(member.callerContexts).flat())child(d.member);
+ for(const p of member.inspection.registrationFiles){assert.equal(p.file,p.resolvedFile,'caller-context-parent-path');pin(p.file,p.sha256);}for(const [file,digest]of Object.entries(runtime))pin(file,digest);
+ pin(path.join(directory,'library.json'));
+ for(const m of members)pin(path.join(directory,m.id+'.json'));
+ const body={version:1,root:config.root,directory,parent:memberId,registrationDigest:registration.digest,parentProfileSha256:hash(member.profile),declarations:member.callerContexts,children,pins:[...pins].sort(([a],[b])=>a.localeCompare(b)).map(([file,sha256])=>({file,sha256}))};
+ for(const p of body.pins)assert.equal(rawHash(read(p.file)),p.sha256,'caller-context-concurrent-change');
+ return {digest:hash(body),...body};
+}
+export function saveCallerContexts(directory,value){const file=path.join(directory,`.caller-context-${value.parent}-${value.digest}.json`),bytes=canonical(value);
+ if(fs.existsSync(file)){assert.equal(text(read(file)),bytes,'caller-context-saved-change');
+ return file;}const tmp=file+'.'+randomUUID();try{fs.writeFileSync(tmp,bytes,{flag:'wx',mode:0o600});fs.linkSync(tmp,file);}
+ finally{fs.rmSync(tmp,{force:true});}return file;}
+export async function readCallerContext(file,P,root,cli,session){
+ file=path.resolve(file);
+ const bytes=read(file),R=JSON.parse(text(bytes));
+ assert(R.version===1&&R.root===root&&R.parent===P.component.id&&R.parentProfileSha256===hash(P)&&typeof R.directory==='string'&&R.directory.startsWith(root+path.sep)&&R.directory.endsWith('.library'),'caller-context-parent');
+ assert.equal(file,path.join(R.directory,`.caller-context-${R.parent}-${R.digest}.json`),'caller-context-file-name');
+ assert.equal(session,path.join(R.directory,R.parent),'caller-context-session');
+ const checkSession=()=>assert(fs.existsSync(session)&&fs.realpathSync(session)===session,'caller-context-session-path');checkSession();
+ const {readLibraryRegistration}=await import('./library.mjs'),{createLibraryExecution,runtimePins}=await import('./library-execution.mjs'),config={root,session:R.directory.slice(0,-8),cli:fs.realpathSync(cli)},registration=()=>readLibraryRegistration(config,R.registrationDigest),execution=createLibraryExecution(config,registration,()=>{throw Error('caller-context-must-not-dispatch');});
+ try{execution.status();
+ assert.equal(canonical(resolveCallerContexts({config,registration:registration(),memberId:R.parent,runtime:runtimePins(config),accepted:id=>execution.accepted(id)})),canonical(R),'caller-context-epoch-changed');}
+ finally{await execution.close();}
+ const sealed=canonical(R);
+ const verify=()=>{checkSession();assert.equal(canonical(R),sealed,'caller-context-epoch-mutated');assert(read(file).equals(bytes),'caller-context-file-changed');
+ for(const p of R.pins)assert.equal(rawHash(read(p.file)),p.sha256,'caller-context-pin-changed');};verify();
+ return {resolution:R,verify,read:file=>{assert(R.pins.some(p=>p.file===file),'caller-context-unpinned');verify();
+ return text(read(file));}};
+}

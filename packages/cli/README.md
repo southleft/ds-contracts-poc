@@ -490,6 +490,17 @@ original screenshot and after replay through those same exports. It does not cla
 raster bytes, behavioral equivalence or omission/default equivalence. This requires plain
 `storyExport`, forbids `storyOwnership` and remains source-only; existing native refusals stay.
 
+A registered library member may additionally declare `callerContexts`: one array per parent
+variant of `{path, member, variant, layout}`. Paths identify committed React occurrences;
+the child variant is an explicit reviewed choice, never an inferred default. `layout`
+allows only `display`, `flexDirection`, `alignItems` and `width`. `prepare_library` binds
+the accepted recursive child receipts and measures/replays those occurrences automatically.
+It compares the child's own baseline and the complete subtree in the measured context,
+retaining original omitted props. Reopen revalidates the same source, capture and runtime
+pins. This is source evidence in the parent's preview styles: native parent dispatch,
+refresh and writeback remain refused; it does not establish standalone style or API equivalence.
+
+
 Declared `capture.styles` load before bundled component/story CSS by default. If the
 application loads its generated theme afterward, declare `capture.stylesOrder: "after-bundle"`
 with a nonempty styles list. This explicit capture context is pinned with the profile;
