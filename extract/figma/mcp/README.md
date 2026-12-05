@@ -71,7 +71,7 @@ variables where one aliases the other and both appear in the node's subtree.
 
 ## Receipt
 
-`npm run extract:figma:mcp:receipt` replays the committed live recordings in
+`node --import tsx extract/figma/mcp/receipt.ts` replays the committed live recordings in
 `fixtures/` (REST nodes response + every `get_variable_defs` answer, captured
 via `--fixture`) through the exact live code path — no network, no desktop
 app — and writes [RECEIPT.md](./RECEIPT.md):

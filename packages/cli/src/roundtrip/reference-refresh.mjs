@@ -24,7 +24,7 @@ export async function refreshReference(dir,state,epoch,captureSource,reader){
   const structure=({styles,...p})=>p;
   for(const v of before.variants)for(const [id,p]of Object.entries(before.parts)){
     same(structure(p),structure(after.parts[id]),'reference-refresh-structure');const a=values(p,v.axes),b=values(after.parts[id],v.axes);same(Object.keys(a).sort(),Object.keys(b).sort(),'reference-refresh-fields');
-    for(const [field,c]of Object.entries(a)){same(c.token,b[field].token,'reference-refresh-binding');if(!['fill','stroke','color'].includes(field)||!epoch.children[id]&&!c.token)same(c.value,b[field].value,'reference-refresh-nonpaint: '+id+'.'+field);}
+    for(const [field,c]of Object.entries(a)){same(c.token,b[field].token,'reference-refresh-binding');if(!['fill','stroke','color'].includes(field)||!(epoch.variantChildren?.[v.key]??epoch.children)?.[id]&&!c.token)same(c.value,b[field].value,'reference-refresh-nonpaint: '+id+'.'+field);}
   }
   const next={...state,reference:{file:epoch.file,digest:epoch.resolution.digest},captureDirectory:name,bundle:B,inputs:json(path.join(out,'source-inputs.json')),stage:'awaiting-figma'};
   same(state.inputs.map(p=>p.file).sort(),next.inputs.map(p=>p.file).sort(),'reference-refresh-input-inventory');checkReferenceCapture(next,dir,epoch);

@@ -13,10 +13,11 @@ const freeze=value=>{if(value&&typeof value==='object'){Object.values(value).for
 export function checkReferenceSession(dir,epoch){assert.equal(path.resolve(dir),path.join(epoch.resolution.directory,epoch.resolution.parent),'reference-refresh-session-changed');assert.equal(fs.realpathSync(dir),path.resolve(dir),'reference-refresh-session-changed');}
 
 export function checkReferencePaintTransition(before,after){
-  assert(!before.variantBindings&&!after.variantBindings,'component-reference-mapped-native-not-supported');
-  assert.equal(canonical(before.bindings),canonical(after.bindings),'reference-selection-changed');
+  const oldGroups=before.variantBindings??{'*':before.bindings},groups=after.variantBindings??{'*':after.bindings};
+  assert.equal(Boolean(before.variantBindings),Boolean(after.variantBindings),'reference-selection-kind-changed');
+  assert.equal(canonical(oldGroups),canonical(groups),'reference-selection-changed');
   const nonpaint=v=>{const copy=structuredClone(v);for(const p of Object.values(copy.parts??{}))for(const field of ['fill','stroke','color'])delete p.styles[field];return copy;};
-  for(const b of Object.values(after.bindings)){const old=before.children[b.member].variants.find(v=>v.key===b.key),next=after.children[b.member].variants.find(v=>v.key===b.key);assert(old&&next,'reference-selected-variant-missing');assert.equal(canonical(nonpaint(old)),canonical(nonpaint(next)),'reference-child-nonpaint-changed');}
+  for(const b of Object.values(groups).flatMap(g=>Object.values(g))){const old=before.children[b.member].variants.find(v=>v.key===b.key),next=after.children[b.member].variants.find(v=>v.key===b.key);assert(old&&next,'reference-selected-variant-missing');assert.equal(canonical(nonpaint(old)),canonical(nonpaint(next)),'reference-child-nonpaint-changed');}
 }
 
 // Reconstruct through the actual coordinator. A caller-supplied digest is not authentication.
