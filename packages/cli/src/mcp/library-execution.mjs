@@ -1,4 +1,5 @@
 import {hash as surfaceHash,canonical as surfaceJSON} from '../roundtrip/surface.mjs';
+import {resolveCallerContexts,saveCallerContexts} from './caller-context.mjs';
 import {resolveReferences,verifyReferences,saveReferences} from './component-references.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -120,7 +121,8 @@ export function createLibraryExecution(config, registration, createChild, acquir
           references=saveReferences(directory,resolution);const referenceBytes=read(references);state.members[id].reference=binding;persist(state);
           checkReferences=()=>{verifyReferences(resolution,args);assert(read(references).equals(referenceBytes),'library-reference-receipt-changed');};
         }
-        child = createChild({ ...config, session, profile: path.join(directory, id + '.json'), ...(references?{references}:{}) }, () => { guard(); options.check?.(); checkReferences(); assert(epoch === started, 'library-operation-cancelled'); assert(matches(pins(id)), 'library-member-inputs-changed'); }); active = child;
+        let callerContext;if(member(id).callerContexts){assert(!options.sync,'caller-context-refresh-not-supported');const args={config,registration:initial,memberId:id,runtime,accepted:key=>receipt(key,path.join(directory,key))},value=resolveCallerContexts(args);callerContext=saveCallerContexts(directory,value);const previous=checkReferences;checkReferences=()=>{previous();assert(canonical(resolveCallerContexts(args))===canonical(value),'caller-context-epoch-changed');};}
+        child = createChild({ ...config, session, ...(callerContext?{callerContext}:{}), profile: path.join(directory, id + '.json'), ...(references?{references}:{}) }, () => { guard(); options.check?.(); checkReferences(); assert(epoch === started, 'library-operation-cancelled'); assert(matches(pins(id)), 'library-member-inputs-changed'); }); active = child;
         const stateFile = path.join(session, 'session.json');
         let current=false; if(options.sync)try{receipt(id,session);current=true;}catch{/* A stale ready session must refresh through the existing sync path. */}
         if(options.sync?!current:!(fs.existsSync(stateFile) && json(stateFile).stage === 'ready' && json(path.join(session, 'mcp-operation.json')).phase === 'complete')) await child.call(options.sync?'sync_component_from_code':'prepare_component', {});

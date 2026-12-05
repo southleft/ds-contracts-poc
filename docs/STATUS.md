@@ -2,7 +2,7 @@
 2. Outside users: zero in these rehearsals; historical totals were not reverified. Existing Mac, Docker, pinned Bridge and authorized Scratch are the test environment. No outside-user or fresh-desktop qualification is claimed.
 3. Coverage / in-grammar first pass / raw first pass / font-blocked: no held-out reading in either direction. Declared regression evidence only: prior five-member return checks 78 passed; complete Card 1 and Avatar 2 passed, with zero failed, unverified or font-blocked cases in those returns. Table's header composition passed 2 return cases; caller rows/body/API equivalence remain unproved. Editable native child instances and source/native measurements are verified separately, not reported as first-pass rates.
 4. Spend against cap: provider spend is unavailable here; totals against the $2,400 project cap and $400 weekly limit remain owner-supplied.
-5. Top three named misses: recursive caller ownership in Table → Row → Cell; original caller/accessibility APIs through composed returns; standalone TableCell image mismatch. A source-only nested caller witness is under test; it does not authorize native reuse or equate omitted props with defaults. Repeated bound gaps still refuse, and native variables remain scoped per projection.
+5. Top three named misses: recursive caller ownership in Table → Row → Cell; original caller/accessibility APIs through composed returns; standalone TableCell image mismatch. The source-only nested caller witness shipped in #686; source-context binding is under test; it does not authorize native reuse or equate omitted props with defaults. Repeated bound gaps still refuse, and native variables remain scoped per projection.
 
 Current step: the owner's December 4 larger design-system dependency goal. Preserve GOAL.md, the frozen checker, previous demo and source/native evidence.
 
@@ -20,7 +20,8 @@ Current step: the owner's December 4 larger design-system dependency goal. Prese
 - [x] Create and read the original populated TabList with three shared Tab instances, exact named text inputs, guarded native HUG sizing and fresh-host replay (#683).
 - [x] Preserve distinct numeric alias identities through the installed composed return; retain original names and exact consumers without merging variables (#684).
 - [x] Capture original measured TableCell/Badge text and qualify the populated Row return; preserve the two standalone Cell image failures and all full-cohort refusals (#685).
-- [ ] Persist and replay exact nested caller inputs source-only before admitting recursive native ownership.
+- [x] Persist and replay exact nested caller inputs source-only before admitting recursive native ownership (#686).
+- [ ] Bind declared caller occurrences to accepted recursive dependencies, measuring and replaying complete source context before native admission.
 - [ ] Prove enum mappings, repeated instances, caller slots and original semantics across the larger cohort.
 - [ ] Exercise shared changes, real dependent blocking, independent progress, retry, restoration and fresh-session recovery through installed MCP.
 - [ ] Deliver the larger live demo, screenshots, simple instructions and exact coverage/refusal receipts.

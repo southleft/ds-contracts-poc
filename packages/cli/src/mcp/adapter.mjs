@@ -30,7 +30,7 @@ export const tools = [
   ['discard_component_changes', 'Cancel a pending read and discard an unapplied source-edit proposal. Does not undo Figma edits or cancel uncertain Figma writes.', empty],
 ].map(([name, description, inputSchema]) => ({ name, description, inputSchema }));
 
-export function createAdapter({ profile, root, session, cli, references }) {
+export function createAdapter({ profile, root, session, cli, references, callerContext }) {
   profile = realpathSync(profile); root = realpathSync(root); session = path.resolve(session); cli = realpathSync(cli);
   const initialProfile = read(profile), P = JSON.parse(initialProfile), profileHash = hash(initialProfile);
   const stateFile = path.join(session, 'session.json'), pendingFile = path.join(session, 'mcp-operation.json'), reviewedFile = path.join(session, 'mcp-reviewed.json');
@@ -43,7 +43,7 @@ export function createAdapter({ profile, root, session, cli, references }) {
   const inputsMatch = s => (s.inputs ?? []).every(g => existsSync(g.file) && hash(bytes(g.file)) === g.sha256);
   const run = (action, extra = []) => {
     const result = new Promise((resolve, reject) => {
-      const args = [cli, 'roundtrip', action, ...(action === 'inspect' ? ['--profile', profile, '--root', root] : action === 'start' ? ['--profile', profile, '--root', root, '--out', session, ...(references?['--references',references]:[])] : ['--session', session,...(action==='refresh'&&references?['--references',references]:[])]), ...extra];
+      const args = [cli, 'roundtrip', action, ...(action === 'inspect' ? ['--profile', profile, '--root', root] : action === 'start' ? ['--profile', profile, '--root', root, '--out', session, ...(references?['--references',references]:[]),...(callerContext?['--caller-context',callerContext]:[])] : ['--session', session,...(action==='refresh'&&references?['--references',references]:[])]), ...extra];
       child = spawn(process.execPath, args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
       let stdout = '', stderr = '', size = 0;
       for (const [stream, output] of [[child.stdout, true], [child.stderr, false]]) stream.on('data', chunk => {
@@ -102,7 +102,7 @@ export function createAdapter({ profile, root, session, cli, references }) {
       const tool = tools.find(t => t.name === name); assert(tool && object(args), 'unknown-tool-or-invalid-arguments');
       assert(Object.keys(args).every(k => Object.hasOwn(tool.inputSchema.properties, k)) && (tool.inputSchema.required ?? []).every(k => Object.hasOwn(args, k)), 'invalid-tool-arguments');
       check(); const referenceFile=references??(existsSync(stateFile)?state().reference?.file:undefined);
-      if(P.capture?.storyExport!==undefined&&P.capture.storyOwnership!=='declared-parts'&&existsSync(stateFile)&&state().stage!=='story-starting'){
+      if(P.capture?.storyExport!==undefined&&P.capture.storyOwnership!=='declared-parts'&&existsSync(stateFile)&&!['story-starting','caller-context-starting'].includes(state().stage)){
         const view=await run('status');if(name==='component_status')return view;if(name==='inspect_component')return run('inspect');
         throw Error('story-native-ownership-required: '+view.note);
       }
@@ -137,7 +137,7 @@ export function createAdapter({ profile, root, session, cli, references }) {
       if (name !== 'complete_figma_operation') assert(!op || op.phase === 'complete', 'complete-pending-figma-operation-first');
       if (name === 'prepare_component') {
         if (syncing && state().stage === 'ready') await run('refresh');
-        if (!existsSync(stateFile) || ['starting','reference-starting','story-starting'].includes(state().stage)) await run('start');
+        if (!existsSync(stateFile) || ['starting','reference-starting','story-starting','caller-context-starting'].includes(state().stage)) await run('start');
         if(state().stage==='reference-captured')await run('prepare');
         if(state().stage==='source-captured')await run('prepare');
         assert(state().stage === 'awaiting-figma', 'component-already-started'); return operation('accept', program('write'));

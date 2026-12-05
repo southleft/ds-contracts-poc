@@ -1,3 +1,4 @@
+import {captureCallerContexts} from './caller-context-capture.mjs';
 import { observeDisclosure } from './authored-disclosure.mjs';
 import {observeOccurrences} from './reference-occurrence.mjs';
 import {sampleReferenceContext} from './reference-capture.mjs';
@@ -255,9 +256,9 @@ export function observe({ P, variant, fields = {}, ownership }) {
   return { key: variant.key, axes: variant.axes, parts, assets };
 }
 
-export async function capture(P, root, out, reader, { onGenerated = () => {}, referenceEpoch } = {}) {
+export async function capture(P, root, out, reader, { onGenerated = () => {}, referenceEpoch, callerEpoch } = {}) {
   P = JSON.parse(canonical(P)); // Fresh and persisted profiles must generate identical preview bytes.
-  referenceEpoch?.verify();
+  referenceEpoch?.verify();callerEpoch?.verify();
   root = path.resolve(root);
   const B = inspectProfile(P, root),
     read = (p) => readFileSync(path.resolve(root, p), "utf8");
@@ -294,6 +295,7 @@ export async function capture(P, root, out, reader, { onGenerated = () => {}, re
     entry=callers.map(([,d],i)=>`import {${d.export} as Caller${i}} from ${JSON.stringify(path.resolve(root,d.source))};`).join('')+entry;
     entry+=`const callerExports=new Map([[${JSON.stringify(P.component.id)},Component],${callers.map(([id],i)=>`[${JSON.stringify(id)},Caller${i}]`).join(',')}]);if(new Set(callerExports.values()).size!==callerExports.size)throw Error('caller-tree-duplicate-export');const codec=(${callerCodec.toString()});window.__dsCallerTree=()=>(${callerWitness.toString()})(document.getElementById('subject'),callerExports,Component,key,codec);window.__dsReplayCallerTree=tree=>{const element=codec(tree,callerExports,'decode',React.createElement);if(element.type!==Component)throw Error('caller-tree-replay-root');root.render(React.cloneElement(element,{key:++key}));};`;
   }
+  if(callerEpoch){assert(P.capture.callerTree&&!referenceEpoch,'caller-context-source-only');entry+=`let contextComponent;window.__dsRenderCallerContext=(tree,context)=>{const element=codec(tree,callerExports,'decode',React.createElement);contextComponent=element.type;Object.assign(document.getElementById('subject').style,context);root.render(React.cloneElement(element,{key:++key}));};window.__dsContextWitness=()=>(${callerWitness.toString()})(document.getElementById('subject'),callerExports,contextComponent,key,codec);`;}
   const built = await build({
     absWorkingDir: root,
     stdin: { contents: entry, resolveDir: root, loader: "tsx" },
@@ -332,7 +334,7 @@ export async function capture(P, root, out, reader, { onGenerated = () => {}, re
       await document.fonts.load("500 14px " + JSON.stringify(family));
       if (!document.fonts.check("500 14px " + JSON.stringify(family))) throw Error("missing font: " + family);
     }, P.capture.font.family);
-    const capture = { variants: [], assets: {}, gaps: [] };
+    const capture = { variants: [], assets: {}, gaps: [],...(callerEpoch?{callerContext:callerEpoch.resolution.digest}:{}) };
     const readCaller=async()=>{const {render,...witness}=await page.evaluate(()=>window.__dsCallerTree());return {...witness,renderSha256:hash(render)};};
     if(P.capture.callerTree)capture.callerTree={version:1,witnessSha256:hash(callerCodec.toString()+callerWitness.toString()),environmentSha256:hash(pinned.environment),settings:reader.PAGE};
     const spins = Object.entries(P.appearance.parts).filter(([, p]) => p.sampleSpin === true);
@@ -361,6 +363,7 @@ export async function capture(P, root, out, reader, { onGenerated = () => {}, re
       const callerPaint=P.capture.callerTree?canonical({parts:v.parts,assets:v.assets}):undefined;
       if(P.capture.callerTree){v.callerTree=await readCaller();validateCallerWitness(v.callerTree,new Map([[P.component.id,true],...callers.map(([id])=>[id,true])]));}
       if(ownership)v.ownership=ownership;
+      if(callerEpoch)v.callerContext=await captureCallerContexts(page,callerEpoch,P,variant,observe,reader.PAGE.clock);
       if(referenceEpoch)v.references=await sampleReferenceContext(page,referenceEpoch,observe,variant.key,reader.PAGE.clock);
       if(disclosure)v.sourceContentContext=context;
       if(field)v.fieldInputs=fields;
@@ -384,6 +387,7 @@ export async function capture(P, root, out, reader, { onGenerated = () => {}, re
         assert.equal(canonical(await readCaller()),canonical(v.callerTree),'caller-tree-replay-changed');
         const replay=await page.evaluate(observe,{P,variant,fields,ownership});assert.equal(canonical({parts:replay.parts,assets:replay.assets}),callerPaint,'caller-tree-replay-appearance-changed');
       }
+      if(callerEpoch)assert.equal(canonical(await captureCallerContexts(page,callerEpoch,P,variant,observe,reader.PAGE.clock)),canonical(v.callerContext),'caller-context-changed-during-capture');
       if(referenceEpoch)assert.equal(canonical(await sampleReferenceContext(page,referenceEpoch,observe,variant.key,reader.PAGE.clock)),canonical(v.references),'reference-occurrence-changed-during-capture');
       if(ownership)assert.equal(canonical(await page.evaluate(k=>window.__dsInspectOwnership(k),variant.key)),canonical(ownership),'story-ownership-changed-during-capture');
       await assertState();
@@ -423,7 +427,7 @@ export async function capture(P, root, out, reader, { onGenerated = () => {}, re
         for (const [field, id] of Object.entries(part.tokens))
           assert.equal(part.styles[field], resolved(B, id), "binding does not resolve to rendered value: " + id);
     for (const g of inputs) assert.equal(fileHash(g.file), g.sha256, "source changed during capture: " + g.file);
-    referenceEpoch?.verify();
+    referenceEpoch?.verify();callerEpoch?.verify();
     for (const [file, value] of Object.entries({
       ...(P.capture.storyExport?{'profile.json':P}:{}),
       "capture.json": capture,
