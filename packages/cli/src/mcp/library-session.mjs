@@ -1,4 +1,4 @@
-import {createLibrarySync} from './library-sync.mjs';
+import {createLibrarySync,syncRegistration} from './library-sync.mjs';
 import {resolveReferences,saveReferences} from './component-references.mjs';
 import fs from 'node:fs';
 import {memberTool,createMemberRouter} from './library-member.mjs';
@@ -27,7 +27,7 @@ export function createLibrarySession(config, registration, connect = figmaBacken
     return { ...b, ready: async key => { guard(); await b.ready(key); guard(); }, execute: async op => { guard(); return b.execute(op); } };
   },guard);
   const execution=createLibraryExecution(config,registration,childFactory,acquireSession);
-  const sync=createLibrarySync(config,registration,(e,check)=>createLibraryExecution(config,()=>{if(registration().digest!==e.review.registrationDigest)throw Error('library-sync-registration-changed');return {digest:e.digest,plan:e.review.plan};},childFactory,acquireSession,{key:'sync-'+e.operation,sync:true,check}));
+  const sync=createLibrarySync(config,registration,(e,check)=>createLibraryExecution(config,()=>{const initial=registration();if(initial.digest!==e.review.registrationDigest)throw Error('library-sync-registration-changed');return syncRegistration(initial,e);},childFactory,acquireSession,{key:'sync-'+e.operation,sync:true,check}));
   return {
     async cancel() { try { await execution.cancel(); } finally { try{await router?.cancel();}finally{await sync.cancel();} } },
     async close() { try { try { await execution.close(); } finally { try{await router?.close();}finally{await sync.close();} } } finally { if (shared) await (await shared).close(); } },

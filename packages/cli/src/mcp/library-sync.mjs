@@ -24,13 +24,51 @@ export function planEpoch(registration,baseline,current){
  const body={registrationDigest,changes,order,current,externalDependencies,plan:{...plan,order,members}};
  return {digest:hash(canonical(body)),...body};
 }
+// Reconstruct an approved input epoch, never a caller-supplied replacement profile.
+// Scheduling omits unaffected prerequisites; reference validation retains them.
+export function syncRegistration(initial,epoch){
+ const {review,digest}=epoch;
+ return {digest,plan:review.plan,sourceEpoch:{registrationDigest:initial.digest,operation:epoch.operation},
+  referencePlan:{...review.plan,members:review.plan.members.map(m=>({...m,requires:initial.plan.members.find(p=>p.id===m.id).requires}))}};
+}
+const approvalFile=(directory,operation)=>path.join(directory,'.sync-review-'+operation+'.json');
+function sealReview(directory,epoch){
+ const file=approvalFile(directory,epoch.operation),bytes=canonical(epoch.review);
+ if(fs.existsSync(file)){assert(read(file).toString()===bytes,'library-sync-approved-review-changed');return;}
+ const temporary=file+'.'+randomUUID();try{fs.writeFileSync(temporary,bytes,{flag:'wx',mode:0o600});assert(fs.realpathSync(directory)===directory,'library-sync-directory-changed');fs.linkSync(temporary,file);}finally{fs.rmSync(temporary,{force:true});}
+}
+function validateEpochs(initial,runtime,state,directory){
+ assert(state.version===1&&state.binding===initial.digest&&canonical(state.runtime)===canonical(runtime)&&Array.isArray(state.epochs),'library-sync-context-changed');
+ let baseline=[...new Map(initial.plan.members.flatMap(m=>m.inspection.registrationFiles).map(p=>[p.file,p])).values()],previous=initial.digest;const seen=new Set();
+ for(const [index,e]of state.epochs.entries()){
+  assert(/^[a-z0-9][a-z0-9-]{0,63}$/.test(e.operation)&&!seen.has(e.operation)&&typeof e.complete==='boolean'&&(index===state.epochs.length-1||e.complete),'library-sync-epoch-order');seen.add(e.operation);
+  const r=e.review;assert(r?.operation===e.operation&&r.baseline===previous&&canonical(r.runtime)===canonical(runtime)&&e.digest===hash(canonical(r)),'library-sync-epoch-changed');
+  const planned=planEpoch(initial,baseline,r.current);
+  assert(canonical(Object.fromEntries(Object.keys(planned).map(k=>[k,r[k]])))===canonical(planned),'library-sync-plan-changed');
+  assert(Array.isArray(r.dependencyPins)&&Array.isArray(r.extraPins),'library-sync-evidence-missing');
+  const approved=approvalFile(directory,e.operation);if(fs.existsSync(approved))assert(read(approved).toString()===canonical(r),'library-sync-approved-review-changed');
+  baseline=r.current;previous=e.digest;
+ }
+ return state;
+}
+export function readSyncRegistration(config,initial,operation,digest){
+ assert(/^[a-z0-9][a-z0-9-]{0,63}$/.test(operation),'library-sync-operation');
+ const directory=config.session+'.library';assert(fs.realpathSync(directory)===directory,'library-sync-directory-changed');
+ assert(read(path.join(directory,'.sync-started')).toString()===initial.digest,'library-sync-context-changed');
+ const runtime=Object.fromEntries(config.runtime.map(f=>[f,hash(read(f))])),state=validateEpochs(initial,runtime,json(path.join(directory,'.sync.json')),directory),selected=state.epochs.find(e=>e.operation===operation);
+ assert(selected&&selected.digest===digest,'library-sync-approved-epoch-required');
+ assert(selected===state.epochs.at(-1),'library-sync-reference-epoch-superseded');
+ assert(fs.existsSync(approvalFile(directory,operation)),'library-sync-review-unpinned: review a new synchronization epoch');
+ for(const p of [...selected.review.current,...selected.review.dependencyPins,...selected.review.extraPins])assert(fs.realpathSync(p.file)===(p.resolvedFile??p.file)&&hash(read(p.file))===p.sha256,'library-sync-approved-input-changed');
+ return syncRegistration(initial,selected);
+}
 export function createLibrarySync(config,registration,createExecutor){
  const directory=config.session+'.library',file=path.join(directory,'.sync.json'),marker=path.join(directory,'.sync-started');
  const initial=registration(),runtime=Object.fromEntries(config.runtime.map(f=>[f,hash(read(f))])),original=[...new Map(initial.plan.members.flatMap(m=>m.inspection.registrationFiles).map(p=>[p.file,p])).values()];
  let draft,executor,closed=false,epoch=0,busy=false,known=fs.existsSync(file)||fs.existsSync(marker);
  const guard=()=>{assert(!closed&&fs.realpathSync(directory)===directory&&registration().digest===initial.digest,'library-sync-context-changed');for(const [f,h] of Object.entries(runtime))assert(hash(read(f))===h,'library-runtime-changed');};
  const current=()=>{const physical=new Map();return original.map(p=>{assert(fs.realpathSync(p.file)===p.resolvedFile,'library-sync-input-path-changed');if(!physical.has(p.resolvedFile))physical.set(p.resolvedFile,hash(read(p.resolvedFile)));return {...p,sha256:physical.get(p.resolvedFile)};});};
- const load=()=>{guard();assert(!(known||fs.existsSync(marker))||fs.existsSync(file),'library-sync-journal-missing');if(!fs.existsSync(file))return {version:1,binding:initial.digest,runtime,epochs:[]};const s=json(file);assert(read(marker).toString()===initial.digest&&s.version===1&&s.binding===initial.digest&&canonical(s.runtime)===canonical(runtime)&&Array.isArray(s.epochs),'library-sync-journal-changed');const seen=new Set();for(const e of s.epochs){assert(/^[a-z0-9][a-z0-9-]{0,63}$/.test(e.operation)&&!seen.has(e.operation)&&typeof e.complete==='boolean'&&e.review.operation===e.operation&&e.digest===hash(canonical(e.review)),'library-sync-epoch-changed');seen.add(e.operation);}return s;};
+ const load=()=>{guard();assert(!(known||fs.existsSync(marker))||fs.existsSync(file),'library-sync-journal-missing');if(!fs.existsSync(file))return {version:1,binding:initial.digest,runtime,epochs:[]};assert(read(marker).toString()===initial.digest,'library-sync-journal-changed');return validateEpochs(initial,runtime,json(file),directory);};
  const persist=s=>{guard();if(!fs.existsSync(marker))fs.writeFileSync(marker,initial.digest,{flag:'wx',mode:0o600});save(file,s);known=true;};
  const pinned=e=>{guard();assert(canonical(current())===canonical(e.review.current),'library-sync-inputs-changed: restore the reviewed inputs before retry');for(const p of [...e.review.dependencyPins,...e.review.extraPins])assert(fs.realpathSync(p.file)===(p.resolvedFile??p.file)&&hash(read(p.file))===p.sha256,'library-sync-external-prerequisite-changed');};
  const ready=()=>{
@@ -52,7 +90,9 @@ export function createLibrarySync(config,registration,createExecutor){
   },
   async advance({operation,digest,retry}){
    assert(!busy,'library-operation-in-progress');busy=true;const started=epoch;
-   try{let s=load(),e=s.epochs.find(e=>e.operation===operation);if(!e){assert(draft?.operation===operation&&draft.digest===digest&&s.epochs.every(e=>e.complete),'library-sync-review-required');pinned(draft);ready();e=draft;s.epochs.push(e);persist(s);draft=undefined;}
+   try{let s=load(),e=s.epochs.find(e=>e.operation===operation);if(!e){assert(draft?.operation===operation&&draft.digest===digest&&s.epochs.every(e=>e.complete),'library-sync-review-required');pinned(draft);ready();e=draft;
+    sealReview(directory,e);
+    s.epochs.push(e);persist(s);draft=undefined;}
     assert(e.digest===digest,'library-sync-review-digest-mismatch');pinned(e);executor=createExecutor(e,()=>pinned(e));const result=await executor.advance({retry});pinned(e);assert(epoch===started,'library-sync-cancelled');
     if(result.status==='prepared'&&!e.complete){e.complete=true;persist(s);}return {...result,status:result.status==='prepared'?'synchronized':result.status,operation,digest,completedAtSavedInputs:e.complete};
    }finally{try{await executor?.close();}finally{executor=undefined;busy=false;}}

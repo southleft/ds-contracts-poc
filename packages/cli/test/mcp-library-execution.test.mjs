@@ -1,4 +1,5 @@
-import {createLibrarySync,planEpoch} from '../src/mcp/library-sync.mjs';
+import {createLibrarySync,planEpoch,readSyncRegistration,syncRegistration} from '../src/mcp/library-sync.mjs';
+import {canonical} from '../src/mcp/library-plan.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -166,6 +167,49 @@ test('partial epoch source drift refuses, missing journal refuses, and cleanup b
 test('epoch planner rejects conflicting aliases and retains external prerequisites',t=>{
  const f=fixture(t),s=shared(f),reg=s.registration(),pins=[...new Map(f.members.flatMap(m=>m.inspection.registrationFiles).map(p=>[p.file,p])).values()];const current=pins.map(p=>({...p,sha256:p.file.endsWith('b.tsx')?hash('new'):p.sha256}));const plan=planEpoch(reg,pins,current);assert.deepEqual(plan.order,['b']);assert.deepEqual(plan.externalDependencies.b,['a']);assert.deepEqual(plan.plan.members.find(m=>m.id==='b').requires,[]);
  const alias={...pins[0],file:pins[0].file+'-alias'};f.members[0].inspection.registrationFiles.push(alias);assert.throws(()=>planEpoch(reg,[...pins,alias],[...current,{...alias,sha256:hash('other')}]),/physical-input/);
+});
+test('approved sync reconstruction retains original reference prerequisites and refuses a rehashed replacement plan',async t=>{
+ const f=fixture(t),s=shared(f);await prepareAll(f);f.write(s.file,'new');const w=s.make(),review=w.review('change');await w.advance(review);await w.close();
+ const file=path.join(f.directory,'.sync.json'),bytes=fs.readFileSync(file),state=JSON.parse(bytes),initial=s.registration();
+ const reconstructed=readSyncRegistration(f.config,initial,'change',review.digest);
+ assert.deepEqual(reconstructed.sourceEpoch,{registrationDigest:initial.digest,operation:'change'});assert.deepEqual(reconstructed.referencePlan.members.find(m=>m.id==='b').requires,['a']);
+ const pins=[...new Map(initial.plan.members.flatMap(m=>m.inspection.registrationFiles).map(p=>[p.file,p])).values()],partial=planEpoch(initial,pins,pins.map(p=>({...p,sha256:p.file.endsWith('b.tsx')?hash('next'):p.sha256})));
+ const partialRegistration=syncRegistration(initial,{digest:'next',operation:'partial',review:partial});assert.deepEqual(partialRegistration.plan.members.find(m=>m.id==='b').requires,[]);assert.deepEqual(partialRegistration.referencePlan.members.find(m=>m.id==='b').requires,['a']);
+ for(const mutate of [e=>{e.review.plan.members[0].profile.component={id:'replacement'};},e=>{e.review.plan.order.reverse();},e=>{e.review.externalDependencies.b=['c'];},e=>{e.review.baseline='replacement';},e=>{e.review.current.pop();}]){
+  const changed=structuredClone(state);mutate(changed.epochs[0]);changed.epochs[0].digest=hash(canonical(changed.epochs[0].review));f.write(file,changed);
+  assert.throws(()=>readSyncRegistration(f.config,initial,'change',changed.epochs[0].digest),/sync-plan-changed|epoch-changed|coverage/);
+  const reopened=s.make();assert.throws(()=>reopened.status('change'),/sync-plan-changed|epoch-changed|coverage/);await reopened.close();
+ }fs.writeFileSync(file,bytes);
+ f.write(s.file,'late');assert.throws(()=>readSyncRegistration(f.config,initial,'change',review.digest),/approved-input-changed/);f.write(s.file,'new');
+ assert.throws(()=>readSyncRegistration(f.config,initial,'change','0'.repeat(64)),/approved-epoch-required/);assert.throws(()=>readSyncRegistration(f.config,initial,'../change',review.digest),/sync-operation/);
+});
+test('sync reconstruction verifies the complete history and current physical paths without dispatch',async t=>{
+ const f=fixture(t),s=shared(f);await prepareAll(f);let w=s.make();f.write(s.file,'new');const first=w.review('first');for(let i=0;i<3;i++)await w.advance(first);f.write(s.file,'old');const second=w.review('second');for(let i=0;i<3;i++)await w.advance(second);f.write(s.file,'new');const third=w.review('third');await w.advance(third);await w.close();
+ const file=path.join(f.directory,'.sync.json'),bytes=fs.readFileSync(file),saved=JSON.parse(bytes),calls=f.calls.length;
+ assert.equal(readSyncRegistration(f.config,s.registration(),'third',third.digest).digest,third.digest);assert.equal(f.calls.length,calls);
+ assert.throws(()=>readSyncRegistration(f.config,s.registration(),'first',first.digest),/epoch-superseded/);
+ for(const mutate of [s=>{s.epochs.reverse();},s=>{s.epochs[0].complete=false;},s=>{s.epochs.push(s.epochs[0]);},s=>{s.epochs[1].review.runtime={};s.epochs[1].digest=hash(canonical(s.epochs[1].review));}]){const next=structuredClone(saved);mutate(next);f.write(file,next);assert.throws(()=>readSyncRegistration(f.config,s.registration(),'third',third.digest),/epoch-order|epoch-changed/);}fs.writeFileSync(file,bytes);
+ const alternate=s.file+'-alternate';fs.renameSync(s.file,alternate);fs.symlinkSync(alternate,s.file);assert.throws(()=>readSyncRegistration(f.config,s.registration(),'third',third.digest),/approved-input-changed/);fs.unlinkSync(s.file);fs.renameSync(alternate,s.file);
+ f.write(f.config.runtime[0],'changed');assert.throws(()=>readSyncRegistration(f.config,s.registration(),'third',third.digest),/context-changed/);assert.equal(f.calls.length,calls);
+});
+test('blocked reference sync seals all approved evidence before an executor journal exists',async t=>{
+ const f=fixture(t),s=shared(f);await prepareAll(f);f.members[1].references={occurrence:{id:'a'}};
+ const extra=path.join(f.root,'parent-import.js');f.write(extra,'original imported input');
+ for(const name of ['session.json','mcp-operation.json']){const file=path.join(f.directory,'b',name),v=JSON.parse(fs.readFileSync(file));(name==='session.json'?v:v.before).inputs.push({file:extra,sha256:hash('original imported input')});f.write(file,v);}
+ f.write(path.join(f.root,'b.tsx'),'updated');const w=s.make(),review=w.review('parent-change'),result=await w.advance(review);assert.equal(result.reason,'library-component-reference-refresh-not-supported');
+ assert(!fs.existsSync(path.join(f.directory,'.sync-parent-change.json')));const approved=path.join(f.directory,'.sync-review-parent-change.json'),sealed=fs.readFileSync(approved);
+ assert(JSON.parse(sealed).extraPins.some(p=>p.file===extra));assert.equal(readSyncRegistration(f.config,s.registration(),review.operation,review.digest).digest,review.digest);
+ const file=path.join(f.directory,'.sync.json'),original=fs.readFileSync(file),state=JSON.parse(original);state.epochs[0].review.extraPins=[];state.epochs[0].digest=hash(canonical(state.epochs[0].review));f.write(file,state);f.write(extra,'changed imported input');
+ assert.throws(()=>readSyncRegistration(f.config,s.registration(),review.operation,state.epochs[0].digest),/approved-review-changed/);assert.throws(()=>w.status(review.operation),/approved-review-changed/);assert(fs.readFileSync(approved).equals(sealed));
+ fs.writeFileSync(file,original);f.write(extra,'original imported input');fs.unlinkSync(approved);assert.throws(()=>readSyncRegistration(f.config,s.registration(),review.operation,review.digest),/review-unpinned/);assert.equal(w.status(review.operation).status,'partial');await w.close();
+});
+test('partial approval writes leave no final seal and retry without native dispatch',async t=>{
+ const f=fixture(t),s=shared(f);await prepareAll(f);f.write(s.file,'new');const w=s.make(),review=w.review('recover'),original=fs.writeFileSync;
+ fs.writeFileSync=(file,bytes,...args)=>{if(String(file).includes('.sync-review-recover.json.')){original(file,String(bytes).slice(0,10),...args);throw Object.assign(Error('partial seal write'),{code:'EIO'});}return original(file,bytes,...args);};
+ try{await assert.rejects(w.advance(review),/partial seal write/);}finally{fs.writeFileSync=original;}
+ assert.equal(f.calls.length,3);assert(!fs.existsSync(path.join(f.directory,'.sync.json')));assert(!fs.readdirSync(f.directory).some(name=>name.startsWith('.sync-review-recover.json')));
+ assert.equal((await w.advance(review)).advanced,'a');const file=path.join(f.directory,'.sync-review-recover.json'),sealed=fs.readFileSync(file);assert.equal(hash(sealed),review.digest);await w.close();
+ const reopened=s.make();await reopened.advance(review);assert(fs.readFileSync(file).equals(sealed));await reopened.close();
 });
 for(const interruption of ['cancel','late-input'])test('actual child sync saves native success before '+interruption+' and resumes without reconnect or replay',async t=>{
  const f=sessionFixture(t),root=f.dir,session=path.join(root,'library'),directory=session+'.library';fs.mkdirSync(directory);const member=path.join(directory,'member'),profile={...f.state.profile,tokens:{...f.state.profile.tokens,epoch:{file:'input.txt',tier:'semantic'}}},file=path.join(root,'input.txt'),pins=[{file,resolvedFile:file,sha256:hash('before')}];f.save('input.txt','before');f.save('control.json',{});f.save('library.library/member.json',profile);f.save('template.json',{...f.state,root,profile,stage:'starting',inputs:pins});
