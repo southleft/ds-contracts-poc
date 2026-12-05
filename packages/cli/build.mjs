@@ -66,7 +66,10 @@ const shared = {
     __DS_CONTRACTS_CLI_VERSION__: JSON.stringify(pkg.version),
     __DS_CONTRACTS_REACT_RANGE__: JSON.stringify('^' + repoReact.version),
   },
-  plugins: [viteGlobPlugin()],
+  plugins: [viteGlobPlugin(), {name:'shared-caller-witness',setup(b){
+    // Function bytes are authenticated across capture and MCP; bundler-local names differ.
+    b.onResolve({filter:/caller-tree\.mjs$/},args=>path.resolve(args.resolveDir,args.path)===path.join(here,'src/roundtrip/caller-tree.mjs')?{path:'./caller-tree.mjs',external:true}:undefined);
+  }}],
   // CJS-interop shims for ESM output: bundled CJS (typescript, pngjs) touches
   // require/__filename/__dirname, which ES module scope does not define.
   banner: {
@@ -111,6 +114,7 @@ await build({ ...shared, mainFields: ['module', 'main'], entryPoints: [path.join
 
 for(const name of ['dump','capture'])cpSync(path.join(here,'../../extract/figma',name+'.plugin.js'),path.join(here,'dist','figma-'+name+'.plugin.js'));
 cpSync(path.join(here,'src/mcp/generation-resources.mjs'),path.join(here,'dist/generation-resources.mjs'));
+cpSync(path.join(here,'src/roundtrip/caller-tree.mjs'),path.join(here,'dist/caller-tree.mjs'));
 
 const nativeCommand = path.join(here, 'src', 'commands', 'react-to-figma.ts');
 await build({ ...shared, plugins: [...shared.plugins, onlyEntryIsMain(nativeCommand)],
