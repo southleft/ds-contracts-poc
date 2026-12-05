@@ -116,7 +116,7 @@ Depending on what you touched, also: `npm run plugin:check` (the plugin engine a
 **Worker (`workers/assist/`).** It is outside the npm workspaces and has its own
 `package.json`. `npm --prefix workers/assist run test` and `npm --prefix workers/assist run typecheck` run from the root
 install with no further setup, which is how CI runs them. Only the Worker's `wrangler`
-commands (`npm --prefix workers/assist run dev` and `run deploy`) need
+commands (`npm --prefix workers/assist run dev`, or `npx wrangler deploy` from `workers/assist`) need
 `npm --prefix workers/assist install` first; deployment is an owner act. See
 [workers/assist/README.md](workers/assist/README.md).
 

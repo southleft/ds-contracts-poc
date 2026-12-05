@@ -116,7 +116,10 @@ export function inspectProfile(P, root) {
       assert(!active(p) || active(P.appearance.parts[p.parent]), 'present part has absent parent: ' + id);
     }
   }
-  for (const dep of Object.values(P.instances)) validateInstancePaint(dep, P.appearance, tokens);
+  for (const dep of Object.values(P.instances)) {
+    assert(dep.paint!=='monochrome'||P.capture.callerTree&&!P.capture.storyOwnership,'monochrome-source-only');
+    validateInstancePaint(dep, P.appearance, tokens);
+  }
   const components = {};
   for (const [id, d] of Object.entries(P.dependencies)) {
     assert(d.selector, "missing dependency selector: " + id);
@@ -171,6 +174,6 @@ export function inspectProfile(P, root) {
   for (const d of parent.requires) d.revision = components[d.id].revision;
   seal(B);
   const graph = resolveBundle(B);
-  assert.equal(graph.status, "ready", JSON.stringify(graph.gaps));
+  assert(graph.status==='ready'||P.capture.callerTree&&!P.capture.storyOwnership&&graph.gaps.every(g=>g.code==='monochrome-source-only'),JSON.stringify(graph.gaps));
   return B;
 }

@@ -1,4 +1,5 @@
 import fs from 'node:fs';import path from 'node:path';import assert from 'node:assert/strict';import {randomUUID,createHash} from 'node:crypto';
+import {authoredBehavior} from '../roundtrip/authored-behavior.mjs';
 import {hash,canonical} from '../roundtrip/surface.mjs';
 const record=v=>v&&typeof v==='object'&&!Array.isArray(v);
 const fields=(v,keys)=>assert(record(v)&&canonical(Object.keys(v).sort())===canonical(keys.toSorted()),'caller-context-fields');
@@ -19,7 +20,7 @@ export function validateCallerContexts(member,members){
  assert(Array.isArray(d.path)&&d.path.length>1&&d.path.length<=32&&d.path[0]===0&&d.path.every(n=>Number.isSafeInteger(n)&&n>=0),'caller-context-path');
  assert(!paths.some(p=>p.every((n,i)=>d.path[i]===n)||d.path.every((n,i)=>p[i]===n)),'caller-context-overlapping-path');paths.push(d.path);
    const child=members.find(m=>m.id===d.member),exp=P.capture.callerTree.exports[d.member];
- assert(child&&member.requires.includes(d.member)&&exp?.source===child.profile.source&&exp.export===child.profile.component.export&&!child.profile.component.behaviorContract,'caller-context-child');
+ assert(child&&member.requires.includes(d.member)&&exp?.source===child.profile.source&&exp.export===child.profile.component.export&&(!child.profile.component.behaviorContract||!owned),'caller-context-child');
  if(owned)assert(child.profile.figma.fileKey===P.figma.fileKey&&child.profile.figma.page===P.figma.page&&child.profile.system.id===P.system.id,'caller-context-native-domain');
  assert(child.profile.appearance.variants.filter(v=>v.key===d.variant).length===1,'caller-context-variant');
    assert(Array.isArray(d.layout)&&d.layout.length>0&&new Set(d.layout).size===d.layout.length&&d.layout.every(k=>['display','flexDirection','alignItems','width'].includes(k)),'caller-context-layout');
@@ -45,7 +46,7 @@ export function resolveCallerContexts({config,registration,memberId,runtime,acce
  const child=id=>{if(children[id])return;
  assert(!resolving.has(id),'caller-context-cycle');resolving.add(id);
  const m=members.find(m=>m.id===id),declaration=member.profile.capture.callerTree.exports[id];
- assert(m&&declaration?.source===m.profile.source&&declaration.export===m.profile.component.export&&!m.profile.component.behaviorContract,'caller-context-export');
+ assert(m&&declaration?.source===m.profile.source&&declaration.export===m.profile.component.export&&(!m.profile.component.behaviorContract||!member.profile.capture.storyOwnership),'caller-context-export');
   const receipt=accepted(id);
  for(const p of receipt.files)pin(p.file,p.sha256);
  const session=path.join(directory,id),state=JSON.parse(text(pin(path.join(session,'session.json')))),source=state.bundle.components[id].appearance.sources.code;
@@ -57,7 +58,15 @@ export function resolveCallerContexts({config,registration,memberId,runtime,acce
  assert.equal(hash(capture),source.sha256,'caller-context-capture');pin(preview,source.previewSha256);
   const closure=[...new Set([...Object.values(m.references??{}).map(r=>r.id),...Object.values(m.callerContexts??{}).flat().map(d=>d.member)])].sort();
  for(const id2 of closure)child(id2);
-  children[id]={profile:m.profile,native:state.native,captureFile,preview,closure};resolving.delete(id);
+  let hitArea;const component=state.bundle.components[id];
+ if(m.profile.component.behaviorContract){
+  assert(authoredBehavior(component)?.semantics.element==='button','caller-context-behavior-not-supported');
+  const capsule=component.authoredBehavior,declaration=path.resolve(config.root,m.profile.component.behaviorContract),sourceFile=path.resolve(config.root,m.profile.source);
+  assert(capsule.source.path===m.profile.component.behaviorContract&&pins.get(declaration)===capsule.source.sha256&&text(pin(declaration))===capsule.declaration,'caller-context-behavior-source-changed');
+  assert(component.behavior.source.path===m.profile.source&&pins.get(sourceFile)===component.behavior.source.sha256,'caller-context-behavior-owner-changed');
+  hitArea={minimum:JSON.parse(capsule.declaration).a11y?.minHitArea,declarationSha256:capsule.source.sha256};assert(Number.isFinite(hitArea.minimum)&&hitArea.minimum>0,'caller-context-hit-minimum');
+ }
+  children[id]={profile:m.profile,native:state.native,captureFile,preview,closure,...(hitArea?{hitArea}:{})};resolving.delete(id);
  };
  for(const d of Object.values(member.callerContexts).flat())child(d.member);
  for(const p of member.inspection.registrationFiles){assert.equal(p.file,p.resolvedFile,'caller-context-parent-path');pin(p.file,p.sha256);}for(const [file,digest]of Object.entries(runtime))pin(file,digest);
