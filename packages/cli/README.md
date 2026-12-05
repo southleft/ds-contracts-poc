@@ -395,7 +395,7 @@ prove current canvas freshness, or synchronize a later shared edit across the li
 Native collections remain scoped per component; shared source ownership does not imply
 deduplicated Figma variables. Existing single-component tools are unchanged.
 
-A member may declare `references`, keyed by its frame-part names, using the literal
+A member may declare `references`, keyed by its frame-part names, using the
 `ComponentRef` subset (`id`, `props`, `text`). Each child must also be in `requires`.
 Child input readers are inherited transitively. Existing `inspect_component` reports
 compact bindings to accepted child variants and a local pinned receipt; it never
@@ -413,6 +413,17 @@ identity changes refuse. Interrupted dispatch resumes its saved result. Parent s
 writeback and composed generated React remain unavailable.
 Reference-bearing registrations pin the runtime before execution; incompatible older
 runtimes refuse instead of ignoring the reference declarations.
+
+Source capture also accepts a declared parent enum forwarded to a child enum, for
+example `props: { density: "{density}" }`, and an explicit literal `text` override
+on one bound natural-width text node. Every parent variant has its own pinned child
+selection; the original imported child and exact caller inputs are checked in each
+occurrence. A literal override is independently rendered from the pinned child preview
+and must preserve every other observed field. Supplemental observations are sealed
+in the parent capture. This stage stops at `reference-captured`: mapped selections and
+text overrides refuse native dispatch as `component-reference-mapped-native-not-supported`.
+Reopening or explicitly retrying preserves the saved capture; it does not imply a Figma
+component was created. Fixed references retain the native path described above.
 
 A source profile with exactly one variant and no axes creates one native `COMPONENT`,
 without a synthetic variant property. Read and supported updates preserve that root's

@@ -123,6 +123,7 @@ export function createAdapter({ profile, root, session, cli, references }) {
       if (name === 'prepare_component') {
         if (syncing && state().stage === 'ready') await run('refresh');
         if (!existsSync(stateFile) || ['starting','reference-starting'].includes(state().stage)) await run('start');
+        assert(!state().bundle?.references?.variantBindings,'component-reference-mapped-native-not-supported');
         assert(state().stage === 'awaiting-figma', 'component-already-started'); return operation('accept', program('write'));
       }
       if (name === 'review_source_changes') return run('review-source');

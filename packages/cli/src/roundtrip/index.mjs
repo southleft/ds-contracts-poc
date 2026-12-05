@@ -265,6 +265,7 @@ export async function runRoundtrip(
       if(referenceEpoch){
         referenceEpoch.verify();state.inputs=json(path.join(dir,'capture','source-inputs.json'));state.bundle=B;state.stage='reference-captured';
         checkReferenceCapture(state,dir,referenceEpoch);
+        if(B.references.variantBindings){saveState(stateFile,state);committed=true;log({status:'reference-captured',native:'component-reference-mapped-native-not-supported',session:dir});return 0;}
       }
       if (action !== "start") {
         const before = bundle().components[B.root].appearance,

@@ -1,6 +1,7 @@
 import { observeDisclosure } from './authored-disclosure.mjs';
 import {observeOccurrences} from './reference-occurrence.mjs';
 import {sampleReferenceContext} from './reference-capture.mjs';
+import {referenceGroups,referenceWitness} from './reference-selection.mjs';
 import { readFieldPlaceholders } from './capture-fields.mjs';
 import { authoredBehavior } from './authored-behavior.mjs';
 import { instancePaint, observePaint } from './instance-paint.mjs';
@@ -242,10 +243,9 @@ export async function capture(P, root, out, reader, { onGenerated = () => {}, re
   const depImports = Object.entries(P.dependencies)
     .filter(([, d]) => d.export)
     .map(([id, d], i) => ({ id, ...d, local: "Dependency" + i }));
-  const borrowed=Object.entries(referenceEpoch?.children??{});
+  const borrowed=Object.entries(referenceEpoch?.children??Object.values(referenceEpoch?.variantChildren??{})[0]??{});
   const referenceImports=borrowed.map(([,c],i)=>`import {${c.export} as Reference${i}} from ${JSON.stringify(c.source)};`).join('');
-  const declarations=Object.fromEntries(borrowed.map(([part,{member,selector,inputs}])=>[part,{member,selector,inputs}]));
-  const witness=borrowed.length?`window.__dsInspectReferences=()=>(${observeOccurrences.toString()})(document.getElementById('subject'),${JSON.stringify(declarations)},new Map([${borrowed.map(([,c],i)=>`[${JSON.stringify(c.member)},Reference${i}]`).join(',')}]),s=>document.querySelectorAll(s));`:'';
+  const witness=referenceWitness(borrowed,referenceEpoch?.variantChildren,observeOccurrences);
   const imports = referenceImports + depImports
     .map((d) => `import {${d.export} as ${d.local}} from ${JSON.stringify(path.resolve(root, d.source))};`)
     .join("");
@@ -313,7 +313,7 @@ export async function capture(P, root, out, reader, { onGenerated = () => {}, re
       const disclosure=authoredBehavior(B.components[B.root])?.semantics.nativeDisclosure;
       const context=disclosure?await observeDisclosure(page,P,variant,disclosure,id=>resolved(B,id)):undefined;
       const v = await page.evaluate(observe, { P, variant, fields });
-      if(referenceEpoch)v.references=await sampleReferenceContext(page,referenceEpoch,observe);
+      if(referenceEpoch)v.references=await sampleReferenceContext(page,referenceEpoch,observe,variant.key,reader.PAGE.clock);
       if(disclosure)v.sourceContentContext=context;
       if(field)v.fieldInputs=fields;
       for (const [slot, dep] of Object.entries(P.instances)) if (dep.colorByAxis !== undefined && !v.parts[slot].absent) {
@@ -329,7 +329,7 @@ export async function capture(P, root, out, reader, { onGenerated = () => {}, re
       delete v.assets;
       capture.variants.push(v);
       await page.locator(P.appearance.parts.root.selector).screenshot({ path: path.join(out, variant.key + ".png") });
-      if(referenceEpoch)assert.equal(canonical(await sampleReferenceContext(page,referenceEpoch,observe)),canonical(v.references),'reference-occurrence-changed-during-capture');
+      if(referenceEpoch)assert.equal(canonical(await sampleReferenceContext(page,referenceEpoch,observe,variant.key,reader.PAGE.clock)),canonical(v.references),'reference-occurrence-changed-during-capture');
       await assertState();
       if (spins.length) assert.equal(await page.evaluate(() => document.getAnimations().length), 0, 'animation restarted during capture');
     }
@@ -359,7 +359,7 @@ export async function capture(P, root, out, reader, { onGenerated = () => {}, re
     parent.appearance = appearance;
     if(referenceEpoch){
       B.references=structuredClone(referenceEpoch.resolution);
-      for(const id of new Set(Object.values(B.references.bindings).map(b=>b.member))){assert(!B.components[id],'reference-local-component-collision');parent.requires.push({id,revision:B.references.children[id].contractRevision});}
+      for(const id of new Set(Object.values(referenceGroups(B.references,P.appearance.variants)).flatMap(g=>Object.values(g).map(b=>b.member)))){assert(!B.components[id],'reference-local-component-collision');parent.requires.push({id,revision:B.references.children[id].contractRevision});}
     }
     seal(B);
     for (const v of capture.variants)

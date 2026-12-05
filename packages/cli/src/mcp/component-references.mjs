@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 import {hash,canonical} from '../roundtrip/surface.mjs';
+import {referenceSelections,textReferencePart} from '../roundtrip/reference-selection.mjs';
 const object=v=>v&&typeof v==='object'&&!Array.isArray(v);
 const fields=(v,keys)=>assert(object(v)&&Object.keys(v).every(k=>keys.includes(k)),'component-reference-fields');
 const read=file=>{
@@ -18,7 +19,7 @@ const text=bytes=>{const value=bytes.toString('utf8');assert(Buffer.from(value).
 
 // This first slice is the literal subset of ComponentRef: id, props, text.
 // It never treats null as omission, false as missing, or an unknown prop as a default.
-export function selectReference(reference,profile){
+export function selectReference(reference,profile,allowText=false){
   fields(reference,['id','props','text']);
   assert.equal(reference.id,profile.component.id,'component-reference-member-mismatch');
   if(Object.hasOwn(reference,'props'))fields(reference.props,Object.keys(reference.props??{}));
@@ -48,8 +49,12 @@ export function selectReference(reference,profile){
   assert.equal(variants.length,1,'component-reference-variant-ambiguous');const variant=variants[0];
   const effective={...profile.capture.props,...variant.props};
   assert(Object.keys(effective).every(name=>Object.hasOwn(inputs,name)),'component-reference-captured-input-must-be-explicit');
-  for(const [name,value] of Object.entries(inputs))assert(Object.hasOwn(effective,name)&&effective[name]===value,'component-reference-uncaptured-input: '+name);
-  return {key:variant.key,axes:variant.axes,inputs:effective,reference};
+  let textOverride;
+  for(const [name,value] of Object.entries(inputs)){
+    if(allowText&&name==='children'&&Object.hasOwn(reference,'text')&&Object.hasOwn(effective,name)&&effective[name]!==value){textOverride=textReferencePart(profile);effective[name]=value;}
+    assert(Object.hasOwn(effective,name)&&effective[name]===value,'component-reference-uncaptured-input: '+name);
+  }
+  return {key:variant.key,axes:variant.axes,inputs:effective,reference,...(textOverride?{textOverride}:{})};
 }
 
 export function validateReferences(member,members){
@@ -64,7 +69,7 @@ export function validateReferences(member,members){
     assert.equal(child.profile.figma.fileKey,member.profile.figma.fileKey,'component-reference-file-mismatch');
     assert.equal(child.profile.figma.page,member.profile.figma.page,'component-reference-page-mismatch');
     assert.equal(child.profile.system.id,member.profile.system.id,'component-reference-system-mismatch');
-    selectReference(reference,child.profile);
+    referenceSelections(reference,child.profile,member.profile,selectReference);
   }
   return references;
 }
@@ -102,15 +107,14 @@ export function resolveReferences({root,directory,registration,memberId,runtime,
       setId:state.native.parent.id,board:state.native.board,variants:state.native.variants,captureSha256:source.sha256,closure:[...new Set(closure)].sort()};
     children[id]=result;resolving.delete(id);return result;
   };
-  const bindings=Object.create(null);for(const [part,reference] of Object.entries(references)){
-    const c=child(reference.id),selection=selectReference(reference,c.profile),native=c.variants.find(v=>v.key===selection.key);
-    assert(native&&canonical(native.axes)===canonical(selection.axes),'component-reference-native-selection');
-    bindings[part]={member:reference.id,mainId:native.id,setId:c.setId,...selection};
-  }
+  const choices=Object.fromEntries(Object.entries(references).map(([part,r])=>[part,{member:r.id,...referenceSelections(r,child(r.id).profile,parent.profile,selectReference)}]));
+  const bind=(c,s)=>{const native=c.variants.find(v=>v.key===s.key);assert(native&&canonical(native.axes)===canonical(s.axes),'component-reference-native-selection');return {member:c.profile.component.id,mainId:native.id,setId:c.setId,...s};};
+  const group=key=>Object.fromEntries(Object.entries(choices).map(([part,c])=>[part,bind(children[c.member],c.variants?c.variants[key]:c.fixed)]));
+  const bindings=Object.values(choices).some(c=>c.variants)?{variantBindings:Object.fromEntries(parent.profile.appearance.variants.map(v=>[v.key,group(v.key)]))}:{bindings:group()};
   for(const [file,sha256] of Object.entries(runtime))pin(file,sha256);
   // Re-read all physical pins after collecting the closure; reject concurrent edits.
   for(const p of pins.values())assert.equal(rawHash(read(p.file)),p.sha256,'component-reference-changed-during-resolution');
-  const body={version:1,root,directory,...(registration.baselines?.[memberId]?{predecessor:hash(registration.baselines[memberId])}:{}),registrationDigest:registration.digest,...(registration.sourceEpoch?{sourceEpoch:registration.sourceEpoch}:{}),parent:memberId,parentProfileSha256:hash(parent.profile),bindings,children,pins:[...pins.values()].sort((a,b)=>a.file.localeCompare(b.file))};
+  const body={version:1,root,directory,...(registration.baselines?.[memberId]?{predecessor:hash(registration.baselines[memberId])}:{}),registrationDigest:registration.digest,...(registration.sourceEpoch?{sourceEpoch:registration.sourceEpoch}:{}),parent:memberId,parentProfileSha256:hash(parent.profile),...bindings,children,pins:[...pins.values()].sort((a,b)=>a.file.localeCompare(b.file))};
   return {digest:hash(body),...body,scope:'Saved accepted dependency bindings; live native ownership and source occurrence still require validation before dispatch.'};
 }
 
