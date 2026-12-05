@@ -4,7 +4,7 @@
  * desktop app — CI-safe).
  *
  * Fixtures in extract/figma/mcp/fixtures/ are LIVE recordings made by
- * `npm run extract:figma:mcp -- <url> --fixture <path>` against the Figma
+ * `node --import tsx extract/figma/mcp/cli.ts <url> --fixture <path>` against the Figma
  * desktop app's Dev Mode MCP server (2026-07-08): the raw REST nodes response
  * plus every get_variable_defs response the join requested, keyed by the node
  * id it asked for. replayImport() reruns the exact live code path over them.

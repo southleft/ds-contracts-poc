@@ -1,3 +1,4 @@
+import {applyReferenceSource} from './source-write-prepare.mjs';
 import {refreshReference} from './reference-refresh.mjs';
 import { reviewSource, applySourceReview } from "./source-update.mjs";
 import { fileHash } from "./files.mjs";
@@ -78,7 +79,7 @@ export async function runRoundtrip(
       if(existsSync(stateFile)){const previous=json(stateFile);same(previous.reference,reference,'reference-epoch-changed');same(previous.profile,state.profile,'reference-profile-changed');same(previous.root,state.root,'reference-root-changed');}
       state.reference=reference;
       if(action==='start'){state.stage='reference-starting';assert(!existsSync(path.join(dir,'figma.js')),'reference-session-has-native-program');}
-      else {checkReferenceCapture(state,dir,referenceEpoch);assert(['status','prepare','read','review','accept','sync','discard'].includes(action),'component-reference-update-not-supported');}
+      else {checkReferenceCapture(state,dir,referenceEpoch);assert(['status','prepare','read','review','accept','sync','discard','apply'].includes(action),'component-reference-update-not-supported');}
     }
     if (action === "start") saveState(stateFile, state);
     const P = state.profile,
@@ -191,15 +192,13 @@ export async function runRoundtrip(
       assert(state.stage === "ready", "accept the pending projection first");
       assert(flags.snapshot, "--snapshot required");
       const native = snapshot(json(path.resolve(flags.snapshot))),
-        plan = state.reference ? (same(native,state.native,'component-reference-native-changed'),{edits:[]}) : planWriteback(bundle(), state.native, native, state.policy);
+        plan = planWriteback(bundle(), state.native, native, state.policy,referenceEpoch);
       save(path.join(dir, "plan.json"), plan);
       if (!plan.edits.length) {
         log({ status: "unchanged", edits: [] });
         return 0;
       }
-      state.reviewed = native;
-      state.stage = "reviewed";
-      saveState(stateFile, state);
+      if(!state.reference){state.reviewed = native;state.stage = "reviewed";saveState(stateFile, state);}
       log({
         status: "review",
         edits: plan.edits,
@@ -208,6 +207,7 @@ export async function runRoundtrip(
       });
       return 0;
     }
+    if(action==='apply'&&referenceEpoch){log(await applyReferenceSource(dir,state,referenceEpoch,cli,flags.digest,release.sourceTransitionLock));return 0;}
     assert(
       action === "start" || state.stage === "ready" || (action === "apply" && state.stage === "reviewed"),
       "session is not ready for this action",

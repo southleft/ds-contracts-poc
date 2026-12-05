@@ -8,7 +8,7 @@ replaces — any plan's PAT plus the user's own desktop app recovers the names
 that would otherwise degrade to provisional `imported.*` mints.
 
 ```
-npm run extract:figma:mcp -- <figma-node-url> [--out dir] [--target Name] [--fixture path]
+node --import tsx extract/figma/mcp/cli.ts <figma-node-url> [--out dir] [--target Name] [--fixture path]
 ```
 
 Produces a dump v1 (`mcp-dump.json`), proposed contract(s) via the existing

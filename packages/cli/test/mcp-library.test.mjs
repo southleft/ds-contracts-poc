@@ -26,8 +26,9 @@ test('component references inherit child input readers and inspect as blocked wi
   assert.equal(result.composition.status,'dependency-blocked');assert.equal(f.calls(),0);
   const reopened=createLibraryRegistry(f.config,f.fallback);assert.equal((await reopened.call('library_execution_status')).members.parent.status,'dependency-blocked');
   f.save('older-runtime.js','older runtime');const older=createLibraryRegistry({...f.config,runtime:[path.join(f.dir,'older-runtime.js')]},f.fallback);await assert.rejects(older.call('prepare_library'),/execution-context-changed/);await assert.rejects(older.call('library_component',{member:'parent',tool:'inspect_component',arguments:{}}),/execution-context-changed/);
-  for(const tool of ['sync_component_from_code','apply_component_changes','review_source_changes','apply_source_changes','generate_component_from_figma']){
-    const argumentsByTool={apply_component_changes:{digest:'unapproved'},apply_source_changes:{digest:'unapproved'},generate_component_from_figma:{operation:'return',fileKey:'authorized',nodeId:'1:2',name:'@test/parent',profile:{},fonts:{}}};
+  await assert.rejects(f.registry.call('library_component',{member:'parent',tool:'apply_component_changes',arguments:{digest:'unapproved'}}),/library-member-review-required/);assert.equal(f.calls(),0);
+  for(const tool of ['sync_component_from_code','review_source_changes','apply_source_changes','generate_component_from_figma']){
+    const argumentsByTool={apply_source_changes:{digest:'unapproved'},generate_component_from_figma:{operation:'return',fileKey:'authorized',nodeId:'1:2',name:'@test/parent',profile:{},fonts:{}}};
     await assert.rejects(f.registry.call('library_component',{member:'parent',tool,arguments:argumentsByTool[tool]??{}}),/reference-update-not-supported/);
   }
 });

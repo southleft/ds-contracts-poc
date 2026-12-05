@@ -3,7 +3,7 @@
  * import.ts the join + mapping; this file owns argv/env/fs — the only
  * node-bound layer) — URL in, dump v1 + proposed contract(s) out.
  *
- *   npm run extract:figma:mcp -- <figma-node-url> [--token <token>] [--target Name]
+ *   node --import tsx extract/figma/mcp/cli.ts <figma-node-url> [--token <token>] [--target Name]
  *                                [--out dir] [--server url] [--fixture path]
  *
  * Prereqs, and the friendly errors when they're missing:
@@ -32,7 +32,7 @@ import { importFromUrlViaMcp, McpToolError } from './import.js';
 
 function usage(): never {
   console.error(
-    'Usage: npm run extract:figma:mcp -- <figma-node-url> [--token <token>] [--target Name] [--out dir] [--server url] [--fixture path]\n' +
+    'Usage: node --import tsx extract/figma/mcp/cli.ts <figma-node-url> [--token <token>] [--target Name] [--out dir] [--server url] [--fixture path]\n' +
       '  Token: --token or the FIGMA_TOKEN env var (any plan — no Enterprise gating on this path).',
   );
   process.exit(2);

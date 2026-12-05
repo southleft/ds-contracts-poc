@@ -1,3 +1,4 @@
+import {sourceTransitionNative} from './source-transition.mjs';
 import assert from 'node:assert/strict';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
@@ -26,9 +27,10 @@ export async function refreshReference(dir,state,epoch,captureSource,reader){
     same(structure(p),structure(after.parts[id]),'reference-refresh-structure');const a=values(p,v.axes),b=values(after.parts[id],v.axes);same(Object.keys(a).sort(),Object.keys(b).sort(),'reference-refresh-fields');
     for(const [field,c]of Object.entries(a)){same(c.token,b[field].token,'reference-refresh-binding');if(!['fill','stroke','color'].includes(field)||!(epoch.variantChildren?.[v.key]??epoch.children)?.[id]&&!c.token)same(c.value,b[field].value,'reference-refresh-nonpaint: '+id+'.'+field);}
   }
-  const next={...state,reference:{file:epoch.file,digest:epoch.resolution.digest},captureDirectory:name,bundle:B,inputs:json(path.join(out,'source-inputs.json')),stage:'awaiting-figma'};
+  const native=sourceTransitionNative(epoch.previous);
+  const next={...state,native,reference:{file:epoch.file,digest:epoch.resolution.digest},captureDirectory:name,bundle:B,inputs:json(path.join(out,'source-inputs.json')),stage:'awaiting-figma'};
   same(state.inputs.map(p=>p.file).sort(),next.inputs.map(p=>p.file).sort(),'reference-refresh-input-inventory');checkReferenceCapture(next,dir,epoch);
-  const program=path.join(dir,'figma.js'),code=emitSystem(B,{...state.profile.figma,referenceEpoch:epoch,action:'patch',expected:state.native});
+  const program=path.join(dir,'figma.js'),code=emitSystem(B,{...state.profile.figma,referenceEpoch:epoch,action:'patch',expected:native});
   epoch.verify();assert.equal(hash(read(path.join(dir,'session.json'))),epoch.previous.sha256,'reference-refresh-predecessor-changed');saveState(path.join(dir,'session.json'),next);
   // A failure here leaves awaiting-Figma state; MCP regenerates the same program
   // and resumes its saved dispatch instead of recapturing or creating components.

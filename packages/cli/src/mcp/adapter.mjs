@@ -1,3 +1,4 @@
+import {operationSourceTransition,sourceTransitionContext,releaseSourceLock} from '../roundtrip/source-transition.mjs';
 import {readReferenceEpoch,checkReferenceCapture,checkReferenceSession} from '../roundtrip/reference-capture.mjs';
 import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync, unlinkSync, realpathSync, openSync, closeSync, fstatSync, constants, renameSync } from 'node:fs';
@@ -72,11 +73,12 @@ export function createAdapter({ profile, root, session, cli, references }) {
   const finish = (op, result) => { save(pendingFile, { ...op, phase: 'complete', result }); return result; };
   const recover = async op => {
     const s = state();
+    if(op.sourceTransition){const proof=operationSourceTransition(session,op,sourceTransitionContext(root,session,profileHash,cli));if(proof.status==='source-written-sync-required')return finish(op,{status:proof.status,digest:op.digest,note:'Source written. Review and finish library synchronization before further component edits.'});}
     if (op.stateSha256 === stateHash()) {
       if (op.action === 'preapply') { assert(inputsMatch(s), 'interrupted-source-write'); return operation('preapply', op.code, op.digest); }
       save(path.join(session, 'mcp-transfer.json'), op.native);
       const result = await run(op.action, ['--snapshot', path.join(session, 'mcp-transfer.json')]);
-      if (op.action === 'review' && state().stage === 'reviewed') save(reviewedFile, { ...op, stateSha256: stateHash() });
+      if (op.action === 'review' && (state().stage === 'reviewed'||state().reference&&result.status==='review')) save(reviewedFile, { ...op, stateSha256: stateHash() });
       return finish(op, result);
     }
     assert(inputsMatch(s), 'interrupted-operation-source-changed');
@@ -97,10 +99,19 @@ export function createAdapter({ profile, root, session, cli, references }) {
     assertDispatch(op) { check(); referenceEpoch?.verify(); assert(op.stateSha256 === stateHash(), 'pending-operation-changed'); assert(inputsMatch(state()), 'captured-source-changed-before-dispatch'); },
     async cancel() { child?.kill('SIGINT'); await drain; },
     async call(name, args = {}) {
-      check(); const referenceFile=references??(existsSync(stateFile)?state().reference?.file:undefined);
-      if(referenceFile){referenceEpoch=await readReferenceEpoch(referenceFile,P,root,cli);if(referenceEpoch.previous)checkReferenceSession(session,referenceEpoch);if(existsSync(stateFile)){const s=state();if(name==='sync_component_from_code'&&s.stage==='ready'&&referenceEpoch.previous&&s.reference?.digest!==referenceEpoch.resolution.digest)assert(stateHash()===referenceEpoch.previous.sha256,'reference-refresh-predecessor-changed');else checkReferenceCapture(s,session,referenceEpoch);}}
       const tool = tools.find(t => t.name === name); assert(tool && object(args), 'unknown-tool-or-invalid-arguments');
       assert(Object.keys(args).every(k => Object.hasOwn(tool.inputSchema.properties, k)) && (tool.inputSchema.required ?? []).every(k => Object.hasOwn(args, k)), 'invalid-tool-arguments');
+      check(); const referenceFile=references??(existsSync(stateFile)?state().reference?.file:undefined);
+      const sourceOp=pending(),sourceRefreshing=name==='sync_component_from_code'&&references&&(references!==state().reference?.file||sourceOp?.sourceTransition&&stateHash()!==sourceOp.stateSha256);
+      if(sourceOp?.sourceTransition&&!sourceRefreshing){
+        const proof=operationSourceTransition(session,sourceOp,sourceTransitionContext(root,session,profileHash,cli));
+        if(name==='component_status')return {stage:proof.status==='before'?'source-write-pending':proof.status,pending:{action:sourceOp.action,phase:sourceOp.phase},note:'Finish the pending source transition and library synchronization.'};
+        if(name==='apply_component_changes')assert(args.digest===sourceOp.digest,'review-digest-mismatch');
+        if(name==='complete_figma_operation')assert(args.operationId===sourceOp.operationId&&args.result?.fileKey===sourceOp.fileKey&&canonical(snapshot(args.result.value??{}))===canonical(sourceOp.native),'completion-result-changed');
+        if(['prepare_component','apply_component_changes','complete_figma_operation'].includes(name))releaseSourceLock(proof);
+        if(proof.status==='source-written-sync-required'){assert(['prepare_component','apply_component_changes','complete_figma_operation'].includes(name),'source-written-sync-required');return recover(sourceOp);}
+      }
+      if(referenceFile){referenceEpoch=await readReferenceEpoch(referenceFile,P,root,cli);if(sourceRefreshing&&sourceOp?.sourceTransition)assert(referenceEpoch.previous?.sha256===sourceOp.stateSha256&&referenceEpoch.previous?.sourceWrite?.digest===sourceOp.sourceTransition,'source-transition-sync-predecessor');if(referenceEpoch.previous)checkReferenceSession(session,referenceEpoch);if(existsSync(stateFile)){const s=state();if(name==='sync_component_from_code'&&s.stage==='ready'&&referenceEpoch.previous&&s.reference?.digest!==referenceEpoch.resolution.digest)assert(stateHash()===referenceEpoch.previous.sha256,'reference-refresh-predecessor-changed');else checkReferenceCapture(s,session,referenceEpoch);}}
       const syncing = name === 'sync_component_from_code';
       if (syncing) { assert(existsSync(stateFile) && state().native, 'prepare-and-accept-component-first'); name = 'prepare_component'; }
       if (name === 'inspect_component') return run('inspect');
@@ -112,7 +123,7 @@ export function createAdapter({ profile, root, session, cli, references }) {
         }
         await recover(op); op = pending();
       }
-      if (op?.phase === 'completing' && ['prepare_component', 'complete_figma_operation'].includes(name)) {
+      if (op?.phase === 'completing' && (['prepare_component', 'complete_figma_operation'].includes(name)||name==='apply_component_changes'&&op.sourceTransition&&args.digest===op.digest)) {
         if (name === 'complete_figma_operation') { assert(args.operationId === op.operationId, 'operation-id-mismatch'); assert(object(args.result) && args.result.fileKey === op.fileKey && canonical(snapshot(args.result.value ?? {})) === canonical(op.native), 'completion-result-changed'); }
         return recover(op);
       }
@@ -132,7 +143,7 @@ export function createAdapter({ profile, root, session, cli, references }) {
       if (name === 'discard_component_changes') return state().stage === 'reviewed' || (state().stage === 'ready' && existsSync(path.join(session, 'source-review.json'))) ? run('discard') : { status: state().stage, discarded: 'pending read' };
       if (name === 'apply_component_changes') {
         assert(typeof args.digest === 'string' && /^[a-f0-9]{64}$/.test(args.digest), 'invalid-digest');
-        assert(state().stage === 'reviewed' && json(path.join(session, 'plan.json')).digest === args.digest, 'review-digest-mismatch');
+        assert((state().stage === 'reviewed'||state().reference&&state().stage==='ready') && json(path.join(session, 'plan.json')).digest === args.digest && json(path.join(session,'plan.json')).edits.length, 'review-digest-mismatch');
         const saved = json(reviewedFile);
         assert(saved.profileHash === profileHash && saved.stateSha256 === stateHash() && saved.codeSha256 === hash(saved.code), 'review-context-changed');
         return operation('preapply', saved.code, args.digest);
@@ -143,10 +154,10 @@ export function createAdapter({ profile, root, session, cli, references }) {
       assert(op.stateSha256 === stateHash(), 'pending-operation-changed');
       assert(args.result.fileKey === P.figma.fileKey && object(args.result.value), 'figma-file-mismatch');
       const native = snapshot(args.result.value);
-      if (op.action === 'preapply' && canonical(native) !== canonical(state().reviewed)) { finish(op, { status: 'conflict', reason: 'figma-changed-after-review' }); throw Error('figma-changed-after-review; discard the proposal and read again'); }
+      if (op.action === 'preapply' && canonical(native) !== canonical(state().reference?json(reviewedFile).native:state().reviewed)) { finish(op, { status: 'conflict', reason: 'figma-changed-after-review' }); throw Error('figma-changed-after-review; discard the proposal and read again'); }
       op = { ...op, phase: 'completing', native, before: state() }; save(pendingFile, op);
       if (op.action !== 'preapply') return recover(op);
-      await run('apply', ['--digest', op.digest]); return recover(op);
+      await run('apply', ['--digest', op.digest]); return recover(pending());
     },
   };
 }

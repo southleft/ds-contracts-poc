@@ -40,9 +40,16 @@ export function localFile(policy, file) {
   if (path.isAbsolute(file) || !full.startsWith(root + path.sep)) fail("unowned-source", file);
   return full;
 }
-function checkGraph(bundle) {
+function checkGraph(bundle, epoch) {
   assert.equal(bundle.contract, "system-aware/0.1", "unsupported contract version");
   const graph = resolveBundle(bundle);
+  if(bundle.references){
+    assert(epoch&&canonical(epoch.resolution)===canonical(bundle.references),'reference-writeback-epoch-required');epoch.verify();
+    const parent=bundle.components[bundle.root],children=epoch.nativeChildren;
+    for(const [id,child]of Object.entries(children)){assert.equal(child.bundle.root,id,'reference-writeback-child-root');assert.equal(resolveBundle(child.bundle).status,'ready','reference-writeback-child-graph');assert(parent.requires.some(d=>d.id===id&&d.revision===child.bundle.components[id].revision),'reference-writeback-child-revision');}
+    const remaining=graph.gaps.filter(g=>!(g.code==='missing-component-contract'&&g.requiredBy===bundle.root&&Object.hasOwn(children,g.id)));
+    if(remaining.length)fail('unresolved-contract',canonical(remaining));epoch.verify();return;
+  }
   if (graph.status !== "ready") fail("unresolved-contract", canonical(graph.gaps));
 }
 export function checkGuards(policy, guards) {
@@ -53,8 +60,8 @@ export function checkGuards(policy, guards) {
 }
 
 /** Only variable-value/alias edits are supported. Every other native fact must survive. */
-export function planWriteback(bundle, before, after, policy) {
-  checkGraph(bundle);
+export function planWriteback(bundle, before, after, policy, referenceEpoch) {
+  checkGraph(bundle, referenceEpoch);
   assert.equal(policy.version, 1, "unsupported ownership policy");
   assert.equal(bundle.system.id, policy.system, "ownership system mismatch");
   assert.equal(hash(bundle), policy.contractSha256, "untrusted contract baseline");
@@ -86,7 +93,7 @@ export function planWriteback(bundle, before, after, policy) {
     else n.value = av;
     expected.tokens[id] = structuredClone(a);
   }
-  checkGraph(next);
+  checkGraph(next, referenceEpoch);
   for (const v of expected.variants) {
     for (const p of Object.values(v.parts))
       for (const [field, id] of Object.entries(p.tokens ?? {})) p.styles[field] = resolved(next, id);
