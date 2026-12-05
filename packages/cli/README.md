@@ -459,6 +459,19 @@ MCP `prepare_component` / `prepare_library` retain that capture but refuse nativ
 validates saved bytes and input pins without recapture. No Figma operation, source-bound
 return or native-ready claim is produced. Use a new session for a changed profile.
 
+A new library session may additionally declare `capture.storyOwnership: "declared-parts"`
+with that story export and registered component references. Native creation then requires
+one committed original React root, every ordinary host and text leaf mapped to its actual
+parent/order, and exact accepted-child identity, props and appearance. Undeclared component
+boundaries (including action components), portals, raw HTML and pseudo-content refuse.
+Single-line text may use observed `normal` line geometry; whitespace collapse, wrapping,
+clipping, transforms, padded text leaves and ambiguous line boxes refuse. Text remains a
+separate editable leaf inside its declared padded frame. The ownership observations are
+bound to the saved profile, capture and registered dependency epoch before native emission.
+This option never upgrades an existing source-only capture. Reopen/read/retry preserve the
+saved capture; source/native updates and source-bound return of owned stories remain
+explicitly unsupported. Use a new session for changed caller contents or profiles.
+
 A source profile with exactly one variant and no axes creates one native `COMPONENT`,
 without a synthetic variant property. Read and supported updates preserve that root's
 identity and geometry. Source-bound import/generation of this standalone shape is

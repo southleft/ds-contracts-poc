@@ -96,13 +96,13 @@ export function createAdapter({ profile, root, session, cli, references }) {
     return finish(op, { status: 'recovered-session-ready', recovered: true, note: 'This restores the committed session; it does not perform a new comparison.' });
   };
   return {
-    assertDispatch(op) { check(); assert(P.capture?.storyExport===undefined,'story-native-ownership-required'); referenceEpoch?.verify(); assert(op.stateSha256 === stateHash(), 'pending-operation-changed'); assert(inputsMatch(state()), 'captured-source-changed-before-dispatch'); },
+    assertDispatch(op) { check(); assert(P.capture?.storyExport===undefined||P.capture.storyOwnership==='declared-parts'&&referenceEpoch,'story-native-ownership-required');if(P.capture?.storyOwnership)checkReferenceCapture(state(),session,referenceEpoch); referenceEpoch?.verify(); assert(op.stateSha256 === stateHash(), 'pending-operation-changed'); assert(inputsMatch(state()), 'captured-source-changed-before-dispatch'); },
     async cancel() { child?.kill('SIGINT'); await drain; },
     async call(name, args = {}) {
       const tool = tools.find(t => t.name === name); assert(tool && object(args), 'unknown-tool-or-invalid-arguments');
       assert(Object.keys(args).every(k => Object.hasOwn(tool.inputSchema.properties, k)) && (tool.inputSchema.required ?? []).every(k => Object.hasOwn(args, k)), 'invalid-tool-arguments');
       check(); const referenceFile=references??(existsSync(stateFile)?state().reference?.file:undefined);
-      if(P.capture?.storyExport!==undefined&&existsSync(stateFile)&&state().stage!=='story-starting'){
+      if(P.capture?.storyExport!==undefined&&P.capture.storyOwnership!=='declared-parts'&&existsSync(stateFile)&&state().stage!=='story-starting'){
         const view=await run('status');if(name==='component_status')return view;if(name==='inspect_component')return run('inspect');
         throw Error('story-native-ownership-required: '+view.note);
       }

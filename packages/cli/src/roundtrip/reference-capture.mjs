@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {canonical,hash} from './surface.mjs';
+import {canonical,hash,contractFromCapture} from './surface.mjs';
 import {referenceGroups} from './reference-selection.mjs';
 const sum=bytes=>createHash('sha256').update(bytes).digest('hex');
 const read=file=>{assert.equal(fs.realpathSync(file),file,'reference-path-changed');const fd=fs.openSync(file,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
@@ -63,7 +63,7 @@ export async function readReferenceEpoch(file,P,root,cli=process.argv[1]){
     const source=path.resolve(root,child.profile.source);pinned(source);
     children[part]={member:binding.member,selector:occurrence,inputs:binding.inputs,profile,expected:matches[0],assets:captured.assets,variant:child.profile.appearance.variants.find(v=>v.key===binding.key),source,export:child.profile.component.export,...(binding.textOverride?{textOverride:binding.textOverride,originalProfile:child.profile,html:pinned(path.join(R.directory,binding.member,state.captureDirectory??'capture','preview.html')).toString('utf8')}:{})};
   }assert(Object.keys(children).length,'reference-empty-epoch');}
-  verify();return {file,previous:freeze(previous),resolution:freeze(R),...(groups['*']?{children:freeze(variantChildren['*'])}:{variantChildren:freeze(variantChildren)}),nativeChildren:freeze(nativeChildren),verify};
+  verify();return {file,...(P.capture?.storyOwnership?{storyOwnership:P.capture.storyOwnership}:{}),previous:freeze(previous),resolution:freeze(R),...(groups['*']?{children:freeze(variantChildren['*'])}:{variantChildren:freeze(variantChildren)}),nativeChildren:freeze(nativeChildren),verify};
 }
 
 export async function sampleReferenceContext(page,epoch,observe,key,clock){
@@ -95,7 +95,7 @@ export async function sampleReferenceContext(page,epoch,observe,key,clock){
 
 export function checkReferenceCapture(state,dir,epoch){
   if(epoch.previous)checkReferenceSession(dir,epoch);epoch.verify();assert.equal(state.reference.digest,epoch.resolution.digest,'reference-session-epoch');
-  if(state.stage==='reference-starting')return;
+  if(state.stage==='reference-starting'){assert(!state.bundle&&!state.inputs&&!state.native&&!state.captureDirectory,'reference-starting-has-capture');return;}
   assert(['reference-captured','awaiting-figma','ready'].includes(state.stage),'reference-session-stage');
   assert.equal(canonical(state.bundle.references),canonical(epoch.resolution),'reference-bundle-epoch');
   if(state.native)verifyNativeReferences(state.bundle,state.native,epoch);
@@ -106,6 +106,15 @@ export function checkReferenceCapture(state,dir,epoch){
   assert.equal(sum(read(path.join(out,'preview.html'))),bundle.components[bundle.root].appearance.sources.code.previewSha256,'reference-preview-changed');
   assert.equal(canonical(state.inputs),canonical(parse(read(path.join(out,'source-inputs.json')))),'reference-capture-inputs-changed');
   assert(capture.variants.length&&capture.variants.every(v=>v.references?.epoch===state.reference.digest),'reference-capture-epoch');
+  const P=state.profile,source=bundle.components[bundle.root].appearance.sources.code;
+  if(P.capture?.storyExport!==undefined||source.storybook?.export!==undefined||epoch.storyOwnership){
+    assert(P.capture.storyOwnership==='declared-parts'&&source.storybook?.ownership===P.capture.storyOwnership&&source.storybook.export===P.capture.storyExport&&epoch.storyOwnership===P.capture.storyOwnership,'story-ownership-marker-changed');
+    assert(state.inputs.some(p=>p.file===path.resolve(state.root,P.story)&&p.sha256===source.storybook.indexSha256),'story-input-pin-required');assert.equal(source.pairing?.sha256,hash(P),'story-profile-changed');assert.equal(canonical(parse(read(path.join(out,'profile.json')))),canonical(P),'story-profile-changed');
+    assert.equal(canonical(bundle.components[bundle.root].appearance),canonical(contractFromCapture(P.appearance,capture,source)),'story-appearance-changed');
+    const groups=referenceGroups(epoch.resolution,P.appearance.variants),keys=Object.keys(P.appearance.parts).sort();
+    assert.equal(canonical(capture.variants.map(v=>v.key)),canonical(P.appearance.variants.map(v=>v.key)),'story-variant-coverage');
+    for(const v of capture.variants){assert.equal(canonical(v.ownership?.parts?.slice().sort()),canonical(keys),'story-part-coverage');assert.equal(canonical(v.ownership?.borrowed?.slice().sort()),canonical(Object.keys(groups[v.key]??groups['*']).sort()),'story-reference-coverage');}
+  }
   for(const p of state.inputs)assert.equal(sum(read(p.file)),p.sha256,'reference-source-changed');
 }
 
@@ -120,4 +129,12 @@ export function verifyNativeReferences(bundle,native,epoch){
     }))];
   }));
   assert.equal(canonical(native.references),canonical(expected),'reference-native-binding-changed');epoch.verify();
+}
+
+// Native admission consumes the persisted, pinned reference capture, never a caller's marker alone.
+export function verifyStoryBundle(bundle,epoch){
+  assert(epoch?.storyOwnership==='declared-parts','story-native-ownership-required');
+  const dir=path.join(epoch.resolution.directory,epoch.resolution.parent),state=parse(read(path.join(dir,'session.json')));
+  assert(['reference-captured','awaiting-figma','ready'].includes(state.stage),'story-native-capture-required');checkReferenceCapture(state,dir,epoch);assert.equal(canonical(bundle),canonical(state.bundle),'story-native-bundle-changed');
+  assert(Object.entries(bundle.components).every(([id,c])=>c.appearance?.sources?.code?.storybook?.export===undefined||id===bundle.root),'story-native-child-ownership-required');
 }

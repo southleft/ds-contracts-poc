@@ -6,7 +6,7 @@ test('failed story start cannot shed its opt-in or change source root on retry',
  const f=fixture(t),P={capture:{storyExport:'Case'},figma:{}},dir=path.join(f.dir,'failed');f.save('profile.json',P);let calls=0;
  const args=['start','--profile',path.join(f.dir,'profile.json'),'--root',f.dir,'--out',dir],options={reader:{},captureSource:()=>{calls++;throw Error('render refused');},log(){}};
  await assert.rejects(runRoundtrip(args,options),/render refused/);const state=fs.readFileSync(path.join(dir,'session.json'),'utf8');assert.equal(JSON.parse(state).stage,'story-starting');
- for(const next of [{capture:{},figma:{}},{...P,story:'different'},{capture:{storyExport:'Other'},figma:{}}]){f.save('profile.json',next);await assert.rejects(runRoundtrip(args,options),/story-start-profile-changed/);}
+ for(const next of [{capture:{storyExport:'Case',storyOwnership:'declared-parts'},figma:{}},{capture:{},figma:{}},{...P,story:'different'},{capture:{storyExport:'Other'},figma:{}}]){f.save('profile.json',next);await assert.rejects(runRoundtrip(args,options),/story-start-profile-changed/);}
  f.save('profile.json',P);await assert.rejects(runRoundtrip(args.map(a=>a===f.dir?path.dirname(f.dir):a),options),/story-start-root-changed/);assert.equal(calls,1);assert.equal(fs.readFileSync(path.join(dir,'session.json'),'utf8'),state);
  let status;await runRoundtrip(['status','--session',dir],{log:v=>status=v});assert.equal(status.reason,'story-capture-incomplete');
  fs.writeFileSync(path.join(dir,'session.json'),JSON.stringify({...JSON.parse(state),stage:'starting'}));await assert.rejects(runRoundtrip(args,options),/story-start-marker-changed/);fs.writeFileSync(path.join(dir,'session.json'),state);
@@ -31,7 +31,7 @@ test('source-only start persists, reopens and refuses every native action withou
  const status=await workflow.call('component_status');assert.equal(status.nativeReady,false);assert.equal(status.reason,'story-native-ownership-required');
  await assert.rejects(workflow.call('prepare_component'),/story-native-ownership-required/);assert.equal(nativeCalls,0);
  fs.writeFileSync(path.join(dir,'mcp-operation.json'),'{}');await assert.rejects(workflow.call('component_status'),/story-session-has-native-operation/);fs.unlinkSync(path.join(dir,'mcp-operation.json'));
- for(const mutate of [s=>delete s.profile.capture.storyExport,s=>delete s.bundle.components.parent.appearance.sources.code.storybook.export,s=>{s.stage='ready';s.native={};}]){
+ for(const mutate of [s=>{s.profile.capture.storyOwnership='declared-parts';s.reference={};},s=>delete s.profile.capture.storyExport,s=>delete s.bundle.components.parent.appearance.sources.code.storybook.export,s=>{s.stage='ready';s.native={};}]){
   const next=JSON.parse(original);mutate(next);fs.writeFileSync(stateFile,JSON.stringify(next));await assert.rejects(run(['status','--session',dir]),/story-session-marker-changed/);
  }fs.writeFileSync(stateFile,original);
  for(const name of ['profile.json','capture.json','preview.html','bundle.json','source-inputs.json']){

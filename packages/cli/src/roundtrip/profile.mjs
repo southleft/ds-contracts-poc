@@ -22,6 +22,7 @@ export function inspectProfile(P, root) {
   for (const key of ["system", "component", "appearance", "tokens", "dependencies", "instances", "capture", "figma"])
     assert(P[key], "missing profile field: " + key);
   assert(P.figma.tokenLineage===undefined||typeof P.figma.tokenLineage==='boolean','invalid figma.tokenLineage');
+  assert(P.capture.storyOwnership===undefined||P.capture.storyOwnership==='declared-parts'&&P.capture.storyExport,'invalid story ownership');
   if(P.capture.storyExport!==undefined){
     assert(typeof P.capture.storyExport==='string'&&/^[A-Za-z_$][\w$]*$/.test(P.capture.storyExport)&&P.capture.storyExport!=='default','invalid story export');
     assert(!Object.values(P.dependencies).some(d=>d.export&&d.props?.length),'story-injected-dependency-props-not-supported');
@@ -76,6 +77,7 @@ export function inspectProfile(P, root) {
     assert(P.appearance.variants.some(v => matches(v, c)), 'profile condition matches no variant');
   };
   for (const [id, p] of Object.entries(P.appearance.parts ?? {})) {
+    if(P.capture.storyOwnership&&p.textNode)assert(p.textNode===true&&p.kind==='text'&&Array.isArray(p.sizing)&&p.sizing.length===2&&p.sizing.every(x=>x==='hug'),'invalid story text node: '+id);
     assert(p.fieldBox===undefined||p.fieldBox===true&&p.kind==='frame'&&p.element==='input'&&!p.assetContainer&&!p.leafBox&&!p.textNode,'invalid native field box: '+id);
     assert(p.fieldPlaceholder===undefined||p.fieldPlaceholder===true&&p.kind==='text'&&p.element==='input::placeholder'&&!p.textNode&&!p.presentWhen&&p.sizing?.every(s=>s==='hug'),'invalid native field placeholder: '+id);
     assert(p.sampleSpin === undefined || p.sampleSpin === true && p.kind === 'frame' && p.assetContainer === true &&

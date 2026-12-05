@@ -58,7 +58,7 @@ export async function runRoundtrip(
     if (action === "start" && existsSync(stateFile)) {
       const previous = json(stateFile);
       assert(previous.version === 1 && ['starting','reference-starting','story-starting'].includes(previous.stage), "session already started");
-      assert((previous.stage==='story-starting')===(previous.profile?.capture?.storyExport!==undefined),'story-start-marker-changed');
+      assert((previous.stage==='story-starting')===(previous.profile?.capture?.storyExport!==undefined&&previous.profile.capture.storyOwnership!=='declared-parts'),'story-start-marker-changed');
       if(previous.stage==='story-starting'){same(previous.profile,json(path.resolve(flags.profile)),'story-start-profile-changed');assert.equal(previous.root,path.resolve(flags.root??process.cwd()),'story-start-root-changed');}
       assert((previous.stage==='reference-starting')===Boolean(previous.reference),'reference-session-marker-changed');
       assert(Boolean(previous.reference)===Boolean(flags.references)&&(!previous.reference||previous.reference.file===path.resolve(flags.references)),'reference-start-option-changed');
@@ -73,12 +73,14 @@ export async function runRoundtrip(
           }
         : json(stateFile);
     let referenceEpoch;
-    if(action==='start'&&state.profile.capture?.storyExport!==undefined){assert(!flags.references,'story-native-ownership-required');state.stage='story-starting';}
+    if(action==='start'&&state.profile.capture?.storyExport!==undefined&&state.profile.capture.storyOwnership!=='declared-parts'){assert(!flags.references,'story-native-ownership-required');state.stage='story-starting';}
     if(action!=='start'&&state.stage==='story-starting'){
       assert(state.profile.capture?.storyExport!==undefined&&!state.bundle&&!state.native&&!state.reference,'story-start-marker-changed');
       assert(action==='status','story-capture-incomplete: retry start with the saved profile');log({stage:state.stage,nativeReady:false,reason:'story-capture-incomplete',session:dir});return 0;
     }
-    if(action!=='start'&&(state.stage==='source-captured'||state.profile.capture?.storyExport!==undefined||storySource(state.bundle)!==undefined)){
+    const ownedStory=state.profile.capture?.storyOwnership==='declared-parts';
+    if(ownedStory){assert(state.profile.capture.storyExport&&(flags.references||state.reference),'story-ownership-reference-required');assert(!['refresh','apply','review-source','apply-source'].includes(action),'story-native-update-not-supported');}
+    if(action!=='start'&&(state.stage==='source-captured'||!ownedStory&&(state.profile.capture?.storyExport!==undefined||storySource(state.bundle)!==undefined))){
       const view=storyStatus(state,dir);assert(action==='status',storyBlocker+': '+view.note);log(view);return 0;
     }
     if(action!=='start')assert(Boolean(state.reference)===Boolean(state.bundle?.references||state.stage?.startsWith('reference-')),'reference-session-marker-changed');
@@ -202,8 +204,9 @@ export async function runRoundtrip(
     if (action === "review") {
       assert(state.stage === "ready", "accept the pending projection first");
       assert(flags.snapshot, "--snapshot required");
-      const native = snapshot(json(path.resolve(flags.snapshot))),
-        plan = planWriteback(bundle(), state.native, native, state.policy,referenceEpoch);
+      const native = snapshot(json(path.resolve(flags.snapshot)));
+      if(ownedStory){assert.equal(canonical(native),canonical(state.native),'story-native-update-not-supported');log({status:'unchanged',edits:[]});return 0;}
+      const plan = planWriteback(bundle(), state.native, native, state.policy,referenceEpoch);
       save(path.join(dir, "plan.json"), plan);
       if (!plan.edits.length) {
         log({ status: "unchanged", edits: [] });
@@ -279,7 +282,7 @@ export async function runRoundtrip(
           },
         },
       );
-      if(P.capture.storyExport){
+      if(P.capture.storyExport&&!ownedStory){
         state.inputs=json(path.join(dir,'capture','source-inputs.json'));state.bundle=B;state.stage='source-captured';
         const view=storyStatus(state,dir);saveState(stateFile,state);committed=true;log(view);return 0;
       }
