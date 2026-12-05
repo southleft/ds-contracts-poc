@@ -3,7 +3,7 @@ import { validateInstancePaint } from './instance-paint.mjs';
 import { bindingType } from "./token-value.mjs";
 import { fileHash } from "./files.mjs";
 import assert from "node:assert/strict";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { validateVariants } from "./surface.mjs";
 import { resolveBundle, seal } from "./model.mjs";
@@ -24,6 +24,16 @@ export function inspectProfile(P, root) {
   assert(P.figma.tokenLineage===undefined||typeof P.figma.tokenLineage==='boolean','invalid figma.tokenLineage');
   assert(P.capture.stylesOrder===undefined||P.capture.stylesOrder==='after-bundle'&&Array.isArray(P.capture.styles)&&P.capture.styles.length>0&&P.capture.styles.every(p=>typeof p==='string'&&p.trim()),'invalid capture styles order');
   assert(P.capture.storyOwnership===undefined||P.capture.storyOwnership==='declared-parts'&&P.capture.storyExport,'invalid story ownership');
+  if(P.capture.callerTree!==undefined){
+    const c=P.capture.callerTree,object=v=>v&&typeof v==='object'&&!Array.isArray(v);
+    assert(P.capture.storyExport&&!P.capture.storyOwnership&&!P.component.behaviorContract,'caller-tree-source-only');
+    assert(object(c)&&Object.keys(c).sort().join()==='exports,version'&&c.version===1&&object(c.exports)&&Object.keys(c.exports).length>0&&Object.keys(c.exports).length<=50,'caller-tree-declaration');
+    const source=path.resolve(root,P.source);assert(source.startsWith(path.resolve(root)+path.sep)&&realpathSync(source)===source,'caller-tree-root-path');const identities=new Set([JSON.stringify([source,P.component.export])]);
+    for(const [id,d]of Object.entries(c.exports)){
+      assert(/^[a-z0-9][a-z0-9-]{0,63}$/.test(id)&&id!==P.component.id&&object(d)&&Object.keys(d).sort().join()==='export,source'&&typeof d.source==='string'&&/^[A-Za-z_$][\w$]*$/.test(d.export),'caller-tree-export');
+      const file=path.resolve(root,d.source),identity=JSON.stringify([file,d.export]);assert(file.startsWith(path.resolve(root)+path.sep)&&realpathSync(file)===file&&!identities.has(identity),'caller-tree-source-path-or-identity');identities.add(identity);
+    }
+  }
   if(P.capture.storyExport!==undefined){
     assert(typeof P.capture.storyExport==='string'&&/^[A-Za-z_$][\w$]*$/.test(P.capture.storyExport)&&P.capture.storyExport!=='default','invalid story export');
     assert(!Object.values(P.dependencies).some(d=>d.export&&d.props?.length),'story-injected-dependency-props-not-supported');

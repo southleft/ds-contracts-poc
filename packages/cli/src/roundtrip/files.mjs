@@ -9,5 +9,6 @@ export function declaredInputs(P, root) {
     P.source, P.component.behaviorContract, P.story, P.stylesheet, P.capture.font.file,
     ...Object.values(P.tokens).map(t => t.file), ...Object.values(P.dependencies).map(d => d.source),
     ...(P.capture.inputs ?? []),
+    ...Object.values(P.capture.callerTree?.exports??{}).map(d=>d.source),
   ].filter(Boolean))].map(file => ({ file: path.resolve(root, file), sha256: fileHash(path.resolve(root, file)) }));
 }
