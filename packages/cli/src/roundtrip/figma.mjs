@@ -90,7 +90,7 @@ export async function runtime(R, figma, read = readNative, patch = patchNative, 
         components[n.getSharedPluginData("ds_contracts_roundtrip_v1", "contract-id")] = n;
     const tokenFor = (a) => (a ? (Object.keys(vars).find((id) => vars[id]?.id === a.id) ?? null) : null);
     const paints = (n) => n.fills?.filter((p) => p.visible !== false && p.type === "SOLID") ?? [];
-    const shot = (sourceTokens = B.system.tokens) => (reference ? c=>reference.read(c) : read)({ B, parent, board, collections, vars, components, tokenFor, paints, stable, hex, tokenValue: value, sourceTokens, authored: R.authored, instanceColor, outline, componentFor });
+    const shot = (sourceTokens = B.system.tokens) => (reference ? c=>reference.read(c) : read)({ reference, B, parent, board, collections, vars, components, tokenFor, paints, stable, hex, tokenValue: value, sourceTokens, authored: R.authored, instanceColor, outline, componentFor });
     const before = await shot();
     if (R.action === "read") return before;
     const applyTokens = () => {
@@ -334,7 +334,16 @@ function request(bundle, options) {
     assert.equal(bundle.root, epoch.resolution.parent, 'component-reference-parent');
     assert(!authoredBehavior(parent),'component-reference-parent-behavior-not-supported');
     const children = epoch.nativeChildren;
-    JSON.stringify({bundle,children},(key,value)=>{assert(!['__proto__','constructor','prototype'].includes(key),'component-reference-native-key-not-supported');return value;});
+    if(Object.values(children).some(c=>c.referenceEpoch))assert(['create','read'].includes(target.action??'create'),'component-reference-recursive-update-not-supported');
+    // A literal variant named constructor is data only in a validated native reference map.
+    const variantMaps=new Set(),seen=new Set(),visit=children=>{
+      if(seen.has(children))return;seen.add(children);
+      for(const child of Object.values(children)){
+        if(child.native.references&&child.native.variants.some(v=>v.key==='constructor'))variantMaps.add(child.native.references);
+        if(child.referenceEpoch)visit(child.referenceEpoch.nativeChildren);
+      }
+    };visit(children);
+    JSON.stringify({bundle,children},function(key,value){assert(!['__proto__','constructor','prototype'].includes(key)||key==='constructor'&&variantMaps.has(this),'component-reference-native-key-not-supported');return value;});
     for (const [part, b] of Object.values(groups).flatMap(g=>Object.entries(g))) {
       assert(makePlan(parent.appearance).variants.every(v=>!Object.keys(v.parts[part].tokens).length), 'component-reference-parent-binding');
       assert(Object.keys(children[b.member].bundle.components).length===1&&!Object.keys(children[b.member].bundle.components[b.member].instances??{}).length,'component-reference-native-child-shape-not-supported');
@@ -342,7 +351,8 @@ function request(bundle, options) {
     }
     plan.gaps = plan.gaps.filter(g=>!(g.code==='missing-component-contract'&&g.requiredBy===bundle.root&&children[g.id])&&!(epoch.storyOwnership&&g.code==='story-native-ownership-required'&&g.id===bundle.root));
     plan.status = plan.gaps.length ? 'blocked' : 'ready';
-    references = {...(epoch.resolution.variantBindings?{variantBindings:epoch.resolution.variantBindings}:{bindings:epoch.resolution.bindings}),children:Object.fromEntries(Object.entries(children).map(([id,c])=>[id,{...(epoch.resolution.variantBindings?{profile:c.profile}:{}),native:c.native,request:request(c.bundle,{...c.profile.figma,action:'read'})}]))};
+    for(const c of Object.values(children))if(c.referenceEpoch?.storyOwnership)verifyStoryBundle(c.bundle,c.referenceEpoch);
+    references = {...(epoch.resolution.variantBindings?{variantBindings:epoch.resolution.variantBindings}:{bindings:epoch.resolution.bindings}),children:Object.fromEntries(Object.entries(children).map(([id,c])=>[id,{...(epoch.resolution.variantBindings?{profile:c.profile}:{}),native:c.native,request:request(c.bundle,{...c.profile.figma,action:'read',referenceEpoch:c.referenceEpoch})}]))};
     if(target.action==='patch'&&epoch.previous){assert.equal(canonical(target.expected),canonical(sourceTransitionNative(epoch.previous)),'reference-refresh-native-baseline');target.referenceRefresh=true;}epoch.verify();
   }
   if (!target.fileKey || !target.page || !target.prefix) throw Error('missing Figma target');

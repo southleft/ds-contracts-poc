@@ -94,6 +94,7 @@ export async function runRoundtrip(
     const referenceFile=flags.references??state.reference?.file;
     if(referenceFile){
       referenceEpoch=await readReferenceEpoch(referenceFile,state.profile,state.root,cli);
+      if(referenceEpoch.callerEpoch)assert(['start','prepare','status','read','review','accept'].includes(action)||action==='sync'&&state.stage==='awaiting-figma','caller-context-native-update-not-supported');
       if(action==='refresh'&&flags.references){log(await refreshReference(dir,state,referenceEpoch,captureSource,reader??(await import(new URL('./storybook-reader.js',import.meta.url).href))));return 0;}
       const reference={file:path.resolve(referenceFile),digest:referenceEpoch.resolution.digest};
       if(existsSync(stateFile)){const previous=json(stateFile);same(previous.reference,reference,'reference-epoch-changed');same(previous.profile,state.profile,'reference-profile-changed');same(previous.root,state.root,'reference-root-changed');}
@@ -212,6 +213,11 @@ export async function runRoundtrip(
       assert(state.stage === "ready", "accept the pending projection first");
       assert(flags.snapshot, "--snapshot required");
       const native = snapshot(json(path.resolve(flags.snapshot)));
+      if(referenceEpoch?.callerEpoch){
+        verifyNativeReferences(bundle(),native,referenceEpoch);
+        same(native,state.native,'caller-context-native-update-not-supported');
+        log({status:'unchanged',edits:[]});return 0;
+      }
       const plan = planWriteback(bundle(), state.native, native, state.policy,referenceEpoch);
       save(path.join(dir, "plan.json"), plan);
       if (!plan.edits.length) {

@@ -6,6 +6,8 @@ import {canonical,hash,contractFromCapture} from './surface.mjs';
 import {referenceGroups} from './reference-selection.mjs';
 import {referenceTextValue} from './reference-text.mjs';
 import {inspectBareText,compareBareSamples} from './reference-bare-text.mjs';
+import {readCallerContext} from '../mcp/caller-context.mjs';
+import {callerCodec,callerWitness,validateCallerWitness} from './caller-tree.mjs';
 const sum=bytes=>createHash('sha256').update(bytes).digest('hex');
 const read=file=>{assert.equal(fs.realpathSync(file),file,'reference-path-changed');const fd=fs.openSync(file,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
   try{const s=fs.fstatSync(fd);assert(s.isFile()&&s.size<=64e6,'reference-file-size-or-type');return fs.readFileSync(fd);}finally{fs.closeSync(fd);}};
@@ -47,13 +49,23 @@ export async function readReferenceEpoch(file,P,root,cli=process.argv[1]){
   const previous=registration().baselines?.[R.parent];
   if(previous){const prior=previous.state.bundle.references;assert.equal(prior.sourceEpoch?.registrationDigest??prior.registrationDigest,R.sourceEpoch?.registrationDigest??R.registrationDigest,'reference-predecessor-registration');assert.equal(previous.state.reference.digest,prior.digest,'reference-predecessor-binding');assert.equal(hash(previous),R.predecessor,'reference-predecessor-changed');assert.equal(canonical(previous.state.profile),canonical(P),'reference-predecessor-profile');assert.equal(previous.state.root,root,'reference-predecessor-root');checkReferencePaintTransition(previous.state.bundle.references,R);for(const p of previous.artifacts){assert(!pins.has(p.file)||pins.get(p.file)===p.sha256,'reference-predecessor-pin-conflict');pins.set(p.file,p.sha256);}}
   const pinned=file=>{assert(pins.has(file),'reference-input-unpinned');const b=read(file);assert.equal(sum(b),pins.get(file),'reference-input-changed: '+file);return b;};
-  const sealed=canonical(R),verify=()=>{assert.equal(canonical(R),sealed,'reference-epoch-mutated');if(R.sourceEpoch)registration();for(const f of pins.keys())pinned(f);};verify();
+  let callerEpoch;
+  if(R.callerContext){
+    assert(P.capture.storyOwnership==='declared-parts'&&P.capture.callerTree&&!R.sourceEpoch,'caller-context-native-ownership');
+    callerEpoch=await readCallerContext(path.join(R.directory,`.caller-context-${R.parent}-${R.callerContext.digest}.json`),P,root,cli,path.join(R.directory,R.parent));assert.equal(canonical(callerEpoch.resolution),canonical(R.callerContext),'caller-context-reference-epoch');
+  }
+  assert(Boolean(P.capture.callerTree&&P.capture.storyOwnership)===Boolean(callerEpoch),'caller-context-native-marker');
+  const sealed=canonical(R),verify=()=>{assert.equal(canonical(R),sealed,'reference-epoch-mutated');callerEpoch?.verify();if(R.sourceEpoch)registration();for(const f of pins.keys())pinned(f);};verify();
   const groups=referenceGroups(R,P.appearance.variants),variantChildren=Object.create(null),nativeChildren=Object.create(null);
   for(const [key,bindings]of Object.entries(groups)){const children=variantChildren[key]=Object.create(null);
   for(const [part,binding]of Object.entries(bindings)){
-    const child=R.children[binding.member];assert(!child.closure.length&&!child.profile.component.behaviorContract,'reference-child-context-not-supported');
+    const child=R.children[binding.member];assert((!child.closure.length||binding.callerContext&&callerEpoch)&&!child.profile.component.behaviorContract,'reference-child-context-not-supported');
     const state=parse(pinned(path.join(R.directory,binding.member,'session.json')));
-    nativeChildren[binding.member]={bundle:state.bundle,profile:state.profile,native:state.native};
+    if(!nativeChildren[binding.member]){
+      const nested=state.reference?await readReferenceEpoch(state.reference.file,state.profile,root,cli):undefined;
+      if(nested)checkReferenceCapture(state,path.join(R.directory,binding.member),nested);
+      nativeChildren[binding.member]={bundle:state.bundle,profile:state.profile,native:state.native,...(nested?{referenceEpoch:nested}:{})};
+    }
     const captured=parse(pinned(path.join(R.directory,binding.member,state.captureDirectory??'capture','capture.json')));
     assert.equal(hash(captured),child.captureSha256,'reference-capture-changed');
     const matches=captured.variants.filter(v=>v.key===binding.key);assert.equal(matches.length,1,'reference-capture-variant');
@@ -63,15 +75,16 @@ export async function readReferenceEpoch(file,P,root,cli=process.argv[1]){
       p.selector=occurrence+p.selector.slice(selector.length);
     }
     const source=path.resolve(root,child.profile.source);pinned(source);
-    children[part]={member:binding.member,selector:occurrence,inputs:binding.inputs,profile,expected:matches[0],assets:captured.assets,variant:child.profile.appearance.variants.find(v=>v.key===binding.key),source,export:child.profile.component.export,...(binding.textOverride?{textOverride:binding.textOverride,originalProfile:child.profile,html:pinned(path.join(R.directory,binding.member,state.captureDirectory??'capture','preview.html')).toString('utf8')}:{})};
+    children[part]={member:binding.member,selector:occurrence,...(binding.callerContext?{callerContext:binding.callerContext}:{inputs:binding.inputs}),profile,expected:matches[0],assets:captured.assets,variant:child.profile.appearance.variants.find(v=>v.key===binding.key),source,export:child.profile.component.export,...(binding.textOverride?{textOverride:binding.textOverride,originalProfile:child.profile,html:pinned(path.join(R.directory,binding.member,state.captureDirectory??'capture','preview.html')).toString('utf8')}:{})};
   }assert(Object.keys(children).length,'reference-empty-epoch');}
-  verify();return {file,...(P.capture?.storyOwnership?{storyOwnership:P.capture.storyOwnership}:{}),previous:freeze(previous),resolution:freeze(R),...(groups['*']?{children:freeze(variantChildren['*'])}:{variantChildren:freeze(variantChildren)}),nativeChildren:freeze(nativeChildren),verify};
+  verify();return {file,callerEpoch,...(P.capture?.storyOwnership?{storyOwnership:P.capture.storyOwnership}:{}),previous:freeze(previous),resolution:freeze(R),...(groups['*']?{children:freeze(variantChildren['*'])}:{variantChildren:freeze(variantChildren)}),nativeChildren:freeze(nativeChildren),verify};
 }
 
 export async function sampleReferenceContext(page,epoch,observe,key,clock){
   epoch.verify();const children=epoch.variantChildren?epoch.variantChildren[key]:epoch.children;assert(children,'reference-parent-variant-missing');
   const occurrences=await page.evaluate(k=>window.__dsInspectReferences(k),key),contexts=Object.create(null);
   for(const [part,child] of Object.entries(children)){
+    if(child.callerContext){assert(epoch.callerEpoch,'caller-context-proof-required');continue;}
     await page.evaluate(({selector,profile})=>{
       const roots=document.querySelectorAll(selector);if(roots.length!==1)throw Error('reference-occurrence-root');
       for(const p of Object.values(profile.appearance.parts))for(const n of document.querySelectorAll(p.selector))if(!roots[0].contains(n))throw Error('reference-selector-escaped');
@@ -112,6 +125,18 @@ export function checkReferenceCapture(state,dir,epoch){
   assert.equal(sum(read(path.join(out,'preview.html'))),bundle.components[bundle.root].appearance.sources.code.previewSha256,'reference-preview-changed');
   assert.equal(canonical(state.inputs),canonical(parse(read(path.join(out,'source-inputs.json')))),'reference-capture-inputs-changed');
   assert(capture.variants.length&&capture.variants.every(v=>v.references?.epoch===state.reference.digest),'reference-capture-epoch');
+  assert(Boolean(capture.callerContext)===Boolean(epoch.callerEpoch),'caller-context-capture-marker');
+  if(epoch.callerEpoch){const R=epoch.callerEpoch.resolution;assert(bundle.components[bundle.root].appearance.sources.code.storybook?.callerTree===1&&capture.callerContext===R.digest&&capture.callerTree?.version===1&&capture.callerTree.witnessSha256===hash(callerCodec.toString()+callerWitness.toString())&&capture.callerTree.environmentSha256===hash(parse(read(path.join(out,'environment.json')))),'caller-context-capture-binding');
+    for(const v of capture.variants){
+      validateCallerWitness(v.callerTree,new Map([[state.profile.component.id,true],...Object.keys(state.profile.capture.callerTree.exports).map(id=>[id,true])]));
+      assert(v.callerTree.occurrences[0].tree.member===state.profile.component.id,'caller-tree-root');
+      assert(v.callerContext?.epoch===R.digest&&v.callerContext.comparisons.length===R.declarations[v.key].length,'caller-context-comparison-coverage');
+      for(const [i,d]of R.declarations[v.key].entries()){
+        const c=v.callerContext.comparisons[i];
+        assert(c.member===d.member&&c.variant===d.variant&&canonical(c.path)===canonical(d.path)&&c.mainId===R.children[d.member].native.variants.find(v=>v.key===d.variant).id,'caller-context-comparison-target');
+      }
+    }
+  }
   const P=state.profile,source=bundle.components[bundle.root].appearance.sources.code;
   if(P.capture?.storyExport!==undefined||source.storybook?.export!==undefined||epoch.storyOwnership){
     assert(P.capture.storyOwnership==='declared-parts'&&source.storybook?.ownership===P.capture.storyOwnership&&source.storybook.export===P.capture.storyExport&&epoch.storyOwnership===P.capture.storyOwnership,'story-ownership-marker-changed');
@@ -131,7 +156,7 @@ export function verifyNativeReferences(bundle,native,epoch){
     const found=native.variants.find(n=>n.key===v.key);assert(found,'reference-native-variant-missing');
     return [v.key,Object.fromEntries(Object.entries(epoch.resolution.variantBindings?groups[v.key]:groups['*']).map(([part,b])=>{
       const id=found.parts[part]?.id;assert(typeof id==='string'&&id&&id!==b.mainId,'reference-native-instance-id');
-      return [part,{id,main:b.mainId,member:b.member,key:b.key,inputs:b.inputs}];
+      return [part,{id,main:b.mainId,member:b.member,key:b.key,...(b.callerContext?{callerContext:b.callerContext}:{inputs:b.inputs})}];
     }))];
   }));
   assert.equal(canonical(native.references),canonical(expected),'reference-native-binding-changed');epoch.verify();

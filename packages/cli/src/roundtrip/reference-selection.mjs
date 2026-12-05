@@ -3,7 +3,7 @@ import {canonical} from './surface.mjs';
 
 export function referenceWitness(borrowed,variantChildren,observe){
   if(!borrowed.length)return '';
-  const declarations=entries=>Object.fromEntries(entries.map(([part,{member,selector,inputs}])=>[part,{member,selector,inputs}]));
+  const declarations=entries=>Object.fromEntries(entries.map(([part,{member,selector,inputs,callerContext}])=>[part,{member,selector,...(callerContext?{callerContext}:{inputs})}]));
   const mapped=variantChildren&&Object.fromEntries(Object.entries(variantChildren).map(([key,children])=>[key,declarations(Object.entries(children))]));
   return `window.__dsInspectReferences=${mapped?'(key)':'()'}=>(${observe.toString()})(document.getElementById('subject'),JSON.parse(${JSON.stringify(JSON.stringify(mapped??declarations(borrowed)))})${mapped?'[key]':''},new Map([${borrowed.map(([,c],i)=>`[${JSON.stringify(c.member)},Reference${i}]`).join(',')}]),s=>document.querySelectorAll(s));`;
 }

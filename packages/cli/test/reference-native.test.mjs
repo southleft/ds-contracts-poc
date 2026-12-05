@@ -40,6 +40,26 @@ for(const fixedKey of ['default','constructor','toString'])for(const standalone 
   assert.equal(result.snapshot.references[fixedKey].first.main,result.snapshot.references[fixedKey].second.main);
   assert.equal((await run(program)).status,'unchanged');assert.equal(JSON.stringify(await run(emitSystem(child,{...target,action:'read'}))),original);
   const read=()=>run(emitSystem(parent,{...options,action:'read'}));
+  // A composed main remains one borrowed instance, with its own child ownership.
+  const composedCreate=set.createInstance;set.createInstance=function(){const n=composedCreate.call(this),a=[this,...this.findAll()],b=[n,...n.findAll()];n._shared=new Map(this._shared);for(let i=0;i<a.length;i++){for(const key of ['strokesIncludedInLayout','layoutSizingHorizontal','layoutSizingVertical'])b[i][key]=a[i][key];if(b[i].type==='INSTANCE')Object.defineProperty(b[i],'variantProperties',{get:()=>b[i]._mainComponent.variantProperties});}return n;};
+  const grand=structuredClone(parent);delete grand.references;grand.root='grand';grand.components.grand=grand.components.parent;delete grand.components.parent;grand.components.grand.id='grand';grand.components.grand.name='Grand';grand.components.grand.requires=[{id:'parent',revision:parent.components.parent.revision}];seal(grand);
+  const nestedBinding={member:'parent',mainId:set.id,setId:set.id,key:fixedKey,inputs:{}};grand.references={parent:'grand',bindings:{first:nestedBinding,second:nestedBinding}};
+  const grandEpoch={resolution:grand.references,nativeChildren:{parent:{bundle:parent,profile:{figma:{...target,prefix:'Parent'},appearance:parent.components.parent.appearance},native:result.snapshot,referenceEpoch}},verify:()=>referenceEpoch.verify()};
+  const grandOptions={...target,prefix:'Grand',x:500,referenceEpoch:grandEpoch},grandProgram=emitSystem(grand,grandOptions);
+  assert.equal(grandProgram,emitSystem(grand,grandOptions));const grandResult=await run(grandProgram),grandNode=root.findOne(n=>n.id===grandResult.snapshot.parent.id),nestedInstances=grandNode.findAll(n=>n.type==='INSTANCE');assert.equal(nestedInstances.length,6);assert.equal(nestedInstances.filter(n=>n._mainComponent===set).length,2);assert.equal(nestedInstances.filter(n=>n._mainComponent===main).length,4);
+  const grandRead=()=>run(emitSystem(grand,{...grandOptions,action:'read'}));assert.equal(JSON.stringify(await grandRead()),JSON.stringify(grandResult.snapshot));assert.equal((await run(grandProgram)).status,'unchanged');
+  const nestedLeaf=nestedInstances.find(n=>n._mainComponent===main);nestedLeaf._mainComponent=set;await assert.rejects(grandRead(),/main-changed/);nestedLeaf._mainComponent=main;
+  const nestedText=nestedLeaf.findOne(n=>n.type==='TEXT'),nestedCaption=nestedText.characters;nestedText.characters='changed';await assert.rejects(grandRead(),/props-changed|subtree-changed/);nestedText.characters=nestedCaption;
+  const outer=nestedInstances.find(n=>n._mainComponent===set),nestedCollection=Object.values(native.tokens)[0];outer.explicitVariableModes[nestedCollection.collection]=nestedCollection.mode;await assert.rejects(grandRead(),/explicit-mode/);delete outer.explicitVariableModes[nestedCollection.collection];
+  // The owner root needs the complete alias closure; a borrowed leaf does not need unused owner modes.
+  for(const token of Object.values(result.snapshot.tokens)){
+    const descriptor=Object.getOwnPropertyDescriptor(outer,'resolvedVariableModes'),modes={...outer.resolvedVariableModes};delete modes[token.collection];
+    Object.defineProperty(outer,'resolvedVariableModes',{configurable:true,get:()=>modes});await assert.rejects(grandRead(),/resolved-mode/);Object.defineProperty(outer,'resolvedVariableModes',descriptor);
+  }
+  const leafModes=Object.getOwnPropertyDescriptor(nestedLeaf,'resolvedVariableModes'),withoutOwner={...nestedLeaf.resolvedVariableModes};for(const token of Object.values(result.snapshot.tokens))delete withoutOwner[token.collection];
+  Object.defineProperty(nestedLeaf,'resolvedVariableModes',{configurable:true,get:()=>withoutOwner});assert.equal(JSON.stringify(await grandRead()),JSON.stringify(grandResult.snapshot));Object.defineProperty(nestedLeaf,'resolvedVariableModes',leafModes);
+  const beforeNested=JSON.stringify(await grandRead()),beforeParent=JSON.stringify(await read()),nestedCreate=set.createInstance;let attempts=0;set.createInstance=function(){if(++attempts===2)throw Error('nested allocation fault');return nestedCreate.call(this);};
+  await assert.rejects(run(emitSystem(grand,{...grandOptions,prefix:'Failed grand'})),/nested allocation fault/);set.createInstance=nestedCreate;assert(!figma.currentPage.children.some(n=>n.name==='Failed grand'));assert.equal(JSON.stringify(await read()),beforeParent);assert.equal(JSON.stringify(await grandRead()),beforeNested);
   const first=instances[0],width=first.width;Object.defineProperty(first,'width',{configurable:true,get:()=>width+1});await assert.rejects(read(),/subtree-changed/);delete first.width;
   const paint=first.fills;first.fills=[{type:'SOLID',color:{r:1,g:0,b:0}}];await assert.rejects(read(),/subtree-changed|resolved-mode/);first.fills=paint;
   const selectedMain=first._mainComponent;first._mainComponent=set;await assert.rejects(read(),/main-changed/);first._mainComponent=selectedMain;

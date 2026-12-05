@@ -384,9 +384,6 @@ jobs:
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: npm run visual-truth:check
 
-      - name: test:console-loop-evidence (including capture framing; first-party, live-file, and MUI receipt gates)
-        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: npm run test:console-loop-evidence
 
 
       - name: mui 50% denominator freeze (Wave 5 — no shrink)

@@ -6,19 +6,25 @@ export function validateCallerContexts(member,members){
  const groups=member.callerContexts;
  if(groups===undefined)return;
  const P=member.profile;
- assert(P.capture.callerTree&&!P.capture.storyOwnership&&!Object.keys(member.references??{}).length,'caller-context-source-only');
+ const owned=P.capture.storyOwnership==='declared-parts';
+ assert(P.capture.callerTree&&(owned||!P.capture.storyOwnership&&!Object.keys(member.references??{}).length),'caller-context-source-only');
  fields(groups,P.appearance.variants.map(v=>v.key));
+ let coverage;
  for(const entries of Object.values(groups)){
   assert(Array.isArray(entries)&&entries.length>0&&entries.length<=128,'caller-context-count');
  const paths=[];
-  for(const d of entries){fields(d,['path','member','variant','layout']);
+  const parts=[];
+  for(const d of entries){fields(d,['path','member','variant','layout',...(owned?['part']:[])]);
+ if(owned){const p=Object.hasOwn(P.appearance.parts,d.part)&&P.appearance.parts[d.part];assert(typeof d.part==='string'&&d.part!=='root'&&p?.kind==='frame'&&!p.assetContainer&&!p.fieldBox&&!p.presentWhen&&!Object.hasOwn(member.references??{},d.part)&&!Object.hasOwn(P.instances,d.part)&&!Object.values(P.appearance.parts).some(p=>p.parent===d.part)&&!parts.includes(d.part),'caller-context-owned-part');parts.push(d.part);}
  assert(Array.isArray(d.path)&&d.path.length>1&&d.path.length<=32&&d.path[0]===0&&d.path.every(n=>Number.isSafeInteger(n)&&n>=0),'caller-context-path');
  assert(!paths.some(p=>p.every((n,i)=>d.path[i]===n)||d.path.every((n,i)=>p[i]===n)),'caller-context-overlapping-path');paths.push(d.path);
    const child=members.find(m=>m.id===d.member),exp=P.capture.callerTree.exports[d.member];
  assert(child&&member.requires.includes(d.member)&&exp?.source===child.profile.source&&exp.export===child.profile.component.export&&!child.profile.component.behaviorContract,'caller-context-child');
+ if(owned)assert(child.profile.figma.fileKey===P.figma.fileKey&&child.profile.figma.page===P.figma.page&&child.profile.system.id===P.system.id,'caller-context-native-domain');
  assert(child.profile.appearance.variants.filter(v=>v.key===d.variant).length===1,'caller-context-variant');
    assert(Array.isArray(d.layout)&&d.layout.length>0&&new Set(d.layout).size===d.layout.length&&d.layout.every(k=>['display','flexDirection','alignItems','width'].includes(k)),'caller-context-layout');
   }
+ if(owned){const next=canonical(parts.sort());if(coverage)assert.equal(next,coverage,'caller-context-part-coverage');coverage=next;}
  }
 }
 const read=file=>{assert.equal(fs.realpathSync(file),file,'caller-context-path-changed');
@@ -49,7 +55,7 @@ export function resolveCallerContexts({config,registration,memberId,runtime,acce
  assert(/^(capture|source-review-[a-f0-9-]+)$/.test(captureDirectory),'caller-context-capture-directory');
  const captureFile=path.join(session,captureDirectory,'capture.json'),capture=JSON.parse(text(pin(captureFile))),preview=path.join(session,captureDirectory,'preview.html');
  assert.equal(hash(capture),source.sha256,'caller-context-capture');pin(preview,source.previewSha256);
-  const closure=[...new Set(Object.values(m.references??{}).map(r=>r.id))].sort();
+  const closure=[...new Set([...Object.values(m.references??{}).map(r=>r.id),...Object.values(m.callerContexts??{}).flat().map(d=>d.member)])].sort();
  for(const id2 of closure)child(id2);
   children[id]={profile:m.profile,native:state.native,captureFile,preview,closure};resolving.delete(id);
  };

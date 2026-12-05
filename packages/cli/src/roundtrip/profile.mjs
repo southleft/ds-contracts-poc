@@ -26,7 +26,7 @@ export function inspectProfile(P, root) {
   assert(P.capture.storyOwnership===undefined||P.capture.storyOwnership==='declared-parts'&&P.capture.storyExport,'invalid story ownership');
   if(P.capture.callerTree!==undefined){
     const c=P.capture.callerTree,object=v=>v&&typeof v==='object'&&!Array.isArray(v);
-    assert(P.capture.storyExport&&!P.capture.storyOwnership&&!P.component.behaviorContract,'caller-tree-source-only');
+    assert(P.capture.storyExport&&!P.component.behaviorContract,'caller-tree-source-only');
     assert(object(c)&&Object.keys(c).sort().join()==='exports,version'&&c.version===1&&object(c.exports)&&Object.keys(c.exports).length>0&&Object.keys(c.exports).length<=50,'caller-tree-declaration');
     const source=path.resolve(root,P.source);assert(source.startsWith(path.resolve(root)+path.sep)&&realpathSync(source)===source,'caller-tree-root-path');const identities=new Set([JSON.stringify([source,P.component.export])]);
     for(const [id,d]of Object.entries(c.exports)){
