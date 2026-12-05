@@ -52,9 +52,9 @@ test('failed member blocks its dependents, independent member finishes, reopened
   assert.equal((await w.advance()).status, 'prepared'); assert.equal(f.calls.length, 4); assert(!JSON.stringify(r).includes('resolvedFile'));
   await assert.rejects(w.advance({ retry: 'c' }), /retry-requires/);
 });
-test('a declared component reference never dispatches through the legacy SVG-only child workflow',async t=>{
+test('an incomplete component reference refuses before child dispatch while independent work continues',async t=>{
   const f=fixture(t);f.members[1].references={occurrence:{id:'a'}};const w=f.make();await w.advance();
-  const result=await w.advance();assert.equal(result.advanced,'c');assert.equal(result.members.b.status,'reference-blocked');assert.equal(result.members.b.referenceStatus,'native-adapter-pending');assert.deepEqual(f.calls,['a','c']);assert.equal(w.status().members.b.attempts,0);assert.equal((await w.advance()).status,'partial');await w.close();
+  const result=await w.advance();assert.equal(result.advanced,'b');assert.equal(result.members.b.status,'failed');assert.deepEqual(f.calls,['a']);assert.equal(w.status().members.b.attempts,1);assert.equal((await w.advance()).advanced,'c');assert.deepEqual(f.calls,['a','c']);await w.close();
 });
 test('completed child recovers after interrupted outer journal without another native write', async t => {
   const f = fixture(t), w = f.make(); await w.advance();

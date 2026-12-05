@@ -1,3 +1,5 @@
+import assert from 'node:assert/strict';
+import {borrowedNative} from './reference-native.mjs';
 import { instanceComponent } from './instance-component.mjs';
 import { outlineFrame } from './outline.mjs';
 import { instancePaint } from './instance-paint.mjs';
@@ -10,7 +12,7 @@ import { canonical } from "./surface.mjs";
 import { makePlan } from "./surface.mjs";
 import { resolveBundle } from "./model.mjs";
 import { authoredBehavior } from './authored-behavior.mjs';
-export async function runtime(R, figma, read = readNative, patch = patchNative, value = tokenValue, geometry = gapGeometry, sourcePatch = radiusPatch, instanceColor = instancePaint, outline = outlineFrame, componentFor = instanceComponent) {
+export async function runtime(R, figma, read = readNative, patch = patchNative, value = tokenValue, geometry = gapGeometry, sourcePatch = radiusPatch, instanceColor = instancePaint, outline = outlineFrame, componentFor = instanceComponent, borrowed = borrowedNative) {
   if (figma.fileKey !== R.fileKey) throw Error("wrong target file");
   if(R.tokenLineage!==undefined&&typeof R.tokenLineage!=='boolean')throw Error('invalid figma.tokenLineage');
   if(R.tokenLineage)for(const [id,t] of Object.entries(R.bundle.system.tokens)) {
@@ -21,6 +23,8 @@ export async function runtime(R, figma, read = readNative, patch = patchNative, 
   const previousVisibility = figma.skipInvisibleInstanceChildren;
   figma.skipInvisibleInstanceChildren = false;
   try {
+    if (R.references && !['create','read'].includes(R.action)) throw Error('component-reference-update-not-supported');
+    const reference = R.references ? await borrowed(R.references,figma,(request,reader)=>runtime(request,figma,reader,patch,value,geometry,sourcePatch,instanceColor,outline,componentFor,borrowed),read) : null;
     const B = R.bundle,
       stable = (x) =>
         JSON.stringify(x, (_, v) =>
@@ -82,7 +86,7 @@ export async function runtime(R, figma, read = readNative, patch = patchNative, 
         components[n.getSharedPluginData("ds_contracts_roundtrip_v1", "contract-id")] = n;
     const tokenFor = (a) => (a ? (Object.keys(vars).find((id) => vars[id]?.id === a.id) ?? null) : null);
     const paints = (n) => n.fills?.filter((p) => p.visible !== false && p.type === "SOLID") ?? [];
-    const shot = (sourceTokens = B.system.tokens) => read({ B, parent, board, collections, vars, components, tokenFor, paints, stable, hex, tokenValue: value, sourceTokens, authored: R.authored, instanceColor, outline, componentFor });
+    const shot = (sourceTokens = B.system.tokens) => (reference ? c=>reference.read(c) : read)({ B, parent, board, collections, vars, components, tokenFor, paints, stable, hex, tokenValue: value, sourceTokens, authored: R.authored, instanceColor, outline, componentFor });
     const before = await shot();
     if (R.action === "read") return before;
     const applyTokens = () => {
@@ -125,6 +129,7 @@ export async function runtime(R, figma, read = readNative, patch = patchNative, 
           await figma.loadFontAsync(f);
         }
     await figma.setCurrentPageAsync(page);
+    await reference?.verify();
     const created = [],
       track = (x) => {
         created.push(x);
@@ -185,6 +190,7 @@ export async function runtime(R, figma, read = readNative, patch = patchNative, 
         for (const [part, p] of Object.entries(v.parts).sort(
           (a, b) => a[1].depth - b[1].depth || a[1].order - b[1].order,
         )) {
+          if(reference?.has(part)){const n=track(reference.create(part));(p.parent?nodes[p.parent]:board).appendChild(n);nodes[part]=n;n.name=part;n.setSharedPluginData('ds_contracts_roundtrip_v1','part',part);continue;}
           const s = p.styles,
             n = track(
               part === "root" ? figma.createComponent() : p.kind === "text" ? figma.createText() : figma.createFrame(),
@@ -313,10 +319,28 @@ export async function runtime(R, figma, read = readNative, patch = patchNative, 
     figma.skipInvisibleInstanceChildren = previousVisibility;
   }
 }
+function request(bundle, options) {
+  const {referenceEpoch: epoch, ...target} = options ?? {}, parent = bundle.components[bundle.root], plan = resolveBundle(bundle);
+  let references;
+  if (bundle.references) {
+    assert(epoch && canonical(epoch.resolution) === canonical(bundle.references), 'component-reference-native-epoch-required'); epoch.verify();
+    assert.equal(bundle.root, epoch.resolution.parent, 'component-reference-parent');
+    assert(!authoredBehavior(parent),'component-reference-parent-behavior-not-supported');
+    const children = epoch.nativeChildren;
+    JSON.stringify({bundle,children},(key,value)=>{assert(!['__proto__','constructor','prototype'].includes(key),'component-reference-native-key-not-supported');return value;});
+    for (const [part, b] of Object.entries(epoch.resolution.bindings)) {
+      assert(makePlan(parent.appearance).variants.every(v=>!Object.keys(v.parts[part].tokens).length), 'component-reference-parent-binding');
+      assert(Object.keys(children[b.member].bundle.components).length===1&&!Object.keys(children[b.member].bundle.components[b.member].instances??{}).length,'component-reference-native-child-shape-not-supported');
+      assert(parent.requires.some(d=>d.id===b.member&&d.revision===children[b.member].bundle.components[b.member].revision),'component-reference-contract-changed');
+    }
+    plan.gaps = plan.gaps.filter(g=>!(g.code==='missing-component-contract'&&g.requiredBy===bundle.root&&children[g.id]));
+    plan.status = plan.gaps.length ? 'blocked' : 'ready';
+    references = {bindings:epoch.resolution.bindings,children:Object.fromEntries(Object.entries(children).map(([id,c])=>[id,{native:c.native,request:request(c.bundle,{...c.profile.figma,action:'read'})}]))};
+    epoch.verify();
+  }
+  if (!target.fileKey || !target.page || !target.prefix) throw Error('missing Figma target');
+  return {action:'create',bundle,plan,appearance:plan.status==='ready'?makePlan(parent.appearance):null,...target,authored:plan.status==='ready'?authoredBehavior(parent):undefined,...(references?{references}:{})};
+}
 export function emitSystem(bundle, options) {
-  if(bundle.references)throw Error('component-reference-native-adapter-pending');
-  const plan = resolveBundle(bundle),
-    parent = bundle.components[bundle.root];
-  if (!options?.fileKey || !options?.page || !options?.prefix) throw Error("missing Figma target");
-  return `return (${runtime.toString()})(${canonical({ action: "create", bundle, plan, appearance: plan.status === "ready" ? makePlan(parent.appearance) : null, ...options, authored: plan.status === 'ready' ? authoredBehavior(parent) : undefined })},figma,(${readNative.toString()}),(${patchNative.toString()}),(${tokenValue.toString()}),(${gapGeometry.toString()}),(${radiusPatch.toString()}),(${instancePaint.toString()}),(${outlineFrame.toString()}),(${instanceComponent.toString()}));\n`;
+  return `return (${runtime.toString()})(${canonical(request(bundle,options))},figma,(${readNative.toString()}),(${patchNative.toString()}),(${tokenValue.toString()}),(${gapGeometry.toString()}),(${radiusPatch.toString()}),(${instancePaint.toString()}),(${outlineFrame.toString()}),(${instanceComponent.toString()}),(${borrowedNative.toString()}));\n`;
 }

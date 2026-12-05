@@ -19,6 +19,7 @@ export function readSourceImportTarget(dir, includePreview = false) {
     assert.equal(state.policy.root, state.root, 'figma-session-import-source-root-mismatch');
     for (const input of state.inputs) assert.equal(fileHash(input.file), input.sha256, 'figma-session-import-source-changed: ' + input.file);
     verifyProjection(state.bundle, state.native);
+    assert(!state.reference, 'figma-session-import-component-reference-return-not-supported');
     assert(state.native.variants.every(v => v.id !== state.native.parent.id), 'figma-session-import-standalone-component-not-supported');
     planWriteback(state.bundle, state.native, state.native, state.policy);
     let preview;

@@ -83,7 +83,28 @@ test('public inspection uses the real accepted receipt chain, reopens identicall
   f.save('mcp-dispatch.json',{phase:'result-saved',operationId,codeSha256,result:{fileKey:'authorized',value:f.state.native}});
   const registration=()=>f.args.registration,execution=createLibraryExecution(config,registration,()=>{throw Error('unexpected child dispatch');},()=>{throw Error('unexpected lease');});assert.equal(execution.accepted('child').files.length,4);await execution.close();
   write(path.join(f.args.root,'control.json'),{});write(path.join(f.args.root,'template.json'),f.state);let connects=0;const backend=async()=>{connects++;throw Error('unexpected native connection');},args={member:'parent',tool:'inspect_component',arguments:{}};
-  let host=createLibrarySession(config,registration,backend);const first=await host.call('library_component',args);assert.equal(first.composition.status,'bound-native-adapter-pending');assert(!JSON.stringify(first.composition).includes('independent-child-system'));await host.close();
+  let host=createLibrarySession(config,registration,backend);const first=await host.call('library_component',args);assert.equal(first.composition.status,'bound-fixed-native-reference');assert(!JSON.stringify(first.composition).includes('independent-child-system'));await host.close();
   host=createLibrarySession(config,registration,backend);assert.deepEqual((await host.call('library_component',args)).composition,first.composition);
   f.state.stage='awaiting-figma';f.save('session.json',f.state);const stale=await host.call('library_component',args);assert.equal(stale.composition.status,'dependency-blocked');assert(!stale.composition.bindings);assert.equal(connects,0);await host.close();
+});
+
+test('preparation keeps a failed parent on its saved child epoch across reopen and refuses changed pins',async t=>{
+  const f=fixture(t),cli=fileURLToPath(new URL('./mcp-child-fixture.mjs',import.meta.url)),config={root:f.args.root,session:f.args.directory.slice(0,-8),cli,runtime:[cli]};
+  const write=(file,value)=>fs.writeFileSync(file,canonical(value)),pin=file=>({file,resolvedFile:file,sha256:createHash('sha256').update(fs.readFileSync(file)).digest('hex')});
+  const inputs=[pin(path.join(f.args.root,'font.woff2'))];f.state.inputs=inputs;f.child.inspection={registrationFiles:inputs};f.parent.inspection={registrationFiles:inputs};f.args.registration.plan.order=['child','parent'];
+  for(const m of [f.child,f.parent])write(path.join(f.args.directory,m.id+'.json'),m.profile);f.save('session.json',f.state);
+  const accept=(dir,profile,state)=>{const code='accepted native result',codeSha256=hash(code),operationId=path.basename(dir);fs.mkdirSync(dir,{recursive:true});write(dir+'/session.json',state);
+    write(dir+'/mcp-operation.json',{phase:'complete',action:'accept',operationId,fileKey:'authorized',code,codeSha256,profileHash:pin(profile).sha256,before:{...state,stage:'awaiting-figma'},native:state.native});
+    write(dir+'/mcp-dispatch.json',{phase:'result-saved',operationId,codeSha256,result:{fileKey:'authorized',value:state.native}});};
+  accept(f.dir,path.join(f.args.directory,'child.json'),f.state);
+  let fail=true;const calls=[],files=[];
+  const make=()=>createLibraryExecution(config,()=>f.args.registration,c=>({close:async()=>{},call:async()=>{
+    calls.push(path.basename(c.session));files.push(c.references);assert(c.references&&fs.existsSync(c.references));if(fail)throw Error('injected parent failure');
+    const resolution=JSON.parse(fs.readFileSync(c.references));accept(c.session,c.profile,{...f.state,profile:f.parent.profile,reference:{file:c.references,digest:resolution.digest},bundle:{...f.state.bundle,references:resolution},native:{...f.state.native,board:'parent-board'}});
+  }}),()=>()=>{});
+  let w=make();assert.equal((await w.advance()).members.child.status,'succeeded');const childBytes=fs.readFileSync(f.dir+'/session.json');
+  assert.equal((await w.advance()).members.parent.status,'failed');const saved=JSON.parse(fs.readFileSync(f.args.directory+'/.execution.json')).members.parent.reference;await w.close();
+  w=make();f.save('capture/preview.html','changed');assert.equal((await w.advance({retry:'parent'})).members.parent.status,'failed');assert.deepEqual(calls,['parent']);
+  f.save('capture/preview.html','<html>captured source</html>');fail=false;const final=await w.advance({retry:'parent'});assert.equal(final.status,'prepared',JSON.stringify(final));
+  assert.deepEqual(calls,['parent','parent']);assert.deepEqual(files,[saved.file,saved.file]);assert(fs.readFileSync(f.dir+'/session.json').equals(childBytes));f.save('capture/preview.html','changed');assert.equal(w.status().members.parent.status,'stale');await w.close();
 });
