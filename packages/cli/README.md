@@ -478,6 +478,18 @@ MCP `prepare_component` / `prepare_library` retain that capture but refuse nativ
 validates saved bytes and input pins without recapture. No Figma operation, source-bound
 return or native-ready claim is produced. Use a new session for a changed profile.
 
+For exact nested caller inspection, add `capture.callerTree: {version: 1, exports:
+{"row": {source: "src/Row.tsx", export: "Row"}, "cell": {source: "src/Cell.tsx", export: "Cell"}}}`.
+These are declared local source exports, not accepted native dependencies. The root uses
+the profile's own component export. Every observed custom component must have one exact
+export identity. Each variant saves ordered committed occurrences and nested caller inputs,
+preserving omission, explicit undefined/null/false/zero and repeated children. Keys, refs,
+callbacks, foreign components, getters, sparse arrays, bare root text and excessive trees refuse.
+Capture compares exact DOM/style/geometry witnesses and observed assets before/after the
+original screenshot and after replay through those same exports. It does not claim identical
+raster bytes, behavioral equivalence or omission/default equivalence. This requires plain
+`storyExport`, forbids `storyOwnership` and remains source-only; existing native refusals stay.
+
 Declared `capture.styles` load before bundled component/story CSS by default. If the
 application loads its generated theme afterward, declare `capture.stylesOrder: "after-bundle"`
 with a nonempty styles list. This explicit capture context is pinned with the profile;

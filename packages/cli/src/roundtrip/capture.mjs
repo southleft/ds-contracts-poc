@@ -15,6 +15,7 @@ import { build } from "esbuild";
 import { canonical, hash, contractFromCapture } from "./surface.mjs";
 import {inspectOwnership} from './story-ownership.mjs';
 import {renderStory} from './story-render.mjs';
+import {callerCodec,callerWitness,validateCallerWitness} from './caller-tree.mjs';
 import { resolved, seal } from "./model.mjs";
 
 export const randomScript = (seed) => `{let s=${seed >>> 0};Math.random=()=>{s=(s+0x6d2b79f5)>>>0;
@@ -260,6 +261,7 @@ export async function capture(P, root, out, reader, { onGenerated = () => {}, re
   root = path.resolve(root);
   const B = inspectProfile(P, root),
     read = (p) => readFileSync(path.resolve(root, p), "utf8");
+  assert(!P.capture.callerTree||!referenceEpoch,'caller-tree-source-only');
   mkdirSync(out, { recursive: true });
   const inputs = declaredInputs(P, root);
   for (const step of P.capture.build ?? []) {
@@ -284,8 +286,13 @@ export async function capture(P, root, out, reader, { onGenerated = () => {}, re
   if(P.capture.storyExport){
     assert(!referenceEpoch||P.capture.storyOwnership==='declared-parts','story-native-ownership-required');
     assert(!P.capture.storyOwnership||referenceEpoch,'story-ownership-reference-required');
-    entry=`import React from 'react';import {createRoot} from 'react-dom/client';import {${P.component.export} as Component} from ${JSON.stringify(path.resolve(root,P.source))};import * as Story from ${JSON.stringify(path.resolve(root,P.story))};${referenceImports}const root=createRoot(document.getElementById('subject'));let key=0;window.render=(p={})=>{const element=(${renderStory.toString()})(React,Story,Component,${JSON.stringify(P.capture.storyExport)},JSON.parse(${JSON.stringify(JSON.stringify(P.capture.props??{}))}),p);root.render(React.cloneElement(element,{key:++key}));};window.render();${witness}`;
+    entry=`import React from 'react';import {createRoot} from 'react-dom/client';import {${P.component.export} as Component} from ${JSON.stringify(path.resolve(root,P.source))};import * as Story from ${JSON.stringify(path.resolve(root,P.story))};${referenceImports}const root=createRoot(document.getElementById('subject'));let key=0;window.render=(p={})=>{const element=(${renderStory.toString()})(React,Story,Component,${JSON.stringify(P.capture.storyExport)},JSON.parse(${JSON.stringify(JSON.stringify(P.capture.props??{}))}),p);${P.capture.callerTree?"if(element.key!==null||Object.hasOwn(element.props,'ref'))throw Error('caller-tree-root-key-or-ref');":''}root.render(React.cloneElement(element,{key:++key}));};window.render();${witness}`;
     if(P.capture.storyOwnership){const groups=Object.fromEntries(P.appearance.variants.map(v=>[v.key,Object.fromEntries(Object.entries(referenceEpoch.variantChildren?.[v.key]??referenceEpoch.children).map(([id,c])=>[id,{member:c.member,selector:c.selector,inputs:c.inputs}]))]));entry+=`window.__dsInspectOwnership=key=>(${inspectOwnership.toString()})(document.getElementById('subject'),JSON.parse(${JSON.stringify(JSON.stringify(P.appearance.parts))}),JSON.parse(${JSON.stringify(JSON.stringify(groups))})[key],new Map([${borrowed.map(([,c],i)=>`[${JSON.stringify(c.member)},Reference${i}]`).join(',')}]),Component,(${observeOccurrences.toString()}));`;}
+  }
+  const callers=Object.entries(P.capture.callerTree?.exports??{});
+  if(P.capture.callerTree){
+    entry=callers.map(([,d],i)=>`import {${d.export} as Caller${i}} from ${JSON.stringify(path.resolve(root,d.source))};`).join('')+entry;
+    entry+=`const callerExports=new Map([[${JSON.stringify(P.component.id)},Component],${callers.map(([id],i)=>`[${JSON.stringify(id)},Caller${i}]`).join(',')}]);if(new Set(callerExports.values()).size!==callerExports.size)throw Error('caller-tree-duplicate-export');const codec=(${callerCodec.toString()});window.__dsCallerTree=()=>(${callerWitness.toString()})(document.getElementById('subject'),callerExports,Component,key,codec);window.__dsReplayCallerTree=tree=>{const element=codec(tree,callerExports,'decode',React.createElement);if(element.type!==Component)throw Error('caller-tree-replay-root');root.render(React.cloneElement(element,{key:++key}));};`;
   }
   const built = await build({
     absWorkingDir: root,
@@ -317,15 +324,17 @@ export async function capture(P, root, out, reader, { onGenerated = () => {}, re
       context = await pinned.browser.newContext(options),
       page = await context.newPage();
     await page.clock.setFixedTime(new Date(clock));
-    if(referenceEpoch)await page.addScriptTag({content:"window.__REACT_DEVTOOLS_GLOBAL_HOOK__={renderers:new Map(),supportsFiber:true,checkDCE(){},inject(r){this.renderers.set(this.renderers.size+1,r);return this.renderers.size},onScheduleFiberRoot(){},onCommitFiberRoot(){},onCommitFiberUnmount(){},onPostCommitFiberRoot(){}};"});
+    if(referenceEpoch||P.capture.callerTree)await page.addScriptTag({content:"window.__REACT_DEVTOOLS_GLOBAL_HOOK__={renderers:new Map(),supportsFiber:true,checkDCE(){},inject(r){this.renderers.set(this.renderers.size+1,r);return this.renderers.size},onScheduleFiberRoot(){},onCommitFiberRoot(){},onCommitFiberUnmount(){},onPostCommitFiberRoot(){}};"});
     await page.setContent(html);
     await page.addScriptTag({ content: "window.__name=(f)=>f;" });
-    if(referenceEpoch){const versions=await page.evaluate(()=>[...window.__REACT_DEVTOOLS_GLOBAL_HOOK__.renderers.values()].map(r=>[r.rendererPackageName,r.version]));assert(versions.length===1&&versions[0][0]==='react-dom'&&reader.REACT_TESTED.test(versions[0][1]),'reference-renderer-not-tested');}
+    if(referenceEpoch||P.capture.callerTree){const versions=await page.evaluate(()=>[...window.__REACT_DEVTOOLS_GLOBAL_HOOK__.renderers.values()].map(r=>[r.rendererPackageName,r.version]));assert(versions.length===1&&versions[0][0]==='react-dom'&&reader.REACT_TESTED.test(versions[0][1]),'reference-renderer-not-tested');}
     await page.evaluate(async (family) => {
       await document.fonts.load("500 14px " + JSON.stringify(family));
       if (!document.fonts.check("500 14px " + JSON.stringify(family))) throw Error("missing font: " + family);
     }, P.capture.font.family);
     const capture = { variants: [], assets: {}, gaps: [] };
+    const readCaller=async()=>{const {render,...witness}=await page.evaluate(()=>window.__dsCallerTree());return {...witness,renderSha256:hash(render)};};
+    if(P.capture.callerTree)capture.callerTree={version:1,witnessSha256:hash(callerCodec.toString()+callerWitness.toString()),environmentSha256:hash(pinned.environment),settings:reader.PAGE};
     const spins = Object.entries(P.appearance.parts).filter(([, p]) => p.sampleSpin === true);
     for (const variant of P.appearance.variants) {
       await page.evaluate((p) => window.render(p), variant.props ?? {});
@@ -349,6 +358,8 @@ export async function capture(P, root, out, reader, { onGenerated = () => {}, re
       const context=disclosure?await observeDisclosure(page,P,variant,disclosure,id=>resolved(B,id)):undefined;
       const ownership=P.capture.storyOwnership?await page.evaluate(k=>window.__dsInspectOwnership(k),variant.key):undefined;
       const v = await page.evaluate(observe, { P, variant, fields, ownership });
+      const callerPaint=P.capture.callerTree?canonical({parts:v.parts,assets:v.assets}):undefined;
+      if(P.capture.callerTree){v.callerTree=await readCaller();validateCallerWitness(v.callerTree,new Map([[P.component.id,true],...callers.map(([id])=>[id,true])]));}
       if(ownership)v.ownership=ownership;
       if(referenceEpoch)v.references=await sampleReferenceContext(page,referenceEpoch,observe,variant.key,reader.PAGE.clock);
       if(disclosure)v.sourceContentContext=context;
@@ -366,6 +377,13 @@ export async function capture(P, root, out, reader, { onGenerated = () => {}, re
       delete v.assets;
       capture.variants.push(v);
       await page.locator(P.appearance.parts.root.selector).screenshot({ path: path.join(out, variant.key + ".png") });
+      if(P.capture.callerTree){
+        assert.equal(canonical(await readCaller()),canonical(v.callerTree),'caller-tree-changed-during-capture');
+        const after=await page.evaluate(observe,{P,variant,fields,ownership});assert.equal(canonical({parts:after.parts,assets:after.assets}),callerPaint,'caller-tree-original-appearance-changed');
+        await page.evaluate(tree=>window.__dsReplayCallerTree(tree),v.callerTree.occurrences[0].tree);await page.waitForTimeout(100);
+        assert.equal(canonical(await readCaller()),canonical(v.callerTree),'caller-tree-replay-changed');
+        const replay=await page.evaluate(observe,{P,variant,fields,ownership});assert.equal(canonical({parts:replay.parts,assets:replay.assets}),callerPaint,'caller-tree-replay-appearance-changed');
+      }
       if(referenceEpoch)assert.equal(canonical(await sampleReferenceContext(page,referenceEpoch,observe,variant.key,reader.PAGE.clock)),canonical(v.references),'reference-occurrence-changed-during-capture');
       if(ownership)assert.equal(canonical(await page.evaluate(k=>window.__dsInspectOwnership(k),variant.key)),canonical(ownership),'story-ownership-changed-during-capture');
       await assertState();
@@ -388,7 +406,7 @@ export async function capture(P, root, out, reader, { onGenerated = () => {}, re
       sha256: hash(capture),
       previewSha256: hash(html),
       pairing: { path: "profile.json", sha256: hash(P) },
-      storybook: { url: P.story, indexSha256: fileHash(path.resolve(root, P.story)), ...(P.capture.storyExport?{export:P.capture.storyExport,...(P.capture.storyOwnership?{ownership:P.capture.storyOwnership}:{})}:{}) },
+      storybook: { url: P.story, indexSha256: fileHash(path.resolve(root, P.story)), ...(P.capture.storyExport?{export:P.capture.storyExport,...(P.capture.storyOwnership?{ownership:P.capture.storyOwnership}:{}),...(P.capture.callerTree?{callerTree:1}:{})}:{}) },
     });
     for (const [id, asset] of Object.entries(capture.assets)) Object.assign(B.components[id], asset);
     seal(B);
