@@ -127,3 +127,17 @@ test('mapped selections follow parent keys and typed aliases; literal text is a 
   for(const bad of [{...groups,bindings:{}},{variantBindings:{first:{a:{}}}},{variantBindings:{...groups.variantBindings,extra:{a:{}}}},{variantBindings:{first:{a:{}},second:{b:{}}}}])assert.throws(()=>referenceGroups(bad,parent.appearance.variants),/component-reference-/);
   for(const alter of [p=>delete p.appearance.parts.label.binds,p=>p.appearance.parts.label.sizing=['fixed','hug'],p=>p.appearance.parts.other=p.appearance.parts.label]){const p=structuredClone(child);alter(p);assert.throws(()=>referenceSelections(r,p,parent,selectReference),/text-shape/);}
 });
+
+test('named text uses one declared prop and preserves omission, literals and legacy receipt shapes',()=>{
+  const child=structuredClone(profile);child.appearance.props=[{name:'Caption',prop:'label',type:'text',default:'AB'}];child.appearance.parts.label={kind:'text',textNode:true,sizing:['hug','hug'],binds:{text:'Caption'}};
+  child.capture.props={label:'AB'};for(const v of child.appearance.variants)v.props={label:'AB',...(v.key==='md'?{size:'md'}:{})};
+  const choose=(props,p=child)=>selectReference({id:'child',props},p,true),before=canonical(child);
+  assert.deepEqual(choose({label:'Name'}),{key:'sm',axes:{Size:'Small'},inputs:{label:'Name'},reference:{id:'child',props:{label:'Name'}},textOverride:'label'});
+  const parent={capture:{props:{}},appearance:{variants:[{key:'parent',axes:{},props:{}}]}};
+  for(const label of ['Name','{density}','{not an expression}']){const r={id:'child',props:{label}},s=referenceSelections(r,child,parent,selectReference);assert.equal(s.variants.parent.inputs.label,label);assert.equal(s.variants.parent.textOverride,'label');}
+  assert.equal(canonical(child),before);assert(!Object.hasOwn(choose({label:'Name'}).inputs,'size'));
+  for(const props of [{label:'Name',size:'sm'},{label:null},{label:false},{label:0},{},{label:'Name',children:'Name'}])assert.throws(()=>choose(props),/component-reference-/);
+  assert.throws(()=>selectReference({id:'child',text:'Name'},child,true),/unknown-prop/);
+  for(const mutate of [p=>p.appearance.props.push({name:'Other',prop:'other',type:'text'}),p=>p.appearance.props.push({name:'Caption',prop:'other',type:'boolean'}),p=>p.appearance.parts.other=p.appearance.parts.label,p=>p.appearance.parts.label.presentWhen={selected:true},p=>delete p.appearance.parts.label.binds]){const p=structuredClone(child);mutate(p);assert.throws(()=>choose({label:'Name'},p),/text-property|text-shape/);}
+  assert.equal(canonical(selectReference(ref,profile)),canonical({key:'sm',axes:{Size:'Small'},inputs:{size:'sm',children:'AB'},reference:ref}));
+});

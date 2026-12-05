@@ -8,9 +8,10 @@ export function referenceWitness(borrowed,variantChildren,observe){
   return `window.__dsInspectReferences=${mapped?'(key)':'()'}=>(${observe.toString()})(document.getElementById('subject'),JSON.parse(${JSON.stringify(JSON.stringify(mapped??declarations(borrowed)))})${mapped?'[key]':''},new Map([${borrowed.map(([,c],i)=>`[${JSON.stringify(c.member)},Reference${i}]`).join(',')}]),s=>document.querySelectorAll(s));`;
 }
 
-export function textReferencePart(profile){
-  const props=(profile.appearance.props??[]).filter(p=>p.prop==='children'&&p.type==='text');
+export function textReferencePart(profile,prop='children'){
+  const all=profile.appearance.props??[],props=all.filter(p=>p.prop===prop&&p.type==='text');
   assert(props.length===1&&typeof props[0].name==='string'&&props[0].name,'component-reference-text-property');
+  assert(all.filter(p=>p.name===props[0].name).length===1&&(prop==='children'||all.filter(p=>p.type==='text').length===1),'component-reference-text-property');
   const parts=Object.entries(profile.appearance.parts).filter(([,p])=>p.binds?.text===props[0].name);
   assert(parts.length===1&&parts[0][1].kind==='text'&&parts[0][1].textNode===true&&!parts[0][1].presentWhen&&parts[0][1].sizing?.length===2&&parts[0][1].sizing.every(s=>s==='hug'),'component-reference-text-shape');
   return parts[0][0];
@@ -24,7 +25,7 @@ export function referenceSelections(reference,child,parent,select){
   const selected=Object.fromEntries(variants.map(v=>{
     const literal=structuredClone(reference);
     for(const [name,value]of Object.entries(literal.props??{})){
-      const match=typeof value==='string'&&value.match(/^\{([^{}]+)\}$/);if(!match||name==='children')continue;
+      const match=typeof value==='string'&&value.match(/^\{([^{}]+)\}$/);if(!match||name==='children'||(child.appearance.props??[]).some(p=>p.prop===name&&p.type==='text'))continue;
       const axes=(parent.appearance.axes??[]).filter(a=>a.prop===match[1]),target=(child.appearance.axes??[]).filter(a=>a.prop===name);
       assert(axes.length===1&&target.length===1,'component-reference-parent-enum-required');
       const inputs={...parent.capture.props,...v.props},axis=axes[0],choices=axis.values.filter(x=>Object.hasOwn(inputs,axis.prop)&&x.code===inputs[axis.prop]&&x.figma===v.axes[axis.name]);

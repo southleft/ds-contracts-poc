@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {canonical,hash,contractFromCapture} from './surface.mjs';
 import {referenceGroups} from './reference-selection.mjs';
+import {referenceTextValue} from './reference-text.mjs';
 const sum=bytes=>createHash('sha256').update(bytes).digest('hex');
 const read=file=>{assert.equal(fs.realpathSync(file),file,'reference-path-changed');const fd=fs.openSync(file,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
   try{const s=fs.fstatSync(fd);assert(s.isFile()&&s.size<=64e6,'reference-file-size-or-type');return fs.readFileSync(fd);}finally{fs.closeSync(fd);}};
@@ -82,7 +83,7 @@ export async function sampleReferenceContext(page,epoch,observe,key,clock){
         expected=await independent.evaluate(observe,{P:child.originalProfile,variant:child.variant});
         for(const [id,asset]of Object.entries(expected.assets))assert.equal(canonical(asset),canonical(child.assets[id]),'reference-source-asset-changed');
         const normalize=v=>{const copy=structuredClone(v);delete copy[child.textOverride].styles.text;delete copy[child.textOverride].styles.width;return copy;};
-        assert.equal(expected.parts[child.textOverride].styles.text,child.inputs.children,'reference-text-not-observed');
+        assert.equal(expected.parts[child.textOverride].styles.text,referenceTextValue(child.originalProfile,child),'reference-text-not-observed');
         assert.equal(canonical(normalize(expected.parts)),canonical(normalize(child.expected.parts)),'reference-text-changed-other-fields');contexts[part]={inputs:child.inputs,parts:expected.parts,previewSha256:sum(Buffer.from(child.html))};
       }finally{await independent.close();}
     }
