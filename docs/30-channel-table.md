@@ -80,7 +80,7 @@ surprise in a customer's library.
   measures it already exists). Cites are checked in **both** directions; until
   2026-08-26 only manifest→table was verified, so the table could cite a case
   that had been deleted, renamed, or that measures a different channel.
-  `npm run channel-table:rederive` rewrites the derived fields and leaves
+  `npm run channel-table:check -- --rederive` rewrites the derived fields and leaves
   every hand-written one alone.
 
   A row whose property is folded at the read boundary — `-webkit-text-fill-color`
