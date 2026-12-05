@@ -212,3 +212,5 @@ The **schema** (`@ds-contracts/schema`) follows the same rule, and a schema majo
 - If a check is skipped, the output must say it was skipped.
 
 The manual required-facts recorder remains available as `node --import tsx scripts/required-facts-check.ts --write`; use it only for a reviewed baseline change. The required-facts CI gate is unchanged.
+
+The legacy live gauntlet remains available as `node --import tsx extract/figma/gauntlet/live/gauntlet.ts`; its convenience npm alias was retired. No CI gate was removed.

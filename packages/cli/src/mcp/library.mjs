@@ -77,7 +77,7 @@ export function createLibraryRegistry(config, componentWorkflow, connect) {
       try {
         for (const m of draft.plan.members) fs.writeFileSync(path.join(temporary, m.id + '.json'), canonical(m.profile), { flag: 'wx', mode: 0o600 });
         fs.writeFileSync(path.join(temporary, 'library.json'), canonical(draft), { flag: 'wx', mode: 0o600 });
-        if(draft.plan.members.some(m=>Object.keys(m.references??{}).length)){
+        if(draft.plan.members.some(m=>Object.keys(m.references??{}).length||m.profile.capture?.storyExport!==undefined)){
           fs.writeFileSync(path.join(temporary,'.execution.json'),canonical({version:1,binding:draft.digest,runtime:runtimePins(config),members:Object.fromEntries(draft.plan.order.map(id=>[id,{status:'pending',attempts:[]}]))}),{flag:'wx',mode:0o600});
           fs.writeFileSync(path.join(temporary,'.execution-started'),draft.digest,{flag:'wx',mode:0o600});
         }

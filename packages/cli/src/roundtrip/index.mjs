@@ -1,4 +1,5 @@
 import {applyReferenceSource} from './source-write-prepare.mjs';
+import {storySource,storyStatus,storyBlocker} from './story-session.mjs';
 import {refreshReference} from './reference-refresh.mjs';
 import { reviewSource, applySourceReview } from "./source-update.mjs";
 import { fileHash } from "./files.mjs";
@@ -46,7 +47,7 @@ export async function runRoundtrip(
     assert(flags.profile, "--profile required");
     const previous = existsSync(stateFile) ? json(stateFile) : null;
     assert(
-      !existsSync(dir) || readdirSync(dir).length === 0 || (previous?.version === 1 && ['starting','reference-starting'].includes(previous.stage)),
+      !existsSync(dir) || readdirSync(dir).length === 0 || (previous?.version === 1 && ['starting','reference-starting','story-starting'].includes(previous.stage)),
       "output directory is not empty",
     );
     mkdirSync(dir, { recursive: true });
@@ -56,7 +57,9 @@ export async function runRoundtrip(
   try {
     if (action === "start" && existsSync(stateFile)) {
       const previous = json(stateFile);
-      assert(previous.version === 1 && ['starting','reference-starting'].includes(previous.stage), "session already started");
+      assert(previous.version === 1 && ['starting','reference-starting','story-starting'].includes(previous.stage), "session already started");
+      assert((previous.stage==='story-starting')===(previous.profile?.capture?.storyExport!==undefined),'story-start-marker-changed');
+      if(previous.stage==='story-starting'){same(previous.profile,json(path.resolve(flags.profile)),'story-start-profile-changed');assert.equal(previous.root,path.resolve(flags.root??process.cwd()),'story-start-root-changed');}
       assert((previous.stage==='reference-starting')===Boolean(previous.reference),'reference-session-marker-changed');
       assert(Boolean(previous.reference)===Boolean(flags.references)&&(!previous.reference||previous.reference.file===path.resolve(flags.references)),'reference-start-option-changed');
     }
@@ -70,6 +73,14 @@ export async function runRoundtrip(
           }
         : json(stateFile);
     let referenceEpoch;
+    if(action==='start'&&state.profile.capture?.storyExport!==undefined){assert(!flags.references,'story-native-ownership-required');state.stage='story-starting';}
+    if(action!=='start'&&state.stage==='story-starting'){
+      assert(state.profile.capture?.storyExport!==undefined&&!state.bundle&&!state.native&&!state.reference,'story-start-marker-changed');
+      assert(action==='status','story-capture-incomplete: retry start with the saved profile');log({stage:state.stage,nativeReady:false,reason:'story-capture-incomplete',session:dir});return 0;
+    }
+    if(action!=='start'&&(state.stage==='source-captured'||state.profile.capture?.storyExport!==undefined||storySource(state.bundle)!==undefined)){
+      const view=storyStatus(state,dir);assert(action==='status',storyBlocker+': '+view.note);log(view);return 0;
+    }
     if(action!=='start')assert(Boolean(state.reference)===Boolean(state.bundle?.references||state.stage?.startsWith('reference-')),'reference-session-marker-changed');
     const referenceFile=flags.references??state.reference?.file;
     if(referenceFile){
@@ -268,6 +279,10 @@ export async function runRoundtrip(
           },
         },
       );
+      if(P.capture.storyExport){
+        state.inputs=json(path.join(dir,'capture','source-inputs.json'));state.bundle=B;state.stage='source-captured';
+        const view=storyStatus(state,dir);saveState(stateFile,state);committed=true;log(view);return 0;
+      }
       if(referenceEpoch){
         referenceEpoch.verify();state.inputs=json(path.join(dir,'capture','source-inputs.json'));state.bundle=B;state.stage='reference-captured';
         checkReferenceCapture(state,dir,referenceEpoch);

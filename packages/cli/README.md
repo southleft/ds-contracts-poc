@@ -444,6 +444,21 @@ through MCP `prepare_component`; repeating raw CLI `prepare` refuses that later 
 Pending MCP handoffs retain their operation identity; uncertain writes still require
 recovery of their result before another dispatch. Fixed references retain their existing path.
 
+For source inspection of caller-composed content, a reviewed profile may opt into
+`capture.storyExport: "Populated"`, naming an existing plain CSF object in `story`.
+It renders that object's `render`, then the module's default `render`, then the original
+component, merging default args → story args → capture props → variant props. The root
+must be the original component and retain every supplied argument exactly. Original
+story children and transitive input hashes are retained; each render remounts the root.
+Wrappers, function stories, accessors, inherited records, decorators, loaders, play hooks,
+context reads and injected dependency props refuse. Project Storybook annotations are
+not loaded: this is plain CSF inspection, not a complete Storybook runtime.
+`roundtrip start` saves `source-captured` with `nativeReady: false` and a preview path.
+MCP `prepare_component` / `prepare_library` retain that capture but refuse native work as
+`story-native-ownership-required`; dependent members remain blocked. Reopening or retrying
+validates saved bytes and input pins without recapture. No Figma operation, source-bound
+return or native-ready claim is produced. Use a new session for a changed profile.
+
 A source profile with exactly one variant and no axes creates one native `COMPONENT`,
 without a synthetic variant property. Read and supported updates preserve that root's
 identity and geometry. Source-bound import/generation of this standalone shape is

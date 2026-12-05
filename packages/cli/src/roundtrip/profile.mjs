@@ -22,6 +22,10 @@ export function inspectProfile(P, root) {
   for (const key of ["system", "component", "appearance", "tokens", "dependencies", "instances", "capture", "figma"])
     assert(P[key], "missing profile field: " + key);
   assert(P.figma.tokenLineage===undefined||typeof P.figma.tokenLineage==='boolean','invalid figma.tokenLineage');
+  if(P.capture.storyExport!==undefined){
+    assert(typeof P.capture.storyExport==='string'&&/^[A-Za-z_$][\w$]*$/.test(P.capture.storyExport)&&P.capture.storyExport!=='default','invalid story export');
+    assert(!Object.values(P.dependencies).some(d=>d.export&&d.props?.length),'story-injected-dependency-props-not-supported');
+  }
   assert(P.appearance.variants.length > 0 && P.appearance.variants.length <= 128, "invalid declared variants");
   validateVariants(P.appearance.variants);
   assert(/^[A-Za-z_$][\w$]*$/.test(P.component.export), "invalid component export");
