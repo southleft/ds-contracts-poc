@@ -1,3 +1,4 @@
+import {resolveReferences,verifyReferences,saveReferences} from './component-references.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
@@ -45,18 +46,27 @@ export function createLibraryExecution(config, registration, createChild, acquir
       if (saved.status === 'succeeded') try { stale ||= canonical(receipt(id, path.join(directory, id))) !== canonical(saved.receipt); } catch { stale = true; }
       const blockedBy = member(id).requires.filter(dep => values[dep].status !== 'succeeded');
       const last = saved.attempts.at(-1);
-      values[id] = { status: saved.status === 'succeeded' && stale ? 'stale' : saved.status === 'running' && !(busy && activeMember === id) ? 'interrupted' : saved.status === 'pending' && blockedBy.length ? 'dependency-blocked' : saved.status === 'pending' && Object.keys(member(id).references??{}).length ? 'reference-blocked' : saved.status, attempts: saved.attempts.length, ...(last ? { lastAttempt: { id: last.id, status: last.status, ...(last.error ? { error: last.error.slice(0, 1000) } : {}) } } : {}), ...(saved.receipt ? { native: { board: saved.receipt.native.board, component: saved.receipt.native.parent?.id } } : {}), inputsChanged: !matches(pins(id)), blockedBy, ...(Object.keys(member(id).references??{}).length?{referenceStatus:'native-adapter-pending'}:{}) };
+      values[id] = { status: saved.status === 'succeeded' && stale ? 'stale' : saved.status === 'running' && !(busy && activeMember === id) ? 'interrupted' : saved.status === 'pending' && blockedBy.length ? 'dependency-blocked' : saved.status, attempts: saved.attempts.length, ...(last ? { lastAttempt: { id: last.id, status: last.status, ...(last.error ? { error: last.error.slice(0, 1000) } : {}) } } : {}), ...(saved.receipt ? { native: { board: saved.receipt.native.board, component: saved.receipt.native.parent?.id } } : {}), inputsChanged: !matches(pins(id)), blockedBy, ...(Object.keys(member(id).references??{}).length?{referenceStatus:'fixed-native-reference'}:{}) };
     }
     return { status: Object.values(values).every(v => v.status === 'succeeded') ? 'prepared' : 'partial', members: values, receipt: journal, snapshot: 'Saved source/native session receipts; later canvas edits are not checked by this status.' };
   };
-  const receipt = (id, session) => {
-    const s = json(path.join(session, 'session.json')), op = json(path.join(session, 'mcp-operation.json')), dispatch = json(path.join(session, 'mcp-dispatch.json'));
+  const receipt = (id, session, seal = false) => {
+    // Reads replace the working transcript, not the acceptance proof for these exact state bytes.
+    const stateFile=path.join(session,'session.json'),stateBytes=read(stateFile),s=JSON.parse(stateBytes),proofFile=path.join(session,'.acceptance-'+hash(stateBytes)+'.json');
+    const sealed=fs.existsSync(proofFile),proof=sealed?json(proofFile):{operation:json(path.join(session,'mcp-operation.json')),dispatch:json(path.join(session,'mcp-dispatch.json'))},op=proof.operation,dispatch=proof.dispatch;
     assert(s.stage === 'ready' && s.root === config.root && canonical(s.profile) === canonical(member(id).profile) && s.native?.board, 'library-child-not-ready');
     const unchanged = value => Object.fromEntries(Object.entries(value).filter(([key]) => !['stage', 'native', 'policy', 'sourceUpdate'].includes(key)));
     assert(op.before && canonical(unchanged(s)) === canonical(unchanged(op.before)), 'library-child-session-continuity');
     const v = dispatch.result?.value, snapshot = v?.result?.snapshot ?? v?.result?.after ?? v?.result ?? v?.snapshot ?? v?.after ?? v;
     assert(op.phase === 'complete' && op.action === 'accept' && op.profileHash === hash(read(path.join(directory, id + '.json'))) && op.fileKey === member(id).profile.figma.fileKey && canonical(op.native) === canonical(s.native) && dispatch.phase === 'result-saved' && !dispatch.cancelled && !dispatch.cancelledIntent && canonical(snapshot) === canonical(s.native) && dispatch.operationId === op.operationId && dispatch.result?.fileKey === op.fileKey && dispatch.codeSha256 === op.codeSha256 && op.codeSha256 === hash(op.code), 'library-child-acceptance-incomplete');
-    const files = ['session.json', 'mcp-operation.json', 'mcp-dispatch.json'].map(f => path.join(session, f));
+    if(seal&&!sealed){
+      const temporary=proofFile+'.'+randomUUID();try{fs.writeFileSync(temporary,canonical(proof),{flag:'wx',mode:0o600});assert(fs.realpathSync(session)===session,'library-child-path-changed');fs.linkSync(temporary,proofFile);}finally{fs.rmSync(temporary,{force:true});}
+    }
+    const files = sealed||seal?[stateFile,proofFile,path.join(directory,id+'.json')]:['session.json', 'mcp-operation.json', 'mcp-dispatch.json'].map(f => path.join(session, f));
+    if(Object.keys(member(id).references??{}).length){
+      const current=resolveReferences({root:config.root,directory,registration:initial,memberId:id,runtime,accepted:key=>receipt(key,path.join(directory,key))}),file=path.join(directory,'.references-'+id+'-'+current.digest+'.json');
+      assert(s.reference?.file===file&&s.reference.digest===current.digest&&canonical(s.bundle?.references)===canonical(current)&&canonical(json(file))===canonical(current),'library-child-reference-changed');files.push(file);
+    }
     const outputs = files.map(file => ({ file, resolvedFile: fs.realpathSync(file), sha256: hash(read(file)) }));
     assert(outputs.every(p => p.file === p.resolvedFile), 'library-child-path-changed');
     const inputs = (s.inputs ?? []).map(p => ({ ...p, resolvedFile: fs.realpathSync(p.file) }));
@@ -86,17 +96,25 @@ export function createLibraryExecution(config, registration, createChild, acquir
         } else id = initial.plan.order.find(key => view.members[key].status === 'pending' && !view.members[key].blockedBy.length);
         if (!id) return view;
         assert(!view.members[id].blockedBy.length, 'library-prerequisite-not-ready');
-        if(Object.keys(member(id).references??{}).length)return {...view,status:'blocked',blockedByReference:id,reason:'library-component-reference-native-adapter-pending'};
+        if(options.sync&&Object.keys(member(id).references??{}).length)return {...view,status:'blocked',blockedByReference:id,reason:'library-component-reference-refresh-not-supported'};
         const session = path.join(directory, id); assert(!fs.existsSync(session) || fs.realpathSync(session) === session, 'library-child-directory-changed'); release = acquire(session); activeMember = id;
         state.members[id].status = 'running'; state.members[id].attempts.push({ id: randomUUID(), status: 'running' }); persist(state);
         options.check?.(); assert(matches(pins(id)), 'library-member-inputs-changed: restore reviewed inputs before retry');
-        child = createChild({ ...config, session, profile: path.join(directory, id + '.json') }, () => { guard(); options.check?.(); assert(epoch === started, 'library-operation-cancelled'); assert(matches(pins(id)), 'library-member-inputs-changed'); }); active = child;
+        let references, checkReferences=()=>{};
+        if(Object.keys(member(id).references??{}).length){
+          const args={root:config.root,directory,registration:initial,memberId:id,runtime,accepted:key=>receipt(key,path.join(directory,key))},resolution=resolveReferences(args);
+          const binding={file:path.join(directory,'.references-'+id+'-'+resolution.digest+'.json'),digest:resolution.digest};
+          if(state.members[id].reference)assert(canonical(state.members[id].reference)===canonical(binding)&&fs.existsSync(binding.file),'library-reference-epoch-changed');
+          references=saveReferences(directory,resolution);const referenceBytes=read(references);state.members[id].reference=binding;persist(state);
+          checkReferences=()=>{verifyReferences(resolution,args);assert(read(references).equals(referenceBytes),'library-reference-receipt-changed');};
+        }
+        child = createChild({ ...config, session, profile: path.join(directory, id + '.json'), ...(references?{references}:{}) }, () => { guard(); options.check?.(); checkReferences(); assert(epoch === started, 'library-operation-cancelled'); assert(matches(pins(id)), 'library-member-inputs-changed'); }); active = child;
         const stateFile = path.join(session, 'session.json');
         let current=false; if(options.sync)try{receipt(id,session);current=true;}catch{/* A stale ready session must refresh through the existing sync path. */}
         if(options.sync?!current:!(fs.existsSync(stateFile) && json(stateFile).stage === 'ready' && json(path.join(session, 'mcp-operation.json')).phase === 'complete')) await child.call(options.sync?'sync_component_from_code':'prepare_component', {});
-        guard(); options.check?.(); assert(epoch === started, 'library-operation-cancelled');
-        state.members[id].receipt = receipt(id, session); await child.close(); childClosed = true;
-        guard(); assert(epoch === started, 'library-operation-cancelled'); state.members[id].status = 'succeeded';
+        guard(); options.check?.(); checkReferences(); assert(epoch === started, 'library-operation-cancelled');
+        state.members[id].receipt = receipt(id, session, true); await child.close(); childClosed = true;
+        guard(); checkReferences(); assert(epoch === started, 'library-operation-cancelled'); state.members[id].status = 'succeeded';
         state.members[id].attempts.at(-1).status = 'succeeded'; persist(state);
         return { ...status(state), advanced: id };
       } catch (error) {

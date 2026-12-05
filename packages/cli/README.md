@@ -400,9 +400,13 @@ A member may declare `references`, keyed by its frame-part names, using the lite
 Child input readers are inherited transitively. Existing `inspect_component` reports
 compact bindings to accepted child variants and a local pinned receipt; it never
 accepts arbitrary session paths or native IDs. All captured caller inputs must be
-explicit; omitted text does not inherit a preview fixture. This is a read-only
-foundation: reference-bearing parents refuse preparation and mutations until the
-native component adapter is available. A binding is not live native ownership proof.
+explicit; omitted text does not inherit a preview fixture. `prepare_library` captures
+and creates fixed references as direct instances of their accepted child mains. It checks
+the original imported React export, caller props and rendering context, then native main,
+properties, subtree and variable modes. Children retain their own variables and ownership;
+parent rollback removes only newly created parent objects. Reads require the saved child
+epoch and unchanged native state. Reference-bearing updates, shared refresh and returned
+React remain explicitly unavailable; preparation is not a completed composed round trip.
 Reference-bearing registrations pin the runtime before execution; incompatible older
 runtimes refuse instead of ignoring the reference declarations.
 
@@ -411,15 +415,12 @@ without a synthetic variant property. Read and supported updates preserve that r
 identity and geometry. Source-bound import/generation of this standalone shape is
 currently refused as `figma-session-import-standalone-component-not-supported`.
 
-For source-only engineering validation, use `roundtrip start --profile <registered-parent.json>
---root <source-root> --out <new-session> --references <inspection-receipt>`. It reconstructs
-the coordinator's accepted child evidence, executes the original source, and checks the
-actual imported child, literal props and observed context before and after capture.
-The saved `reference-captured` state remains **native-adapter-pending**, with no Figma
-program. Retry an interrupted `reference-starting` session with the same arguments;
-changed child or parent inputs refuse. `roundtrip status --session <session>` rechecks
-the saved evidence. This is not a completed MCP composition or generated React result;
-native writes, source updates and return generation remain unavailable for this state.
+An interrupted referenced preparation retains its dependency receipt. Retry that member
+through `prepare_library`; changed child/source/runtime pins refuse rather than silently
+selecting a newer child. Completed native results are recovered through the saved dispatch.
+The child is currently limited to a captured frame/text component without its own nested
+references or SVG dependencies. Authored behavior contracts on parent/child, native mode
+overrides and reserved native object keys refuse in this fixed-reference slice.
 
 Use `library_component` with a registered `member`, existing `tool` name and its
 `arguments` to inspect, diagnose, read/review/apply/discard changes, synchronize code,

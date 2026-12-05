@@ -29,10 +29,11 @@ export async function readReferenceEpoch(file,P,root,cli=process.argv[1]){
   for(const p of saved.plan.members.find(m=>m.id===R.parent).inspection.registrationFiles){assert.equal(p.file,p.resolvedFile,'reference-parent-input-path');assert(!pins.has(p.file)||pins.get(p.file)===p.sha256,'reference-parent-input-conflict');pins.set(p.file,p.sha256);}
   const pinned=file=>{assert(pins.has(file),'reference-input-unpinned');const b=read(file);assert.equal(sum(b),pins.get(file),'reference-input-changed: '+file);return b;};
   const sealed=canonical(R),verify=()=>{assert.equal(canonical(R),sealed,'reference-epoch-mutated');for(const f of pins.keys())pinned(f);};verify();
-  const children=Object.create(null);
+  const children=Object.create(null),nativeChildren=Object.create(null);
   for(const [part,binding]of Object.entries(R.bindings)){
     const child=R.children[binding.member];assert(!child.closure.length&&!child.profile.component.behaviorContract,'reference-child-context-not-supported');
     const state=parse(pinned(path.join(R.directory,binding.member,'session.json')));
+    nativeChildren[binding.member]={bundle:state.bundle,profile:state.profile,native:state.native};
     const captured=parse(pinned(path.join(R.directory,binding.member,state.captureDirectory??'capture','capture.json')));
     assert.equal(hash(captured),child.captureSha256,'reference-capture-changed');
     const matches=captured.variants.filter(v=>v.key===binding.key);assert.equal(matches.length,1,'reference-capture-variant');
@@ -44,7 +45,7 @@ export async function readReferenceEpoch(file,P,root,cli=process.argv[1]){
     const source=path.resolve(root,child.profile.source);pinned(source);
     children[part]={member:binding.member,selector:occurrence,inputs:binding.inputs,profile,expected:matches[0],assets:captured.assets,variant:child.profile.appearance.variants.find(v=>v.key===binding.key),source,export:child.profile.component.export};
   }
-  assert(Object.keys(children).length,'reference-empty-epoch');assert.deepEqual(Object.keys(children).sort(),Object.keys(R.bindings).sort(),'reference-witness-incomplete');verify();return {resolution:freeze(R),children:freeze(children),verify};
+  assert(Object.keys(children).length,'reference-empty-epoch');assert.deepEqual(Object.keys(children).sort(),Object.keys(R.bindings).sort(),'reference-witness-incomplete');verify();return {resolution:freeze(R),children:freeze(children),nativeChildren:freeze(nativeChildren),verify};
 }
 
 export async function sampleReferenceContext(page,epoch,observe){
@@ -64,8 +65,9 @@ export async function sampleReferenceContext(page,epoch,observe){
 export function checkReferenceCapture(state,dir,epoch){
   epoch.verify();assert.equal(state.reference.digest,epoch.resolution.digest,'reference-session-epoch');
   if(state.stage==='reference-starting')return;
-  assert.equal(state.stage,'reference-captured','reference-session-stage');
+  assert(['reference-captured','awaiting-figma','ready'].includes(state.stage),'reference-session-stage');
   assert.equal(canonical(state.bundle.references),canonical(epoch.resolution),'reference-bundle-epoch');
+  if(state.native)verifyNativeReferences(state.bundle,state.native,epoch);
   const capture=parse(read(path.join(dir,'capture','capture.json'))),bundle=parse(read(path.join(dir,'capture','bundle.json')));
   assert.equal(canonical(bundle),canonical(state.bundle),'reference-bundle-changed');
   assert.equal(hash(capture),bundle.components[bundle.root].appearance.sources.code.sha256,'reference-capture-changed');
@@ -73,4 +75,16 @@ export function checkReferenceCapture(state,dir,epoch){
   assert.equal(canonical(state.inputs),canonical(parse(read(path.join(dir,'capture','source-inputs.json')))),'reference-capture-inputs-changed');
   assert(capture.variants.length&&capture.variants.every(v=>v.references?.epoch===state.reference.digest),'reference-capture-epoch');
   for(const p of state.inputs)assert.equal(sum(read(p.file)),p.sha256,'reference-source-changed');
+}
+
+export function verifyNativeReferences(bundle,native,epoch){
+  epoch.verify();
+  const expected=Object.fromEntries(bundle.components[bundle.root].appearance.variants.map(v=>{
+    const found=native.variants.find(n=>n.key===v.key);assert(found,'reference-native-variant-missing');
+    return [v.key,Object.fromEntries(Object.entries(epoch.resolution.bindings).map(([part,b])=>{
+      const id=found.parts[part]?.id;assert(typeof id==='string'&&id&&id!==b.mainId,'reference-native-instance-id');
+      return [part,{id,main:b.mainId,member:b.member,key:b.key,inputs:b.inputs}];
+    }))];
+  }));
+  assert.equal(canonical(native.references),canonical(expected),'reference-native-binding-changed');epoch.verify();
 }

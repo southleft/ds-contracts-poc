@@ -21,7 +21,7 @@ export function createMemberRouter(config,registration,connect,createChild=creat
   async call({member,tool,arguments:args}){
    assert(!busy,'library-member-operation-in-progress');guard();const selected=initial.plan.members.find(m=>m.id===member),schema=registrationTools.find(t=>t.name===tool)?.inputSchema;
    assert(selected&&allowed.includes(tool)&&schema,'unknown-library-member-or-tool');assert(args&&typeof args==='object'&&!Array.isArray(args)&&Object.keys(args).every(k=>Object.hasOwn(schema.properties,k))&&(schema.required??[]).every(k=>Object.hasOwn(args,k)),'invalid-library-member-arguments');
-   assert(!Object.keys(selected.references??{}).length||['inspect_component','component_status'].includes(tool),'library-component-reference-native-adapter-pending');
+   assert(!Object.keys(selected.references??{}).length||['inspect_component','component_status','read_component_changes','discard_component_changes'].includes(tool),'library-component-reference-update-not-supported');
    const pins=selected.inspection.registrationFiles.map(p=>{assert(fs.realpathSync(p.file)===p.resolvedFile,'library-member-input-path-changed');return {...p,sha256:hash(read(p.file))};});
    const session=path.join(directory,member);assert(!fs.existsSync(session)||fs.realpathSync(session)===session,'library-child-directory-changed');const planFile=path.join(session,'plan.json'),planBytes=tool==='apply_component_changes'?read(planFile):undefined,plan=planBytes?JSON.parse(planBytes):undefined;
    if(plan)assert(plan.digest===args.digest&&Array.isArray(plan.files),'library-member-review-digest-mismatch');

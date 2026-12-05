@@ -67,7 +67,7 @@ are only the non-obvious things.
 ### Environment / setup gotchas
 - **npm workspaces only cover `packages/*`.** `workers/assist/` has its own
   `package.json` and is not installed by the root `npm ci`. `npm run test:worker` and
-  `npm run typecheck:worker` do not need that install: they resolve `tsx` and `tsc`
+  `npm --prefix workers/assist run typecheck` do not need that install: they resolve `tsx` and `tsc`
   from the root `node_modules`, and CI runs them with no separate install. Only the
   Worker's `wrangler` commands (`dev`, `deploy`) need
   `npm --prefix workers/assist install`.

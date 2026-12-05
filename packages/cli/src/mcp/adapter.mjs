@@ -1,3 +1,4 @@
+import {readReferenceEpoch,checkReferenceCapture} from '../roundtrip/reference-capture.mjs';
 import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync, unlinkSync, realpathSync, openSync, closeSync, fstatSync, constants, renameSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
@@ -28,11 +29,11 @@ export const tools = [
   ['discard_component_changes', 'Cancel a pending read and discard an unapplied source-edit proposal. Does not undo Figma edits or cancel uncertain Figma writes.', empty],
 ].map(([name, description, inputSchema]) => ({ name, description, inputSchema }));
 
-export function createAdapter({ profile, root, session, cli }) {
+export function createAdapter({ profile, root, session, cli, references }) {
   profile = realpathSync(profile); root = realpathSync(root); session = path.resolve(session); cli = realpathSync(cli);
   const initialProfile = read(profile), P = JSON.parse(initialProfile), profileHash = hash(initialProfile);
   const stateFile = path.join(session, 'session.json'), pendingFile = path.join(session, 'mcp-operation.json'), reviewedFile = path.join(session, 'mcp-reviewed.json');
-  let child, drain = Promise.resolve();
+  let child, referenceEpoch, drain = Promise.resolve();
   const state = () => json(stateFile), stateHash = () => hash(read(stateFile));
   const check = () => {
     assert(hash(read(profile)) === profileHash, 'registered-profile-changed');
@@ -41,7 +42,7 @@ export function createAdapter({ profile, root, session, cli }) {
   const inputsMatch = s => (s.inputs ?? []).every(g => existsSync(g.file) && hash(bytes(g.file)) === g.sha256);
   const run = (action, extra = []) => {
     const result = new Promise((resolve, reject) => {
-      const args = [cli, 'roundtrip', action, ...(action === 'inspect' ? ['--profile', profile, '--root', root] : action === 'start' ? ['--profile', profile, '--root', root, '--out', session] : ['--session', session]), ...extra];
+      const args = [cli, 'roundtrip', action, ...(action === 'inspect' ? ['--profile', profile, '--root', root] : action === 'start' ? ['--profile', profile, '--root', root, '--out', session, ...(references?['--references',references]:[])] : ['--session', session]), ...extra];
       child = spawn(process.execPath, args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
       let stdout = '', stderr = '', size = 0;
       for (const [stream, output] of [[child.stdout, true], [child.stderr, false]]) stream.on('data', chunk => {
@@ -59,7 +60,7 @@ export function createAdapter({ profile, root, session, cli }) {
     save(pendingFile, op); return handoff(op);
   };
   const program = action => {
-    const s = state(); assert(inputsMatch(s), 'captured-source-changed'); const code = emitSystem(s.bundle, { ...P.figma, action: action === 'read' ? 'read' : s.native ? 'patch' : 'create', ...(action !== 'read' && s.native ? { expected: s.native } : {}), ...(s.sourceUpdate ? {sourceDelta:s.sourceUpdate} : {}) });
+    const s = state(); assert(inputsMatch(s), 'captured-source-changed'); const code = emitSystem(s.bundle, { ...P.figma, referenceEpoch, action: action === 'read' ? 'read' : s.native ? 'patch' : 'create', ...(action !== 'read' && s.native ? { expected: s.native } : {}), ...(s.sourceUpdate ? {sourceDelta:s.sourceUpdate} : {}) });
     return `if (figma.fileKey !== ${JSON.stringify(P.figma.fileKey)}) throw Error('wrong-figma-file');\nconst value = await (async () => {\n${code}\n})();\nreturn {fileKey: figma.fileKey, value};`;
   };
   const pending = () => {
@@ -93,10 +94,12 @@ export function createAdapter({ profile, root, session, cli }) {
     return finish(op, { status: 'recovered-session-ready', recovered: true, note: 'This restores the committed session; it does not perform a new comparison.' });
   };
   return {
-    assertDispatch(op) { check(); assert(op.stateSha256 === stateHash(), 'pending-operation-changed'); assert(inputsMatch(state()), 'captured-source-changed-before-dispatch'); },
+    assertDispatch(op) { check(); referenceEpoch?.verify(); assert(op.stateSha256 === stateHash(), 'pending-operation-changed'); assert(inputsMatch(state()), 'captured-source-changed-before-dispatch'); },
     async cancel() { child?.kill('SIGINT'); await drain; },
     async call(name, args = {}) {
-      check(); const tool = tools.find(t => t.name === name); assert(tool && object(args), 'unknown-tool-or-invalid-arguments');
+      check(); const referenceFile=references??(existsSync(stateFile)?state().reference?.file:undefined);
+      if(referenceFile){referenceEpoch=await readReferenceEpoch(referenceFile,P,root,cli);if(existsSync(stateFile))checkReferenceCapture(state(),session,referenceEpoch);}
+      const tool = tools.find(t => t.name === name); assert(tool && object(args), 'unknown-tool-or-invalid-arguments');
       assert(Object.keys(args).every(k => Object.hasOwn(tool.inputSchema.properties, k)) && (tool.inputSchema.required ?? []).every(k => Object.hasOwn(args, k)), 'invalid-tool-arguments');
       const syncing = name === 'sync_component_from_code';
       if (syncing) { assert(existsSync(stateFile) && state().native, 'prepare-and-accept-component-first'); name = 'prepare_component'; }
@@ -119,7 +122,7 @@ export function createAdapter({ profile, root, session, cli }) {
       if (name !== 'complete_figma_operation') assert(!op || op.phase === 'complete', 'complete-pending-figma-operation-first');
       if (name === 'prepare_component') {
         if (syncing && state().stage === 'ready') await run('refresh');
-        if (!existsSync(stateFile) || state().stage === 'starting') await run('start');
+        if (!existsSync(stateFile) || ['starting','reference-starting'].includes(state().stage)) await run('start');
         assert(state().stage === 'awaiting-figma', 'component-already-started'); return operation('accept', program('write'));
       }
       if (name === 'review_source_changes') return run('review-source');

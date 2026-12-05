@@ -409,6 +409,7 @@ export function loadRepositoryContext(root) {
     ['.', readJson('package.json')],
     ['packages/cli', readJson('packages/cli/package.json')],
     ['packages/schema', readJson('packages/schema/package.json')],
+    ['workers/assist', readJson('workers/assist/package.json')],
     [
       'packages/emitter-web-components',
       readJson('packages/emitter-web-components/package.json'),

@@ -9,7 +9,7 @@ import { canonical, hash, values, sourceComparisons, makePlan } from "./surface.
 import { gapGeometry } from "./gap-geometry.mjs";
 import { profileInspection } from "./profile-inspection.mjs";
 import { capture } from "./capture.mjs";
-import {readReferenceEpoch,checkReferenceCapture} from './reference-capture.mjs';
+import {readReferenceEpoch,checkReferenceCapture,verifyNativeReferences} from './reference-capture.mjs';
 import { emitSystem } from "./figma.mjs";
 import { planWriteback, applyWriteback } from "./writeback.mjs";
 
@@ -76,7 +76,7 @@ export async function runRoundtrip(
       if(existsSync(stateFile)){const previous=json(stateFile);same(previous.reference,reference,'reference-epoch-changed');same(previous.profile,state.profile,'reference-profile-changed');same(previous.root,state.root,'reference-root-changed');}
       state.reference=reference;
       if(action==='start'){state.stage='reference-starting';assert(!existsSync(path.join(dir,'figma.js')),'reference-session-has-native-program');}
-      else {checkReferenceCapture(state,dir,referenceEpoch);assert(action==='status','component-reference-native-adapter-pending');}
+      else {checkReferenceCapture(state,dir,referenceEpoch);assert(['status','read','review','accept','sync','discard'].includes(action),'component-reference-update-not-supported');}
     }
     if (action === "start") saveState(stateFile, state);
     const P = state.profile,
@@ -84,7 +84,7 @@ export async function runRoundtrip(
       bundle = () => state.bundle ?? json(path.join(dir, "bundle.json"));
     const writeProgram = (B, options) => {
       const file = path.join(dir, "figma.js");
-      writeFileSync(file, emitSystem(B, { ...target, ...(state.sourceUpdate ? {sourceDelta:state.sourceUpdate} : {}), ...options }));
+      writeFileSync(file, emitSystem(B, { ...target, referenceEpoch, ...(state.sourceUpdate ? {sourceDelta:state.sourceUpdate} : {}), ...options }));
       return file;
     };
     if (action === "review-source") {
@@ -134,7 +134,7 @@ export async function runRoundtrip(
       action = state.stage === "ready" ? "review" : "accept";
     }
     if (action === "status") {
-      log({ stage: state.stage, session: dir, system: P.system.id, component: P.component.id, ...(state.reference?{status:'component-reference-native-adapter-pending',digest:state.reference.digest}: {}) });
+      log({ stage: state.stage, session: dir, system: P.system.id, component: P.component.id, ...(state.reference?{referenceEpoch:state.reference.digest}: {}) });
       return 0;
     }
     if (action === "read") {
@@ -152,6 +152,7 @@ export async function runRoundtrip(
       const native = snapshot(json(path.resolve(flags.snapshot))),
         B = bundle();
       for (const g of state.inputs) assert.equal(fileHash(g.file), g.sha256, "source changed since capture: " + g.file);
+      if(referenceEpoch)verifyNativeReferences(B,native,referenceEpoch);
       const comparisons = verifyProjection(B, native),
         report = sourceComparisons(B.components[B.root].appearance, comparisons),
         differences = report.filter((c) => c.result === "differs");
@@ -182,7 +183,7 @@ export async function runRoundtrip(
       assert(state.stage === "ready", "accept the pending projection first");
       assert(flags.snapshot, "--snapshot required");
       const native = snapshot(json(path.resolve(flags.snapshot))),
-        plan = planWriteback(bundle(), state.native, native, state.policy);
+        plan = state.reference ? (same(native,state.native,'component-reference-native-changed'),{edits:[]}) : planWriteback(bundle(), state.native, native, state.policy);
       save(path.join(dir, "plan.json"), plan);
       if (!plan.edits.length) {
         log({ status: "unchanged", edits: [] });
@@ -261,8 +262,7 @@ export async function runRoundtrip(
       );
       if(referenceEpoch){
         referenceEpoch.verify();state.inputs=json(path.join(dir,'capture','source-inputs.json'));state.bundle=B;state.stage='reference-captured';
-        checkReferenceCapture(state,dir,referenceEpoch);saveState(stateFile,state);committed=true;
-        log({status:'component-reference-native-adapter-pending',stage:state.stage,session:dir,digest:state.reference.digest,note:'Original nested source captured against its saved child epoch. No native program or parent component was created.'});return 0;
+        checkReferenceCapture(state,dir,referenceEpoch);
       }
       if (action !== "start") {
         const before = bundle().components[B.root].appearance,
@@ -288,7 +288,7 @@ export async function runRoundtrip(
       delete state.captureDirectory;
       const program = path.join(dir, "figma.js");
       const programText = emitSystem(B, {
-        ...target,
+        ...target, referenceEpoch,
         action: state.native ? "patch" : "create",
         ...(state.native ? { expected: state.native } : {}),
       });
