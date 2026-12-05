@@ -3,6 +3,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {canonical,hash} from './surface.mjs';
+import {referenceGroups} from './reference-selection.mjs';
 const sum=bytes=>createHash('sha256').update(bytes).digest('hex');
 const read=file=>{assert.equal(fs.realpathSync(file),file,'reference-path-changed');const fd=fs.openSync(file,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
   try{const s=fs.fstatSync(fd);assert(s.isFile()&&s.size<=64e6,'reference-file-size-or-type');return fs.readFileSync(fd);}finally{fs.closeSync(fd);}};
@@ -12,6 +13,7 @@ const freeze=value=>{if(value&&typeof value==='object'){Object.values(value).for
 export function checkReferenceSession(dir,epoch){assert.equal(path.resolve(dir),path.join(epoch.resolution.directory,epoch.resolution.parent),'reference-refresh-session-changed');assert.equal(fs.realpathSync(dir),path.resolve(dir),'reference-refresh-session-changed');}
 
 export function checkReferencePaintTransition(before,after){
+  assert(!before.variantBindings&&!after.variantBindings,'component-reference-mapped-native-not-supported');
   assert.equal(canonical(before.bindings),canonical(after.bindings),'reference-selection-changed');
   const nonpaint=v=>{const copy=structuredClone(v);for(const p of Object.values(copy.parts??{}))for(const field of ['fill','stroke','color'])delete p.styles[field];return copy;};
   for(const b of Object.values(after.bindings)){const old=before.children[b.member].variants.find(v=>v.key===b.key),next=after.children[b.member].variants.find(v=>v.key===b.key);assert(old&&next,'reference-selected-variant-missing');assert.equal(canonical(nonpaint(old)),canonical(nonpaint(next)),'reference-child-nonpaint-changed');}
@@ -43,8 +45,9 @@ export async function readReferenceEpoch(file,P,root,cli=process.argv[1]){
   if(previous){const prior=previous.state.bundle.references;assert.equal(prior.sourceEpoch?.registrationDigest??prior.registrationDigest,R.sourceEpoch?.registrationDigest??R.registrationDigest,'reference-predecessor-registration');assert.equal(previous.state.reference.digest,prior.digest,'reference-predecessor-binding');assert.equal(hash(previous),R.predecessor,'reference-predecessor-changed');assert.equal(canonical(previous.state.profile),canonical(P),'reference-predecessor-profile');assert.equal(previous.state.root,root,'reference-predecessor-root');checkReferencePaintTransition(previous.state.bundle.references,R);for(const p of previous.artifacts){assert(!pins.has(p.file)||pins.get(p.file)===p.sha256,'reference-predecessor-pin-conflict');pins.set(p.file,p.sha256);}}
   const pinned=file=>{assert(pins.has(file),'reference-input-unpinned');const b=read(file);assert.equal(sum(b),pins.get(file),'reference-input-changed: '+file);return b;};
   const sealed=canonical(R),verify=()=>{assert.equal(canonical(R),sealed,'reference-epoch-mutated');if(R.sourceEpoch)registration();for(const f of pins.keys())pinned(f);};verify();
-  const children=Object.create(null),nativeChildren=Object.create(null);
-  for(const [part,binding]of Object.entries(R.bindings)){
+  const groups=referenceGroups(R,P.appearance.variants),variantChildren=Object.create(null),nativeChildren=Object.create(null);
+  for(const [key,bindings]of Object.entries(groups)){const children=variantChildren[key]=Object.create(null);
+  for(const [part,binding]of Object.entries(bindings)){
     const child=R.children[binding.member];assert(!child.closure.length&&!child.profile.component.behaviorContract,'reference-child-context-not-supported');
     const state=parse(pinned(path.join(R.directory,binding.member,'session.json')));
     nativeChildren[binding.member]={bundle:state.bundle,profile:state.profile,native:state.native};
@@ -57,23 +60,36 @@ export async function readReferenceEpoch(file,P,root,cli=process.argv[1]){
       p.selector=occurrence+p.selector.slice(selector.length);
     }
     const source=path.resolve(root,child.profile.source);pinned(source);
-    children[part]={member:binding.member,selector:occurrence,inputs:binding.inputs,profile,expected:matches[0],assets:captured.assets,variant:child.profile.appearance.variants.find(v=>v.key===binding.key),source,export:child.profile.component.export};
-  }
-  assert(Object.keys(children).length,'reference-empty-epoch');assert.deepEqual(Object.keys(children).sort(),Object.keys(R.bindings).sort(),'reference-witness-incomplete');verify();return {file,previous:freeze(previous),resolution:freeze(R),children:freeze(children),nativeChildren:freeze(nativeChildren),verify};
+    children[part]={member:binding.member,selector:occurrence,inputs:binding.inputs,profile,expected:matches[0],assets:captured.assets,variant:child.profile.appearance.variants.find(v=>v.key===binding.key),source,export:child.profile.component.export,...(binding.textOverride?{textOverride:binding.textOverride,originalProfile:child.profile,html:pinned(path.join(R.directory,binding.member,state.captureDirectory??'capture','preview.html')).toString('utf8')}:{})};
+  }assert(Object.keys(children).length,'reference-empty-epoch');}
+  verify();return {file,previous:freeze(previous),resolution:freeze(R),...(groups['*']?{children:freeze(variantChildren['*'])}:{variantChildren:freeze(variantChildren)}),nativeChildren:freeze(nativeChildren),verify};
 }
 
-export async function sampleReferenceContext(page,epoch,observe){
-  epoch.verify();const occurrences=await page.evaluate(()=>window.__dsInspectReferences());
-  for(const child of Object.values(epoch.children)){
+export async function sampleReferenceContext(page,epoch,observe,key,clock){
+  epoch.verify();const children=epoch.variantChildren?epoch.variantChildren[key]:epoch.children;assert(children,'reference-parent-variant-missing');
+  const occurrences=await page.evaluate(k=>window.__dsInspectReferences(k),key),contexts=Object.create(null);
+  for(const [part,child] of Object.entries(children)){
     await page.evaluate(({selector,profile})=>{
       const roots=document.querySelectorAll(selector);if(roots.length!==1)throw Error('reference-occurrence-root');
       for(const p of Object.values(profile.appearance.parts))for(const n of document.querySelectorAll(p.selector))if(!roots[0].contains(n))throw Error('reference-selector-escaped');
     },child);
+    let expected=child.expected;
+    if(child.textOverride){
+      const independent=await page.context().newPage();try{
+        await independent.clock.setFixedTime(new Date(clock));await independent.setContent(child.html);await independent.addScriptTag({content:'window.__name=(f)=>f;'});
+        await independent.evaluate(async p=>{await document.fonts.load('600 14px '+JSON.stringify(p.family));window.render(p.inputs);},{family:child.originalProfile.capture.font.family,inputs:child.inputs});await independent.waitForTimeout(100);
+        expected=await independent.evaluate(observe,{P:child.originalProfile,variant:child.variant});
+        for(const [id,asset]of Object.entries(expected.assets))assert.equal(canonical(asset),canonical(child.assets[id]),'reference-source-asset-changed');
+        const normalize=v=>{const copy=structuredClone(v);delete copy[child.textOverride].styles.text;delete copy[child.textOverride].styles.width;return copy;};
+        assert.equal(expected.parts[child.textOverride].styles.text,child.inputs.children,'reference-text-not-observed');
+        assert.equal(canonical(normalize(expected.parts)),canonical(normalize(child.expected.parts)),'reference-text-changed-other-fields');contexts[part]={inputs:child.inputs,parts:expected.parts,previewSha256:sum(Buffer.from(child.html))};
+      }finally{await independent.close();}
+    }
     const actual=await page.evaluate(observe,{P:child.profile,variant:child.variant});
-    assert.equal(canonical(actual.parts),canonical(child.expected.parts),'reference-source-context-changed');
+    assert.equal(canonical(actual.parts),canonical(expected.parts),'reference-source-context-changed');
     for(const [id,asset]of Object.entries(actual.assets))assert.equal(canonical(asset),canonical(child.assets[id]),'reference-source-asset-changed');
   }
-  epoch.verify();return {epoch:epoch.resolution.digest,occurrences};
+  epoch.verify();return {epoch:epoch.resolution.digest,occurrences,...(Object.keys(contexts).length?{contexts}:{})};
 }
 
 export function checkReferenceCapture(state,dir,epoch){
@@ -93,6 +109,7 @@ export function checkReferenceCapture(state,dir,epoch){
 }
 
 export function verifyNativeReferences(bundle,native,epoch){
+  assert(!epoch.resolution.variantBindings,'component-reference-mapped-native-not-supported');
   epoch.verify();
   const expected=Object.fromEntries(bundle.components[bundle.root].appearance.variants.map(v=>{
     const found=native.variants.find(n=>n.key===v.key);assert(found,'reference-native-variant-missing');

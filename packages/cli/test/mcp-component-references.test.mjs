@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {hash,canonical} from '../src/roundtrip/surface.mjs';
 import {selectReference,validateReferences,resolveReferences,verifyReferences,saveReferences} from '../src/mcp/component-references.mjs';
+import {referenceSelections,referenceGroups} from '../src/roundtrip/reference-selection.mjs';
 import {createLibraryExecution} from '../src/mcp/library-execution.mjs';
 import {createLibrarySession} from '../src/mcp/library-session.mjs';
 const profile={component:{id:'child'},system:{id:'system'},figma:{fileKey:'authorized',page:'Review'},instances:{},capture:{props:{size:'sm',children:'AB'}},appearance:{
@@ -109,4 +110,20 @@ test('preparation keeps a failed parent on its saved child epoch across reopen a
   assert.deepEqual(calls,['parent','parent']);assert.deepEqual(files,[saved.file,saved.file]);assert(fs.readFileSync(f.dir+'/session.json').equals(childBytes));
   f.save('mcp-operation.json',{phase:'complete',action:'review'});f.save('mcp-dispatch.json',{phase:'result-saved',result:{status:'unchanged'}});assert.equal(w.status().status,'prepared');assert(w.accepted('parent').files.some(p=>p.file===saved.file));
   f.save('capture/preview.html','changed');assert.equal(w.status().members.parent.status,'stale');await w.close();
+});
+
+test('mapped selections follow parent keys and typed aliases; literal text is a separate declared input',()=>{
+  const child=structuredClone(profile);child.appearance.props[0].name='Caption';child.appearance.parts.label={kind:'text',textNode:true,sizing:['hug','hug'],binds:{text:'Caption'}};
+  const parent={capture:{props:{}},appearance:{axes:[{name:'Density',prop:'density',values:[{code:'sm',figma:'Airy'},{code:'md',figma:'Dense'}]}],variants:[{key:'second',axes:{Density:'Dense'},props:{density:'md'}},{key:'first',axes:{Density:'Airy'},props:{density:'sm'}}]}};
+  const r={id:'child',props:{size:'{density}'},text:'Name'},choose=()=>referenceSelections(r,child,parent,selectReference);
+  const selected=choose();assert.deepEqual(Object.keys(selected.variants),['second','first']);assert.equal(selected.variants.second.key,'md');assert.equal(selected.variants.first.key,'sm');assert.equal(selected.variants.first.textOverride,'label');assert.equal(selected.variants.first.inputs.children,'Name');assert.equal(child.capture.props.children,'AB');
+  parent.appearance.variants.reverse();assert.equal(canonical(choose()),canonical(selected));
+  assert.deepEqual(referenceSelections(ref,child,parent,selectReference),{fixed:selectReference(ref,child)});
+  for(const alter of [p=>p.appearance.variants[0].props.density=null,p=>delete p.appearance.variants[0].props.density,p=>p.appearance.variants[0].axes.Density='Dense',p=>p.appearance.axes[0].values.push(p.appearance.axes[0].values[0]),p=>p.appearance.variants.push(p.appearance.variants[0])]){const p=structuredClone(parent);alter(p);assert.throws(()=>referenceSelections(r,child,p,selectReference),/parent-/);}
+  assert.throws(()=>referenceSelections({...r,props:{size:'{missing}'}},child,parent,selectReference),/parent-enum/);
+  assert.throws(()=>referenceSelections({...r,text:null},child,parent,selectReference),/component-reference-text/);
+  assert.throws(()=>referenceSelections({id:'child',props:{size:'sm',children:'Name'}},child,parent,selectReference),/uncaptured-input/);
+  const groups={variantBindings:{first:{a:{}},second:{a:{}}}};assert.equal(referenceGroups(groups,parent.appearance.variants),groups.variantBindings);
+  for(const bad of [{...groups,bindings:{}},{variantBindings:{first:{a:{}}}},{variantBindings:{...groups.variantBindings,extra:{a:{}}}},{variantBindings:{first:{a:{}},second:{b:{}}}}])assert.throws(()=>referenceGroups(bad,parent.appearance.variants),/component-reference-/);
+  for(const alter of [p=>delete p.appearance.parts.label.binds,p=>p.appearance.parts.label.sizing=['fixed','hug'],p=>p.appearance.parts.other=p.appearance.parts.label]){const p=structuredClone(child);alter(p);assert.throws(()=>referenceSelections(r,p,parent,selectReference),/text-shape/);}
 });

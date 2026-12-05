@@ -360,7 +360,7 @@ jobs:
 
       - name: test mui oracle offline falsifications
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: npm run test:mui-oracle-offline
+        run: node --test scripts/mui-oracle-offline.test.mjs
 
       - name: mui oracle offline score (no silent UNSUPPORTED/REFUSED success)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}

@@ -58,7 +58,6 @@
     "visual-truth:check": "node scripts/visual-truth-check.mjs",
     "visual-truth:report:fresh": "node scripts/visual-truth-report.mjs --check",
     "mui:denominator:check": "node scripts/mui-denominator-check.mjs",
-    "test:mui-oracle-offline": "node --test scripts/mui-oracle-offline.test.mjs",
     "generation:atomic:check": "tsx scripts/generate-components-atomic-check.ts",
     "figma:proposal:atomic:check": "tsx scripts/figma-propose-atomic-check.ts",
     "provenance:check": "tsx core/contract-provenance-check.ts",

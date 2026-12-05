@@ -325,6 +325,7 @@ function request(bundle, options) {
   let references;
   if (bundle.references) {
     assert(epoch && canonical(epoch.resolution) === canonical(bundle.references), 'component-reference-native-epoch-required'); epoch.verify();
+    assert(!epoch.resolution.variantBindings,'component-reference-mapped-native-not-supported');
     assert.equal(bundle.root, epoch.resolution.parent, 'component-reference-parent');
     assert(!authoredBehavior(parent),'component-reference-parent-behavior-not-supported');
     const children = epoch.nativeChildren;
