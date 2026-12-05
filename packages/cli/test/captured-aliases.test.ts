@@ -6,6 +6,7 @@ import { applyCapturedAliasTrees } from '../../../core/captured-aliases.js';
 import { flattenTokens, type TokenTreeInput } from '../../../core/tokens.js';
 import { applyLinkedScope } from '../../../playground/src/engine/linked-scope.js';
 import { emitTokensCss, tokensCssLayers } from '../../../core/emit-tokens-css.js';
+import {scalarIdentityView,originalScalarNames} from '../../../core/captured-scalar-identity.js';
 
 const value = {r: Math.fround(37/255), g: Math.fround(99/255), b: Math.fround(235/255), a: 1};
 const primitive = {id:'p', name:'custom/blue', collectionId:'primitives', modeId:'p-light', modeName:'Light', resolvedType:'COLOR', value, selectedValue:value};
@@ -28,6 +29,47 @@ function scalarDump(type = 'dimension'): any {
     ...(type==='number'?{text:{fontWeightVar:c.name,fontWeight:value}}:{bound:{width:c.name},fixedSize:{width:value}}),variableConsumers:{nc:c}}]}};
 }
 const scalarNode=(d:any)=>d.Scalar.variants[0];
+const identityConvention=['captured-scalar-identity-paths'];
+function duplicateScalars():any {
+  const d=scalarDump(),first=scalarNode(d),second=structuredClone(first),c=second.variableConsumers.nc;
+  c.selectedValue.id+='2';for(const r of c.aliasChain){r.id+='2';if(typeof r.selectedValue==='object')r.selectedValue.id+='2';}
+  second.variableConsumers={nc2:c};first.children=[second];return d;
+}
+test('opt-in scalar identity paths preserve separate native aliases and original names',()=>{
+  const d=duplicateScalars(),before=JSON.stringify(d);assert.equal(scalarIdentityView(d).dump,d);
+  assert.throws(()=>capturedTokensFromDump(d),/name identity conflict/);
+  const view=scalarIdentityView(d,identityConvention),layer=capturedTokensFromDump(view.dump)!;
+  assert.equal(layer.count,6);assert.equal(layer.skipped.length,0);assert.equal(view.names.length,6);
+  assert.equal(JSON.stringify(d),before);assert.deepEqual(scalarIdentityView(d,identityConvention),view);
+  const entries=new Map(layer.entries.map(e=>[e.source!.variableId,e]));
+  for(const suffix of ['', '2']){
+    assert.equal(entries.get('nc'+suffix)!.reference,'{'+entries.get('ns'+suffix)!.path+'}');
+    assert.equal(entries.get('ns'+suffix)!.reference,'{'+entries.get('np'+suffix)!.path+'}');
+    assert.equal(entries.get('np'+suffix)!.value,'20px');
+  }
+  assert.notEqual(entries.get('nc')!.path,entries.get('nc2')!.path);
+  const tree=originalScalarNames(layer,view.names)!.tree,leaves=[...flattenTokens(tree).values()];
+  for(const n of view.names)assert(leaves.some(e=>{const s=e.extensions?.['ds-contracts-source'] as any;return s?.variableId===n.id&&s.originalName===n.name;}));
+  assert(!JSON.stringify(layer.tree).includes('originalName'));
+  for(const field of ['collectionId','modeId','modeName']){const changed=structuredClone(layer);(changed.entries[0].source as any)[field]='foreign';assert.throws(()=>originalScalarNames(changed,view.names),/allocated-row/);}
+  const wrongPath=structuredClone(layer);wrongPath.entries[0].path='unrelated';assert.throws(()=>originalScalarNames(wrongPath,view.names),/allocated-row/);
+  const reversed=duplicateScalars(),root=scalarNode(reversed),child=root.children[0];delete root.children;child.children=[root];reversed.Scalar.variants=[child];
+  assert.deepEqual(scalarIdentityView(reversed,identityConvention).names,view.names);
+});
+test('identity allocation retains conflicting-context and observed-unit refusals',()=>{
+  for(const mutate of [
+    (d:any)=>{const root=scalarNode(d);root.children.push({...structuredClone(root),children:[],variableConsumers:{nc:{...structuredClone(root.variableConsumers.nc),modeId:'other'}}});},
+    (d:any)=>{const root=scalarNode(d);root.variableConsumers.nc2=structuredClone(root.children[0].variableConsumers.nc2);},
+    (d:any)=>scalarNode(d).children.push({bound:{width:'numeric/component'},fixedSize:{width:20}}),
+    (d:any)=>{d._variables['numeric/semantic'].value=21;},
+    (d:any)=>{scalarNode(d).fixedSize.width=21;},
+    (d:any)=>{scalarNode(d).text={fontWeightVar:'numeric/component',fontWeight:20};},
+    (d:any)=>{scalarNode(d).variableConsumers.nc.aliasChain.pop();},
+    (d:any)=>{const n=scalarIdentityView(d,identityConvention).names[0];d._variables[n.allocatedName]={type:'FLOAT',value:20};},
+  ]){const d=duplicateScalars();mutate(d);assert.throws(()=>capturedTokensFromDump(scalarIdentityView(d,identityConvention).dump),/captured-scalar/);}
+  const d=dump(),second=structuredClone(node(d));second.variableConsumers={c2:{...second.variableConsumers.c,selectedValue:{type:'VARIABLE_ALIAS',id:'s2'},aliasChain:second.variableConsumers.c.aliasChain.map((r:any)=>({...r,id:r.id+'2',selectedValue:r.selectedValue.type?{type:'VARIABLE_ALIAS',id:r.selectedValue.id+'2'}:r.selectedValue}))}};node(d).children=[second];
+  assert.throws(()=>scalarIdentityView(d,identityConvention),/numeric-alias-context/);
+});
 
 test('numeric alias graphs retain observed units through linked CSS without mutating their capture', () => {
   for(const type of ['dimension','number']) {
@@ -130,6 +172,22 @@ test('real token composition replaces same-color demo aliases across all layers 
     server:{middlewareMode:true,hmr:false,ws:false,watch:null,fs:{allow:[root]}},optimizeDeps:{noDiscovery:true,include:[]}});
   try {
     const source=await server.ssrLoadModule('/src/engine/token-source.ts');
+    const unrelated={$value:'9px',$type:'dimension',$extensions:{'ds-contracts-source':{variableId:'np',collectionId:'other-file',modeId:'other-mode',modeName:'Other',scope:'selected-mode',tier:'unspecified'}}};
+    assert.equal(source.applyUserTokens(JSON.stringify({unrelated})).ok,true);
+    const engine=await server.ssrLoadModule('/src/engine/headless-figma-to-react.ts'),numeric=duplicateScalars();
+    numeric._provenance={fileKey:'numeric-file'};Object.assign(numeric.Scalar,{nodeId:'1:1',type:'COMPONENT',propertyDefinitions:{}});Object.assign(numeric.Scalar.variants[0],{nodeId:'1:1',variantProperties:{}});
+    const root=scalarNode(numeric),child=root.children[0];child.type='FRAME';child.name='Nested';child.nodeId='1:2';
+    for(const n of [root,child]){n.bbox={width:20,height:20};n.fixedSize={width:20,height:20};}
+    assert.throws(()=>engine.figmaDumpToLibraryRequest(numeric),/name identity conflict/);
+    const imported=engine.figmaDumpToLibraryRequest(numeric,'json',{conventions:identityConvention});
+    assert.equal(imported.skipped.length,0);assert.equal(imported.request.contracts.length,1);
+    const returned=flattenTokens(imported.request.tokens.semantic);assert.deepEqual(returned.get('unrelated')!.extensions,unrelated.$extensions);
+    const nativeLeaves=[...returned.values()].filter(e=>(e.extensions?.['ds-contracts-source'] as any)?.collectionId!=='other-file'&&e.extensions?.['ds-contracts-source']);
+    assert.equal(nativeLeaves.length,6);assert(nativeLeaves.every(e=>(e.extensions!['ds-contracts-source'] as any).originalName));
+    const anatomy=imported.request.contracts[0].anatomy.root;
+    for(const [part,id] of [[anatomy,'nc'],[anatomy.parts?.Nested,'nc2']] as const){assert(part);const ref=part.tokens?.width;assert.match(ref,/^\{.+\}$/);assert.equal((returned.get(ref.slice(1,-1))!.extensions!['ds-contracts-source'] as any).variableId,id);}
+    assert.equal(imported.notes.filter((n:string)=>n.startsWith('Native variable ')).length,6);
+    source.setMintedTokens(null);source.setCapturedTokens(null);source.resetToRepoTokens();
     source.setCapturedTokens(capturedTokensFromDump(dump()));
     const active=source.activeTokens();
     assert.equal(flattenTokens(active.tree.semantic).get('brand.accent.600')!.value,'{custom.blue}');

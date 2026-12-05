@@ -15,7 +15,7 @@ export interface CapturedTokenEntry {
   type: string;
   /** Verified original source alias; value remains its captured CSS literal. */
   reference?: string;
-  source?: { variableId: string; collectionId: string; modeId: string; modeName: string; scope: string; tier: string };
+  source?: { variableId: string; collectionId: string; modeId: string; modeName: string; scope: string; tier: string; originalName?: string };
   lineage?: TokenLineage;
   /** Per-mode CSS-value spellings, keyed by MODE NAME (dump v1.6) — present
    *  only when the variable's collection is multi-mode and the mode value

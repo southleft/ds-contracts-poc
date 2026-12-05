@@ -143,7 +143,7 @@ After a contract edit, a canvas amend, or a recovery dump, run:
 
 ```bash
 npm run maintain          # token-free; every one of its steps is also a fast- or full-lane step
-npm run extract:figma:visual:catalog   # catalog visual-parity; needs FIGMA_TOKEN and the Figma PNG cache
+npm run extract:figma:visual -- --summary button badge checkbox switch heading   # catalog visual-parity; needs FIGMA_TOKEN and the Figma PNG cache
 ```
 
 `maintain` is the adopter gate and needs nothing but the clone; `npm run

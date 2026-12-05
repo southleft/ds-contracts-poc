@@ -87,6 +87,14 @@ unsupported fields refuse. Token tiers and interaction behavior remain supplied 
 Malformed retained Button behavior metadata refuses the import before selecting or
 packaging another component from the capture.
 
+For headless imports of separate numeric alias graphs that share canvas names,
+`captured-scalar-identity-paths` allocates distinct paths from their native IDs.
+Exact bound fields and alias targets keep those identities; original names remain
+in returned token provenance. This requires consistent observed numeric values and
+selected contexts. Ambiguous consumers, conflicting modes or values still refuse.
+It does not merge variables by name, value or historical source lineage, create
+shared Figma ownership, or grant source writeback.
+
 For a self-contained captured family, add `captured-family-contract-scope` to the
 profile's `conventions`. Contract names and dependencies then resolve within that
 capture, without bundled examples or earlier workspace imports. Existing token

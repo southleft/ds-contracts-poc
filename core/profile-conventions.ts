@@ -337,6 +337,9 @@
  * or claim public names. Token fallback and icon assets remain available. */
 /** native-captured-mode-name (prepared React to Figma): retain the consistent
  * captured mode label on allocated aliases. Value resolution stays explicit. */
+/** captured-scalar-identity-paths (headless Figma to React): allocate separate paths
+ * for same-name numeric alias identities, retaining exact consumers and graphs.
+ * Conflicting contexts still refuse; canvas names remain in token provenance. */
 export const CONVENTIONS = [
   'absolute-box-from-size-and-margins',
   'absolute-in-containing-block',
@@ -348,6 +351,7 @@ export const CONVENTIONS = [
   'bound-visibility-override-is-property',
   'capture-marked-subject',
   'captured-family-contract-scope',
+  'captured-scalar-identity-paths',
   'centered-text-keeps-drawn-width',
   'closed-select-draws-selected-label',
   'container-part-availability-by-path',
