@@ -100,7 +100,7 @@ test('missing success receipt refuses and incomplete dispatch cannot be adopted'
   const journal = path.join(f.directory, '.execution.json'), state = JSON.parse(fs.readFileSync(journal)); delete state.members.a.receipt; f.write(journal, state);
   assert.throws(() => w.status(), /receipt-missing/);
   state.members.a.status = 'running'; f.write(journal, state);
-  const file = path.join(f.directory, 'a/mcp-dispatch.json'), dispatch = JSON.parse(fs.readFileSync(file)); dispatch.result.value = { board: 'different' }; f.write(file, dispatch);
+  const file = path.join(f.directory,'a',fs.readdirSync(path.join(f.directory,'a')).find(n=>n.startsWith('.acceptance-'))), proof=JSON.parse(fs.readFileSync(file)); proof.dispatch.result.value={board:'different'};f.write(file,proof);
   assert.match((await w.advance({ retry: 'a' })).error, /acceptance-incomplete/); assert.deepEqual(f.calls, ['a']);
 });
 test('failed cleanup retains the child lease and blocks every following member across reopen', async t => {
@@ -175,7 +175,7 @@ for(const interruption of ['cancel','late-input'])test('actual child sync saves 
  const reopened=createLibrarySession(config,registration,async()=>{throw Error('must recover saved result without connecting');});await assert.rejects(reopened.call('library_component',{member:'member',tool:'read_component_changes',arguments:{}}),/sync-incomplete/);assert.equal((await reopened.call('library_component',{member:'member',tool:'component_status',arguments:{}})).result.stage,'awaiting-figma');const result=await reopened.call('sync_library',{...args,retry:'member'});assert.equal(result.status,'synchronized');assert.equal(writes,2);await reopened.close();
 });
 test('external prerequisite receipt changes refuse before advancing its dependent',async t=>{
- const f=fixture(t),s=shared(f);await prepareAll(f);f.write(path.join(f.root,'b.tsx'),'changed');const w=s.make();assert.throws(()=>w.review(123),/invalid-library-sync/);const r=w.review('child-change');assert.deepEqual(r.order,['b']);assert.deepEqual(r.externalDependencies.b,['a']);f.write(path.join(f.directory,'a/mcp-operation.json'),{});await assert.rejects(w.advance(r),/prerequisite-changed/);assert.equal(f.calls.length,3);
+ const f=fixture(t),s=shared(f);await prepareAll(f);f.write(path.join(f.root,'b.tsx'),'changed');const w=s.make();assert.throws(()=>w.review(123),/invalid-library-sync/);const r=w.review('child-change');assert.deepEqual(r.order,['b']);assert.deepEqual(r.externalDependencies.b,['a']);f.write(path.join(f.directory,'a',fs.readdirSync(path.join(f.directory,'a')).find(n=>n.startsWith('.acceptance-'))),{});await assert.rejects(w.advance(r),/prerequisite-changed/);assert.equal(f.calls.length,3);
 });
 test('a byte-stable but stale outside prerequisite cannot qualify a dependent-only epoch',async t=>{
  const f=fixture(t),s=shared(f);await prepareAll(f);const a=path.join(f.root,'a.tsx');f.write(a,'edited');await f.createChild({...f.config,session:path.join(f.directory,'a'),profile:path.join(f.directory,'a.json')}).call();f.write(a,'a');f.write(path.join(f.root,'b.tsx'),'edited');const w=s.make();assert.throws(()=>w.review('dependent-only'),/child-inputs-changed/);assert.equal(f.calls.length,4);
@@ -186,4 +186,12 @@ test('pending member read refuses epoch admission and stays recoverable through 
 });
 test('known unsupported source edits refuse before accepting an immutable epoch',async t=>{
  const f=fixture(t),s=shared(f);delete f.members[0].profile.tokens.own;f.write(path.join(f.directory,'a.json'),f.members[0].profile);await prepareAll(f);f.write(path.join(f.root,'a.tsx'),'unsupported code edit');const w=s.make();assert.throws(()=>w.review('code-edit'),/unsupported-source-edit/);assert(!fs.existsSync(path.join(f.directory,'.sync.json')));assert.equal(w.incomplete(),false);assert.equal(f.calls.length,3);
+});
+
+test('unchanged reads preserve immutable acceptance across reopen; changed evidence still blocks dependents',async t=>{
+ const f=fixture(t),w=f.make();await w.advance();const before=w.accepted('a'),proof=before.files.find(p=>path.basename(p.file).startsWith('.acceptance-')).file;
+ for(const file of ['mcp-operation.json','mcp-dispatch.json'])f.write(path.join(f.directory,'a',file),{action:'review',phase:'complete'});
+ await w.close();const reopened=f.make();assert.equal(reopened.status().members.a.status,'succeeded');assert.deepEqual(reopened.accepted('a'),before);assert.equal((await reopened.advance()).advanced,'b');assert.deepEqual(f.calls,['a','b']);
+ const bytes=fs.readFileSync(proof);f.write(proof,'{}');assert.equal(reopened.status().members.a.status,'stale');fs.writeFileSync(proof,bytes);assert.equal(reopened.status().members.a.status,'succeeded');
+ const file=path.join(f.directory,'a/session.json'),state=JSON.parse(fs.readFileSync(file));state.native.board='changed';f.write(file,state);assert.equal(reopened.status().members.a.status,'stale');await reopened.close();
 });

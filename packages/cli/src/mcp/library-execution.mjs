@@ -50,14 +50,19 @@ export function createLibraryExecution(config, registration, createChild, acquir
     }
     return { status: Object.values(values).every(v => v.status === 'succeeded') ? 'prepared' : 'partial', members: values, receipt: journal, snapshot: 'Saved source/native session receipts; later canvas edits are not checked by this status.' };
   };
-  const receipt = (id, session) => {
-    const s = json(path.join(session, 'session.json')), op = json(path.join(session, 'mcp-operation.json')), dispatch = json(path.join(session, 'mcp-dispatch.json'));
+  const receipt = (id, session, seal = false) => {
+    // Reads replace the working transcript, not the acceptance proof for these exact state bytes.
+    const stateFile=path.join(session,'session.json'),stateBytes=read(stateFile),s=JSON.parse(stateBytes),proofFile=path.join(session,'.acceptance-'+hash(stateBytes)+'.json');
+    const sealed=fs.existsSync(proofFile),proof=sealed?json(proofFile):{operation:json(path.join(session,'mcp-operation.json')),dispatch:json(path.join(session,'mcp-dispatch.json'))},op=proof.operation,dispatch=proof.dispatch;
     assert(s.stage === 'ready' && s.root === config.root && canonical(s.profile) === canonical(member(id).profile) && s.native?.board, 'library-child-not-ready');
     const unchanged = value => Object.fromEntries(Object.entries(value).filter(([key]) => !['stage', 'native', 'policy', 'sourceUpdate'].includes(key)));
     assert(op.before && canonical(unchanged(s)) === canonical(unchanged(op.before)), 'library-child-session-continuity');
     const v = dispatch.result?.value, snapshot = v?.result?.snapshot ?? v?.result?.after ?? v?.result ?? v?.snapshot ?? v?.after ?? v;
     assert(op.phase === 'complete' && op.action === 'accept' && op.profileHash === hash(read(path.join(directory, id + '.json'))) && op.fileKey === member(id).profile.figma.fileKey && canonical(op.native) === canonical(s.native) && dispatch.phase === 'result-saved' && !dispatch.cancelled && !dispatch.cancelledIntent && canonical(snapshot) === canonical(s.native) && dispatch.operationId === op.operationId && dispatch.result?.fileKey === op.fileKey && dispatch.codeSha256 === op.codeSha256 && op.codeSha256 === hash(op.code), 'library-child-acceptance-incomplete');
-    const files = ['session.json', 'mcp-operation.json', 'mcp-dispatch.json'].map(f => path.join(session, f));
+    if(seal&&!sealed){
+      const temporary=proofFile+'.'+randomUUID();try{fs.writeFileSync(temporary,canonical(proof),{flag:'wx',mode:0o600});assert(fs.realpathSync(session)===session,'library-child-path-changed');fs.linkSync(temporary,proofFile);}finally{fs.rmSync(temporary,{force:true});}
+    }
+    const files = sealed||seal?[stateFile,proofFile,path.join(directory,id+'.json')]:['session.json', 'mcp-operation.json', 'mcp-dispatch.json'].map(f => path.join(session, f));
     if(Object.keys(member(id).references??{}).length){
       const current=resolveReferences({root:config.root,directory,registration:initial,memberId:id,runtime,accepted:key=>receipt(key,path.join(directory,key))}),file=path.join(directory,'.references-'+id+'-'+current.digest+'.json');
       assert(s.reference?.file===file&&s.reference.digest===current.digest&&canonical(s.bundle?.references)===canonical(current)&&canonical(json(file))===canonical(current),'library-child-reference-changed');files.push(file);
@@ -108,7 +113,7 @@ export function createLibraryExecution(config, registration, createChild, acquir
         let current=false; if(options.sync)try{receipt(id,session);current=true;}catch{/* A stale ready session must refresh through the existing sync path. */}
         if(options.sync?!current:!(fs.existsSync(stateFile) && json(stateFile).stage === 'ready' && json(path.join(session, 'mcp-operation.json')).phase === 'complete')) await child.call(options.sync?'sync_component_from_code':'prepare_component', {});
         guard(); options.check?.(); checkReferences(); assert(epoch === started, 'library-operation-cancelled');
-        state.members[id].receipt = receipt(id, session); await child.close(); childClosed = true;
+        state.members[id].receipt = receipt(id, session, true); await child.close(); childClosed = true;
         guard(); checkReferences(); assert(epoch === started, 'library-operation-cancelled'); state.members[id].status = 'succeeded';
         state.members[id].attempts.at(-1).status = 'succeeded'; persist(state);
         return { ...status(state), advanced: id };

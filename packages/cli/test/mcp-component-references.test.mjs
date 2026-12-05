@@ -106,5 +106,7 @@ test('preparation keeps a failed parent on its saved child epoch across reopen a
   assert.equal((await w.advance()).members.parent.status,'failed');const saved=JSON.parse(fs.readFileSync(f.args.directory+'/.execution.json')).members.parent.reference;await w.close();
   w=make();f.save('capture/preview.html','changed');assert.equal((await w.advance({retry:'parent'})).members.parent.status,'failed');assert.deepEqual(calls,['parent']);
   f.save('capture/preview.html','<html>captured source</html>');fail=false;const final=await w.advance({retry:'parent'});assert.equal(final.status,'prepared',JSON.stringify(final));
-  assert.deepEqual(calls,['parent','parent']);assert.deepEqual(files,[saved.file,saved.file]);assert(fs.readFileSync(f.dir+'/session.json').equals(childBytes));f.save('capture/preview.html','changed');assert.equal(w.status().members.parent.status,'stale');await w.close();
+  assert.deepEqual(calls,['parent','parent']);assert.deepEqual(files,[saved.file,saved.file]);assert(fs.readFileSync(f.dir+'/session.json').equals(childBytes));
+  f.save('mcp-operation.json',{phase:'complete',action:'review'});f.save('mcp-dispatch.json',{phase:'result-saved',result:{status:'unchanged'}});assert.equal(w.status().status,'prepared');assert(w.accepted('parent').files.some(p=>p.file===saved.file));
+  f.save('capture/preview.html','changed');assert.equal(w.status().members.parent.status,'stale');await w.close();
 });
