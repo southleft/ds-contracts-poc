@@ -1,3 +1,4 @@
+import {checkReferencePaintTransition} from '../src/roundtrip/reference-capture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -16,6 +17,7 @@ for(const standalone of [false,true])test('fixed references preserve ownership a
   figma.variables.createVariableCollection=name=>{const c=collectionCreate(name);c.defaultModeId=c.modes[0].modeId;c.variableIds=[];c.remove=()=>collections.splice(collections.indexOf(c),1);return c;};
   figma.variables.createVariable=(name,c,type)=>{const v=variableCreate(name,c,type);c.variableIds.push(v.id);return v;};
   figma.listAvailableFontsAsync=async()=>[{fontName:{family:'Inter',style:'Regular'}}];
+  const bindPaint=figma.variables.setBoundVariableForPaint;figma.variables.setBoundVariableForPaint=(paint,field,variable)=>{const bound=bindPaint(paint,field,variable);Object.defineProperty(bound,field,{enumerable:true,get:()=>variable.resolveForConsumer().value});return bound;};
   const context=vm.createContext({figma}),run=code=>vm.runInContext('(async()=>{'+code+'})()',context);
   const target={fileKey:'fixture',page:'Page 1',prefix:'Child',x:0,y:0},native=(await run(emitSystem(child,target))).snapshot;
   const original=JSON.stringify(await run(emitSystem(child,{...target,action:'read'}))),selected=native.variants[0],main=root.findOne(n=>n.id===selected.id);
@@ -50,10 +52,32 @@ for(const standalone of [false,true])test('fixed references preserve ownership a
   set.appendChild(first);await assert.rejects(read(),/ordered-subtree-changed/);set.insertChild(0,first);
   await read();assert(checks>0);
   await assert.rejects(run(emitSystem(parent,{...options,action:'patch',expected:result.snapshot})),/update-not-supported/);
+  await assert.rejects(run(emitSystem(parent,{...options,referenceRefresh:true,action:'patch',expected:result.snapshot})),/update-not-supported/);
   const baseline=JSON.stringify(await run(emitSystem(child,{...target,action:'read'})));
   const create=main.createInstance;main.createInstance=()=>{throw Error('injected instance failure');};
   await assert.rejects(run(emitSystem(parent,{...options,prefix:'Failed parent'})),/injected instance failure/);main.createInstance=create;
   assert(!figma.currentPage.children.some(n=>n.name==='Failed parent'));
   assert.equal(JSON.stringify(await run(emitSystem(child,{...target,action:'read'}))),baseline);
   assert.equal((await run(emitSystem(parent,{...options,prefix:'Failed parent'}))).status,'created');
+  const changed=structuredClone(parent);changed.system.tokens.primitive.value='#abcdef';changed.components.parent.appearance.parts.root.styles.fill.base.value='#abcdef';seal(changed);
+  const transitionOptions={...options,referenceEpoch:{...referenceEpoch,previous:{state:{native:result.snapshot}}}};
+  const patch=()=>run(emitSystem(changed,{...transitionOptions,action:'patch',expected:result.snapshot}));
+  const updated=await patch();assert.equal(updated.status,'patched');assert.equal(updated.after.variants[0].parts.root.styles.fill,'#abcdef');assert.equal(updated.after.variants[0].parts.first.styles.fill,'#123456');assert.equal((await patch()).status,'unchanged');
+  const inverse={...options,referenceEpoch:{...referenceEpoch,previous:{state:{native:updated.after}}},action:'patch',expected:updated.after};assert.equal((await run(emitSystem(parent,inverse))).status,'patched');assert.equal(JSON.stringify(await read()),JSON.stringify(result.snapshot));
+  const variablesById=new Map((await figma.variables.getLocalVariablesAsync()).map(v=>[v.id,v])),fault=variablesById.get(Object.values(result.snapshot.tokens)[1].id),setValue=fault.setValueForMode;let fail=true;
+  fault.setValueForMode=function(...args){if(fail){fail=false;throw Error('injected parent write fault');}return setValue.apply(this,args);};await assert.rejects(patch(),/injected parent write fault/);fault.setValueForMode=setValue;
+  assert.equal(JSON.stringify(await read()),JSON.stringify(result.snapshot));assert.equal(JSON.stringify(await run(emitSystem(child,{...target,action:'read'}))),original);assert.equal((await patch()).status,'patched');await run(emitSystem(parent,inverse));
+  // Model live variable inheritance: the fixture's instance paint copy is otherwise static.
+  for(const instance of instances)for(const n of [instance,...instance.findAll()]){let raw=n.fills;Object.defineProperty(n,'fills',{configurable:true,get(){return raw.map(p=>({...p,color:variablesById.get(p.boundVariables?.color?.id)?.resolveForConsumer().value??p.color}));},set(p){raw=p;}});}
+  const nextChild=structuredClone(child);nextChild.system.tokens.primitive.value='#abcdef';nextChild.components[nextChild.root].appearance.parts.root.styles.fill.base.value='#abcdef';seal(nextChild);
+  const childPatch=await run(emitSystem(nextChild,{...target,action:'patch',expected:native}));assert.equal(childPatch.status,'patched');
+  const oldReference={bindings:parent.references.bindings,children:{[child.root]:{variants:native.variants}}},newReference={...oldReference,children:{[child.root]:{variants:childPatch.after.variants}}};checkReferencePaintTransition(oldReference,newReference);
+  const typography=structuredClone(newReference),nested=Object.values(typography.children[child.root].variants[0].parts).find(p=>p.styles['font-size']);nested.styles['font-size']+=1;assert.throws(()=>checkReferencePaintTransition(oldReference,typography),/child-nonpaint-changed/);
+  const nextParent=structuredClone(parent);nextParent.components.parent.requires=[{id:nextChild.root,revision:nextChild.components[nextChild.root].revision}];for(const key of ['first','second'])nextParent.components.parent.appearance.parts[key].styles.fill.base.value='#abcdef';seal(nextParent);
+  const nextEpoch={...referenceEpoch,previous:{state:{native:result.snapshot}},nativeChildren:{[nextChild.root]:{bundle:nextChild,profile:{figma:target},native:childPatch.after}}},nextOptions={...options,referenceEpoch:nextEpoch,action:'patch',expected:result.snapshot};
+  const bad=structuredClone(result.snapshot);bad.variants[0].parts.first.styles.width+=1;await assert.rejects(run(emitSystem(nextParent,{...nextOptions,expected:bad,referenceEpoch:{...nextEpoch,previous:{state:{native:bad}}}})),/reference-refresh-nonpaint/);
+  const opacity=set.opacity;set.opacity=.5;const currentRead=()=>run(emitSystem(nextParent,{...nextOptions,action:'read'})),drifted=JSON.stringify(await currentRead());assert.deepEqual(JSON.parse(JSON.stringify(await run(emitSystem(nextParent,nextOptions)))),{status:'refused-before-write',reason:'native-revision-conflict',created:0});assert.equal(JSON.stringify(await currentRead()),drifted);set.opacity=opacity;
+  const reconciled=await run(emitSystem(nextParent,nextOptions));assert.equal(reconciled.status,'patched');assert.equal(reconciled.after.variants[0].parts.first.styles.fill,'#abcdef');assert.equal(reconciled.after.variants[0].parts.root.styles.fill,'#123456');assert.equal(JSON.stringify(reconciled.after.references),JSON.stringify(result.snapshot.references));
+  assert.equal((await run(emitSystem(nextParent,nextOptions))).status,'unchanged');assert.equal(JSON.stringify(await run(emitSystem(nextChild,{...target,action:'read'}))),JSON.stringify(childPatch.after));
+
 });

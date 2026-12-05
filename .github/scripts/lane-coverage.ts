@@ -670,7 +670,7 @@ for (const [name, reason] of Object.entries(EXCLUDED)) {
 // Every present Node-style test file (tracked or not-yet-added) must be
 // reachable from a test/coverage
 // script that a workflow invokes. This follows npm-run indirection across
-// prefixed manifests, so `npm run test:cli` cannot hide an incomplete package
+// prefixed manifests, so a root alias cannot hide an incomplete package
 // test script behind a green root alias.
 const testCommands: Array<{ dir: string; command: string; label: string }> = [];
 const visitedTestScripts = new Set<string>();

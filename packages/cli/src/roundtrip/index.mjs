@@ -1,3 +1,4 @@
+import {refreshReference} from './reference-refresh.mjs';
 import { reviewSource, applySourceReview } from "./source-update.mjs";
 import { fileHash } from "./files.mjs";
 import { read, json, save, saveState, policy, acquireLock } from "./session.mjs";
@@ -39,7 +40,7 @@ export async function runRoundtrip(
   const dir = path.resolve(flags.session ?? flags.out ?? "");
   assert(flags.session || flags.out, "--session or --out required");
   const stateFile = path.join(dir, "session.json");
-  assert(!flags.references||action==='start','references are accepted only at start');
+  assert(!flags.references||['start','refresh'].includes(action),'references are accepted only at start or approved refresh');
   if (action === "start") {
     assert(flags.profile, "--profile required");
     const previous = existsSync(stateFile) ? json(stateFile) : null;
@@ -69,9 +70,10 @@ export async function runRoundtrip(
         : json(stateFile);
     let referenceEpoch;
     if(action!=='start')assert(Boolean(state.reference)===Boolean(state.bundle?.references||state.stage?.startsWith('reference-')),'reference-session-marker-changed');
-    const referenceFile=action==='start'?flags.references:state.reference?.file;
+    const referenceFile=flags.references??state.reference?.file;
     if(referenceFile){
       referenceEpoch=await readReferenceEpoch(referenceFile,state.profile,state.root,cli);
+      if(action==='refresh'&&flags.references){log(await refreshReference(dir,state,referenceEpoch,captureSource,reader??(await import(new URL('./storybook-reader.js',import.meta.url).href))));return 0;}
       const reference={file:path.resolve(referenceFile),digest:referenceEpoch.resolution.digest};
       if(existsSync(stateFile)){const previous=json(stateFile);same(previous.reference,reference,'reference-epoch-changed');same(previous.profile,state.profile,'reference-profile-changed');same(previous.root,state.root,'reference-root-changed');}
       state.reference=reference;

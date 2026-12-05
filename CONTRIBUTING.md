@@ -111,7 +111,7 @@ real three-way drift and should block. CI excludes `parity` by name for the same
 reason (`.github/scripts/lane-coverage.ts` carries the exclusion and its
 justification, so the exclusion itself cannot rot silently).
 
-Depending on what you touched, also: `npm run plugin:check` (the plugin engine against the mocked canvas), `npm run core:browser-check` (the engine stays browser-safe), `npm run verify:package`, `npm run test:cli`.
+Depending on what you touched, also: `npm run plugin:check` (the plugin engine against the mocked canvas), `npm run core:browser-check` (the engine stays browser-safe), `npm run verify:package`, `npm --prefix packages/cli run test`.
 
 **Worker (`workers/assist/`).** It is outside the npm workspaces and has its own
 `package.json`. `npm --prefix workers/assist run test` and `npm --prefix workers/assist run typecheck` run from the root
