@@ -127,6 +127,9 @@ instances. These declared examples are not a guarantee for arbitrary components.
 ## Start from Figma
 
 Ask **“Generate a checked React package from this component for my project.”**
+Use the link to a local component set or a standalone main component, not a placed
+instance or one variant inside a set. For a prepared library member, ask the assistant
+to generate from that member's saved native root; real component dependencies are captured.
 The assistant calls `generate_component_from_figma` with the component URL's file/node,
 a new operation name, package name, reviewed import conventions and exact font/license
 files and hashes inside the configured project. This needs no source registration.

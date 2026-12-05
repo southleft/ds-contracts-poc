@@ -492,6 +492,12 @@ readers of shared files. Preparation receipts are historical and become stale af
 member operations; they are not refreshed by a member sync. Use member status and a
 fresh read for current state. Failed cleanup blocks further member calls.
 
+For a member with component references, generation accepts only its ready saved Figma
+file/root. It captures the current design and its actual dependency closure into a new
+package; it does not assert equivalence to the original source API. Leave
+`fromRegisteredSource` and `capturedCallerInputs` unset for this path; both remain
+unsupported for reference-bearing members. A changed member session refuses generation.
+
 ## Figma-first MCP generation
 
 `generate_component_from_figma` works before source registration. Supply an operation
@@ -499,6 +505,9 @@ name, exact Figma file/node, npm package name, reviewed import `profile` and `fo
 manifest. The assistant supplies structured inputs; the user need not edit transport
 JSON. Font and license files must resolve inside `--root`. Configure `FIGMA_TOKEN`
 in the host environment and keep Docker and the authorized Desktop Bridge available.
+Select a local component set or a standalone main component. A variant inside a set,
+an instance, a remote component or an ordinary frame is refused. Standalone components
+keep their exact identity and single captured variant; no synthetic axis is added.
 The action uses the existing pinned `figma-to-react --require-pass` path and writes only
 a new operation directory beside `--session`, never an authored source directory.
 

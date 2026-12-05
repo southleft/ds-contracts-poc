@@ -413,7 +413,7 @@ jobs:
       # carried geometry or geometry receipts moved.
       - name: extract:computed:geometry:census (a changed fusion door cannot go unseen)
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
-        run: npm run extract:computed:geometry:census
+        run: npx tsx extract/computed/fusion-geometry-census.ts
 
       # Full lane for the same reason as viewport above: both re-check the
       # committed pseudo-decor promotions (Carbon Toggle rotate receipts, the

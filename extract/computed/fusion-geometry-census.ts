@@ -1,8 +1,8 @@
 /**
  * FUSION GEOMETRY CENSUS — offline, no browser, no capture.
  *
- *   npm run extract:computed:geometry:census            measure + compare
- *   npm run extract:computed:geometry:census -- --write re-record (explicit)
+ *   npx tsx extract/computed/fusion-geometry-census.ts            measure + compare
+ *   npx tsx extract/computed/fusion-geometry-census.ts --write re-record (explicit)
  *
  * WHY THIS EXISTS — THE HOLE IT CLOSES, quoted from the adversarial review
  * that killed the previous attempt at the text-fill geometry door:
@@ -261,7 +261,7 @@ function main(): void {
   console.error(`\n✖ FUSION-SURFACE DRIFT — ${drift.length}`);
   for (const d of drift) console.error(`  - ${d}`);
   console.error(
-    '\nREMEDY, per named component: npm run extract:computed -- --config extract/computed/configs/<lib>.json --component <Name>,\nthen the library floor-promote script, then re-emit its figma scripts + GENESIS-BATCH.\nRe-recording the census without re-deriving is legal but must be a deliberate, reviewable line in the diff:\n  npm run extract:computed:geometry:census -- --write',
+    '\nREMEDY, per named component: npm run extract:computed -- --config extract/computed/configs/<lib>.json --component <Name>,\nthen the library floor-promote script, then re-emit its figma scripts + GENESIS-BATCH.\nRe-recording the census without re-deriving is legal but must be a deliberate, reviewable line in the diff:\n  npx tsx extract/computed/fusion-geometry-census.ts --write',
   );
   process.exit(1);
 }
