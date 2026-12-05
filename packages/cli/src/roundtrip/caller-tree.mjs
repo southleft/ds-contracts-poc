@@ -46,7 +46,7 @@ export function callerWitness(container, exports, Component, mountKey, codec) {
  }};walk(root);
  for(const n of container.querySelectorAll('*'))if(!hosts.has(n))fail('unowned-dom');
  paintNodes.forEach((n,i)=>{render[i].children=[...n.childNodes].map(c=>[c.nodeType,c.nodeName,c.textContent,hostPaths.get(c)??null]);});
- render.push({container:[...container.childNodes].map(n=>{if(!hostPaths.has(n)&&n.nodeType!==8)fail('unowned-root');return {path:hostPaths.get(n)??null,type:n.nodeType,name:n.nodeName,text:n.textContent};})});
+ render.push({container:[...container.childNodes].map(n=>{if(n.nodeType===3)fail('bare-root-text');if(!hostPaths.has(n)&&n.nodeType!==8)fail('unowned-root');return {path:hostPaths.get(n)??null,type:n.nodeType,name:n.nodeName,text:n.textContent};})});
  if(!occurrences.length||JSON.stringify({occurrences,render}).length>2e6)fail('limit');return {version:1,occurrences,render};
 }
 

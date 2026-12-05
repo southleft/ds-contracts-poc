@@ -484,7 +484,7 @@ These are declared local source exports, not accepted native dependencies. The r
 the profile's own component export. Every observed custom component must have one exact
 export identity. Each variant saves ordered committed occurrences and nested caller inputs,
 preserving omission, explicit undefined/null/false/zero and repeated children. Keys, refs,
-callbacks, foreign components, getters, sparse arrays and excessive trees refuse.
+callbacks, foreign components, getters, sparse arrays, bare root text and excessive trees refuse.
 Capture compares exact DOM/style/geometry witnesses and observed assets before/after the
 original screenshot and after replay through those same exports. It does not claim identical
 raster bytes, behavioral equivalence or omission/default equivalence. This requires plain
