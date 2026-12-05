@@ -65,10 +65,11 @@ export function createLibraryExecution(config, registration, createChild, acquir
       const temporary=proofFile+'.'+randomUUID();try{fs.writeFileSync(temporary,canonical(proof),{flag:'wx',mode:0o600});assert(fs.realpathSync(session)===session,'library-child-path-changed');fs.linkSync(temporary,proofFile);}finally{fs.rmSync(temporary,{force:true});}
     }
     const files = sealed||seal?[stateFile,proofFile,path.join(directory,id+'.json')]:['session.json', 'mcp-operation.json', 'mcp-dispatch.json'].map(f => path.join(session, f));
-    if(Object.keys(member(id).references??{}).length){
+    if(Object.keys(member(id).references??{}).length||member(id).callerContexts&&member(id).profile.capture.storyOwnership){
       if(historical)assert(s.reference?.file&&s.bundle?.references,'reference-baseline-context-required');
       const current=historical?s.bundle.references:resolveReferences({root:config.root,directory,registration:initial,memberId:id,runtime,accepted:key=>receipt(key,path.join(directory,key))}),file=path.join(directory,'.references-'+id+'-'+current.digest+'.json');
       assert(s.reference?.file===file&&s.reference.digest===current.digest&&canonical(s.bundle?.references)===canonical(current)&&canonical(json(file))===canonical(current),'library-child-reference-changed');files.push(file);
+      if(current.callerContext){const contextFile=path.join(directory,`.caller-context-${id}-${current.callerContext.digest}.json`);assert(canonical(json(contextFile))===canonical(current.callerContext),'library-child-caller-context-changed');files.push(contextFile);}
     }
     const outputs = files.map(file => ({ file, resolvedFile: fs.realpathSync(file), sha256: hash(read(file)) }));
     assert(outputs.every(p => p.file === p.resolvedFile), 'library-child-path-changed');
@@ -114,14 +115,19 @@ export function createLibraryExecution(config, registration, createChild, acquir
         state.members[id].status = 'running'; state.members[id].attempts.push({ id: randomUUID(), status: 'running' }); persist(state);
         options.check?.(); assert(matches(pins(id)), 'library-member-inputs-changed: restore reviewed inputs before retry');
         let references, checkReferences=()=>{};
-        if(Object.keys(member(id).references??{}).length){
+        if(Object.keys(member(id).references??{}).length||member(id).callerContexts&&member(id).profile.capture.storyOwnership){
           const args={root:config.root,directory,registration:initial,memberId:id,runtime,accepted:key=>receipt(key,path.join(directory,key))},resolution=resolveReferences(args);
           const binding={file:path.join(directory,'.references-'+id+'-'+resolution.digest+'.json'),digest:resolution.digest};
           if(state.members[id].reference)assert(canonical(state.members[id].reference)===canonical(binding)&&fs.existsSync(binding.file),'library-reference-epoch-changed');
           references=saveReferences(directory,resolution);const referenceBytes=read(references);state.members[id].reference=binding;persist(state);
+          if(resolution.callerContext){
+            assert(fs.realpathSync(directory)===directory,'library-directory-changed');
+            if(!fs.existsSync(session))fs.mkdirSync(session);
+            assert(fs.realpathSync(session)===session&&fs.statSync(session).isDirectory(),'library-child-directory-changed');
+          }
           checkReferences=()=>{verifyReferences(resolution,args);assert(read(references).equals(referenceBytes),'library-reference-receipt-changed');};
         }
-        let callerContext;if(member(id).callerContexts){assert(!options.sync,'caller-context-refresh-not-supported');const args={config,registration:initial,memberId:id,runtime,accepted:key=>receipt(key,path.join(directory,key))},value=resolveCallerContexts(args);callerContext=saveCallerContexts(directory,value);const previous=checkReferences;checkReferences=()=>{previous();assert(canonical(resolveCallerContexts(args))===canonical(value),'caller-context-epoch-changed');};}
+        let callerContext;if(member(id).callerContexts&&!member(id).profile.capture.storyOwnership){assert(!options.sync,'caller-context-refresh-not-supported');const args={config,registration:initial,memberId:id,runtime,accepted:key=>receipt(key,path.join(directory,key))},value=resolveCallerContexts(args);callerContext=saveCallerContexts(directory,value);const previous=checkReferences;checkReferences=()=>{previous();assert(canonical(resolveCallerContexts(args))===canonical(value),'caller-context-epoch-changed');};}
         child = createChild({ ...config, session, ...(callerContext?{callerContext}:{}), profile: path.join(directory, id + '.json'), ...(references?{references}:{}) }, () => { guard(); options.check?.(); checkReferences(); assert(epoch === started, 'library-operation-cancelled'); assert(matches(pins(id)), 'library-member-inputs-changed'); }); active = child;
         const stateFile = path.join(session, 'session.json');
         let current=false; if(options.sync)try{receipt(id,session);current=true;}catch{/* A stale ready session must refresh through the existing sync path. */}

@@ -488,7 +488,8 @@ callbacks, foreign components, getters, sparse arrays, bare root text and excess
 Capture compares exact DOM/style/geometry witnesses and observed assets before/after the
 original screenshot and after replay through those same exports. It does not claim identical
 raster bytes, behavioral equivalence or omission/default equivalence. This requires plain
-`storyExport`, forbids `storyOwnership` and remains source-only; existing native refusals stay.
+`storyExport`. Without the explicit owned-context declaration below it remains source-only;
+existing captures never gain native ownership on reopen.
 
 A registered library member may additionally declare `callerContexts`: one array per parent
 variant of `{path, member, variant, layout}`. Paths identify committed React occurrences;
@@ -497,8 +498,18 @@ allows only `display`, `flexDirection`, `alignItems` and `width`. `prepare_libra
 the accepted recursive child receipts and measures/replays those occurrences automatically.
 It compares the child's own baseline and the complete subtree in the measured context,
 retaining original omitted props. Reopen revalidates the same source, capture and runtime
-pins. This is source evidence in the parent's preview styles: native parent dispatch,
-refresh and writeback remain refused; it does not establish standalone style or API equivalence.
+pins. Without declared ownership this remains source-only. It does not establish standalone
+style or API equivalence.
+
+For native reuse in a **new registration**, also set `storyOwnership: "declared-parts"`
+and add `part` to each caller-context entry. Each part identifies one leaf frame in the
+parent profile; every variant must cover the same parts. Ordinary scalar `references`
+may coexist on different parts. The coordinator binds both kinds into one verified epoch
+before capture. Complete caller replay must match the selected accepted child baseline;
+no omitted prop is filled in and no variant is inferred from appearance. Native creation
+and reads retain shared child mains recursively, with each child's own variable bindings.
+Nested native changes, refresh, writeback and source-bound return remain refused in this
+path. Use a new session for changed caller contents, profiles or dependency baselines.
 
 
 Declared `capture.styles` load before bundled component/story CSS by default. If the
@@ -517,7 +528,7 @@ clipping, transforms, padded text leaves and ambiguous line boxes refuse. Text r
 separate editable leaf inside its declared padded frame. The ownership observations are
 bound to the saved profile, capture and registered dependency epoch before native emission.
 This option never upgrades an existing source-only capture. Reopen/read/retry preserve the
-saved capture. Existing explicitly bound owned colors may return to one original source
+saved capture. For profiles without `callerContexts`, explicitly bound owned colors may return to one original source
 file through the same reviewed member apply and child-first library synchronization above.
 The full original story is recaptured into a new immutable directory; original TSX,
 caller inputs, geometry, text and borrowed identities must remain unchanged. A failed

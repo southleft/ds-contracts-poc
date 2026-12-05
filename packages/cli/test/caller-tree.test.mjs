@@ -1,5 +1,20 @@
 import test from'node:test';import assert from'node:assert/strict';import fs from'node:fs';import path from'node:path';import React from'react';import{chromium}from'playwright-core';
 import{callerCodec,validateCallerWitness}from'../src/roundtrip/caller-tree.mjs';import{capture}from'../src/roundtrip/capture.mjs';import{runRoundtrip}from'../src/roundtrip/index.mjs';import{fixture}from'./roundtrip-fixture.mjs';
+test('installed MCP and capture share byte-identical caller witness functions',async()=>{
+ const {default:ts}=await import('typescript'),source=new URL('../src/roundtrip/caller-tree.mjs',import.meta.url),runtime=new URL('../dist/caller-tree.mjs',import.meta.url);
+ assert(fs.readFileSync(runtime).equals(fs.readFileSync(source)));
+ const implementations=[];
+ for(const name of ['mcp','roundtrip']){
+  const url=new URL('../dist/'+name+'.js',import.meta.url),text=fs.readFileSync(url,'utf8'),tree=ts.createSourceFile(name+'.js',text,ts.ScriptTarget.Latest,true,ts.ScriptKind.JS);
+  const imports=tree.statements.filter(n=>ts.isImportDeclaration(n)&&n.moduleSpecifier.text==='./caller-tree.mjs');assert(imports.length);
+  const names=imports.flatMap(n=>n.importClause.namedBindings.elements.map(n=>(n.propertyName??n.name).text));assert(names.includes('callerCodec')&&names.includes('callerWitness'));
+  assert(!tree.statements.some(n=>ts.isFunctionDeclaration(n)&&['callerCodec','callerWitness'].includes(n.name?.text)));
+  implementations.push(await import(new URL(imports[0].moduleSpecifier.text,url).href));
+ }
+ const original=await import(source.href),{hash}=await import('../src/roundtrip/surface.mjs'),{runtimePins}=await import('../src/mcp/library-execution.mjs');
+ for(const name of ['callerCodec','callerWitness']){assert.equal(implementations[0][name],implementations[1][name]);assert.equal(hash(implementations[0][name].toString()),hash(original[name].toString()));}
+ assert.equal(runtimePins({cli:new URL('../dist/cli.js',import.meta.url).pathname})[runtime.pathname],hash(fs.readFileSync(runtime,'utf8')));
+});
 test('closed caller values preserve presence, scalar identity, nested order and repeated instances',()=>{
  const Child=()=>null,registry=new Map([['child',Child]]),node=React.createElement(Child,{empty:'',zero:0,negative:-0,no:false,nil:null,explicit:undefined},[React.createElement(Child,{label:'A'}),React.createElement(Child,{label:'A'})]);
  const encoded=callerCodec(node,registry),wire=JSON.parse(JSON.stringify(encoded)),decoded=callerCodec(wire,registry,'decode',React.createElement);assert.deepEqual(callerCodec(decoded,registry),encoded);assert(Object.hasOwn(decoded.props,'explicit'));assert(!Object.hasOwn(decoded.props,'omitted'));assert(Object.is(decoded.props.negative,-0));assert.equal(decoded.props.children.length,2);assert.notEqual(decoded.props.children[0],decoded.props.children[1]);

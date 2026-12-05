@@ -32,11 +32,12 @@ export function observeOccurrences(container, declarations, exportsByMember, que
     const fiber = matches[0], elements = tops(fiber.child);
     if (elements.length !== 1 || elements[0] !== nodes[0]) fail('root-not-single-element');
     const observed = fiber.memoizedProps, expected = declaration.inputs;
-    if (!observed || Object.keys(observed).length !== Object.keys(expected).length ||
+    if(declaration.callerContext){let selected=current.child;for(const [depth,index]of declaration.callerContext.path.entries()){if(depth)selected=selected?.child;for(let i=0;i<index;i++)selected=selected?.sibling;}if(selected!==fiber)fail('caller-path-differ');}
+    else if (!observed || Object.keys(observed).length !== Object.keys(expected).length ||
         Object.entries(observed).some(([key, value]) => !Object.hasOwn(expected, key) ||
           !['string', 'boolean'].includes(typeof value) || expected[key] !== value)) fail('props-differ');
     if ([...owned].some(node => node === nodes[0] || node.contains?.(nodes[0]) || nodes[0].contains?.(node))) fail('overlapping-dom-ownership');
-    used.add(fiber); owned.add(nodes[0]); onOwned(part,fiber,nodes[0]); results[part] = { member: declaration.member, inputs: { ...observed } };
+    used.add(fiber); owned.add(nodes[0]); onOwned(part,fiber,nodes[0]); results[part] = { member: declaration.member, ...(declaration.callerContext?{callerContext:declaration.callerContext}:{inputs:{...observed}}) };
   }
   return results;
 }

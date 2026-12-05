@@ -198,6 +198,7 @@ const PACKAGES = [
       "README.md",
       "dist/cli.js",
       "dist/mcp.js",
+      "dist/caller-tree.mjs",
       "dist/figma-dump.plugin.js",
       "dist/figma-capture.plugin.js",
       "dist/generation-resources.mjs",
