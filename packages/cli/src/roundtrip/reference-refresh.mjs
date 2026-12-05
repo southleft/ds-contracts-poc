@@ -30,10 +30,12 @@ export async function refreshReference(dir,state,epoch,captureSource,reader){
   const native=sourceTransitionNative(epoch.previous);
   const next={...state,native,reference:{file:epoch.file,digest:epoch.resolution.digest},captureDirectory:name,bundle:B,inputs:json(path.join(out,'source-inputs.json')),stage:'awaiting-figma'};
   same(state.inputs.map(p=>p.file).sort(),next.inputs.map(p=>p.file).sort(),'reference-refresh-input-inventory');checkReferenceCapture(next,dir,epoch);
-  const program=path.join(dir,'figma.js'),code=emitSystem(B,{...state.profile.figma,referenceEpoch:epoch,action:'patch',expected:native});
+  const program=path.join(dir,'figma.js'),options={...state.profile.figma,referenceEpoch:epoch,action:'patch',expected:native};
+  const code=epoch.storyOwnership?null:emitSystem(B,options);
   epoch.verify();assert.equal(hash(read(path.join(dir,'session.json'))),epoch.previous.sha256,'reference-refresh-predecessor-changed');saveState(path.join(dir,'session.json'),next);
   // A failure here leaves awaiting-Figma state; MCP regenerates the same program
   // and resumes its saved dispatch instead of recapturing or creating components.
-  save(path.join(dir,'bundle.json'),B);writeFileSync(program,code);
+  const readyCode=code??emitSystem(B,options);
+  save(path.join(dir,'bundle.json'),B);writeFileSync(program,readyCode);
   return {status:'awaiting-figma',program,session:dir,referenceEpoch:epoch.resolution.digest};
 }

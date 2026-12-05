@@ -469,8 +469,13 @@ clipping, transforms, padded text leaves and ambiguous line boxes refuse. Text r
 separate editable leaf inside its declared padded frame. The ownership observations are
 bound to the saved profile, capture and registered dependency epoch before native emission.
 This option never upgrades an existing source-only capture. Reopen/read/retry preserve the
-saved capture; source/native updates and source-bound return of owned stories remain
-explicitly unsupported. Use a new session for changed caller contents or profiles.
+saved capture. Existing explicitly bound owned colors may return to one original source
+file through the same reviewed member apply and child-first library synchronization above.
+The full original story is recaptured into a new immutable directory; original TSX,
+caller inputs, geometry, text and borrowed identities must remain unchanged. A failed
+native-program output resumes from that verified capture without repeating the source write.
+Other style/content changes and source-bound generated return remain unsupported.
+Use a new session for changed caller contents or profiles.
 
 A source profile with exactly one variant and no axes creates one native `COMPONENT`,
 without a synthetic variant property. Read and supported updates preserve that root's
