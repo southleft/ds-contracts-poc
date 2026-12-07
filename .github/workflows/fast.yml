@@ -80,7 +80,7 @@ jobs:
       # Node is pinned to the exact version the gates were verified on, not to
       # `20.x`: docs and packages/cli both declare `engines.node >= 20`, and
       # 20.19.4 is what produced every measurement in this file.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "20.19.4"
           cache: npm
@@ -825,7 +825,7 @@ jobs:
       # Node is pinned to the exact version the gates were verified on, not to
       # `20.x`: docs and packages/cli both declare `engines.node >= 20`, and
       # 20.19.4 is what produced every measurement in this file.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "20.19.4"
           cache: npm
@@ -913,7 +913,7 @@ jobs:
       # Node is pinned to the exact version the gates were verified on, not to
       # `20.x`: docs and packages/cli both declare `engines.node >= 20`, and
       # 20.19.4 is what produced every measurement in this file.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "20.19.4"
           cache: npm
