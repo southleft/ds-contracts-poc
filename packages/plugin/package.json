@@ -1,0 +1,13 @@
+{
+  "name": "@dsc/plugin",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@dsc/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@figma/plugin-typings": "^1.143.0"
+  }
+}

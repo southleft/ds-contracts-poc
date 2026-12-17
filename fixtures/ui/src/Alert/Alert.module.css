@@ -1,0 +1,113 @@
+/* What sticks out of the alert is cut off. */
+.alert {
+  overflow: hidden;
+  /* A light from the top left corner to the bottom right one, over a faint pattern, again and again at its own size, over the tone's color. */
+  background-image: linear-gradient(to bottom right, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0)), url("./pattern.png");
+  /* A grid of one row: the icon is as wide as it is, the text takes the room that is left, and the button, when there is one, gets a column of its own. */
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid transparent;
+  border-left-width: var(--space-1);
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  font-family: var(--font-family-body);
+}
+
+.icon {
+  width: var(--space-4);
+  height: var(--space-4);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+/* Lets the text get narrower than its longest word. */
+.content {
+  min-width: 0;
+}
+
+.title {
+  margin: 0 0 var(--space-1);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-normal);
+}
+
+/* Beside the title, in its line: when the alert came. */
+.when {
+  font-weight: var(--font-weight-regular);
+  opacity: var(--opacity-muted);
+}
+
+/* The body's box is cut to the height of its capitals: the room over them and under the baseline is not part of it. */
+.description {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--line-height-normal);
+  text-box: trim-both cap alphabetic;
+}
+
+/* Under the text of an alert that can be dismissed: a sentence with a key in it. */
+.hint {
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-tight);
+}
+
+/* The key in that sentence: heavier, in the system's own font, not in whatever monospace font the machine has. */
+.hint kbd {
+  font-family: inherit;
+  font-weight: var(--font-weight-semibold);
+}
+
+.dismiss {
+  font-family: inherit;
+  width: var(--space-6);
+  height: var(--space-6);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  color: inherit;
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-normal);
+  cursor: pointer;
+}
+
+.dismiss:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+/* Each tone has a border in its own color, and a stronger one down its left side. */
+.info {
+  background-color: var(--color-info-bg);
+  border-color: var(--color-info-border);
+  border-left-color: var(--color-info-fg);
+  color: var(--color-info-fg);
+}
+
+.success {
+  background-color: var(--color-success-bg);
+  border-color: var(--color-success-border);
+  border-left-color: var(--color-success-fg);
+  color: var(--color-success-fg);
+}
+
+.warning {
+  background-color: var(--color-warning-bg);
+  border-color: var(--color-warning-border);
+  border-left-color: var(--color-warning-fg);
+  color: var(--color-warning-fg);
+}
+
+.danger {
+  background-color: var(--color-danger-bg);
+  border-color: var(--color-danger-border);
+  border-left-color: var(--color-danger-fg);
+  color: var(--color-danger-fg);
+}

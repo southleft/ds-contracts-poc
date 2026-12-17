@@ -1,0 +1,68 @@
+/* What the docs site and the playground share: fonts, colors, type and spacing.
+   The names are short on purpose and meet none of the fixtures' own tokens (--color-*,
+   --space-*, --radius-*, --font-*), which the playground has on the same page.
+
+   The page is in Geist. The fixtures' components are in Inter, so what is shown stands apart
+   from what shows it. Fonts stand in fonts/ beside this file:
+     geist.woff2         @fontsource-variable/geist 5.3.1, latin, upright
+     geist-italic.woff2  the same, italic
+     geist-mono.woff2    @fontsource-variable/geist-mono 5.3.1, latin, upright
+     inter.woff2         inter-ui 3.19.3, "Inter (web latin)/Inter-roman.var.woff2", for the components
+
+   A theme is the reader's system's, or the one in data-theme on <html>. */
+
+@font-face { font-family: "Geist"; src: url("fonts/geist.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Geist"; src: url("fonts/geist-italic.woff2") format("woff2"); font-weight: 100 900; font-style: italic; font-display: swap; }
+@font-face { font-family: "Geist Mono"; src: url("fonts/geist-mono.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Inter"; src: url("fonts/inter.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+
+:root {
+  color-scheme: light dark;
+
+  /* Ground and lines */
+  --bg: light-dark(#fbfbfc, #111214);
+  --panel: light-dark(#f3f3f5, #191a1d);
+  --deep: light-dark(#e8e8eb, #232529);
+  --line: light-dark(#dedee2, #2c2e33); /* sets apart; carries no meaning */
+  --edge: light-dark(#7b7c84, #74777f); /* the border of a field you type in or choose from: 3:1 and more */
+  --ground: #ffffff; /* what a component and its set are shown on, in both themes */
+
+  /* Words */
+  --text: light-dark(#17181b, #ececee);
+  --dim: light-dark(#54565e, #a3a5ad);
+
+  /* Each of these has one job, and a word always goes with it. All read as text: 4.5:1 and more. */
+  --act: light-dark(#0a50d6, #82b1ff); /* what you can act on, and the mark's filled square */
+  --on-act: light-dark(#ffffff, #111214); /* words on it */
+  --changed: light-dark(#805000, #f0b35a); /* changed, or differs */
+  --agrees: light-dark(#0a6a3f, #62d196); /* a match */
+  --set: light-dark(#6a2bd4, #bd93ff); /* the dashed outline of a Figma set, and what is Figma's */
+  --set-line: #9747ff; /* that outline on the ground, as Figma draws it */
+
+  /* Type */
+  --sans: "Geist", system-ui, sans-serif;
+  --mono: "Geist Mono", ui-monospace, Menlo, monospace;
+  --t-xs: 0.75rem;
+  --t-s: 0.875rem;
+  --t-m: 1rem;
+  --t-l: 1.1875rem;
+  --t-xl: 1.625rem;
+  --t-2xl: clamp(2rem, 1.55rem + 1.7vw, 2.75rem);
+  --t-3xl: clamp(2.25rem, 1.35rem + 3.6vw, 3.875rem);
+
+  /* Spacing and corners */
+  --s-1: 0.25rem;
+  --s-2: 0.5rem;
+  --s-3: 0.75rem;
+  --s-4: 1rem;
+  --s-5: 1.5rem;
+  --s-6: 2rem;
+  --s-7: 3rem;
+  --s-8: 6.5rem;
+  --r-control: 8px;
+  --r-panel: 14px;
+  --page: 82rem; /* the widest the page gets */
+  --measure: 39rem; /* a column of text: some 75 characters */
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }

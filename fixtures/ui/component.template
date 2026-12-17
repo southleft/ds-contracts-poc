@@ -1,0 +1,14 @@
+// {{Name}}: written by dsc from this system's template (component.template). It is yours from here on.
+import styles from "./{{Name}}.module.css";
+
+export type {{Name}}Props = {
+  {{props}}
+};
+
+export function {{Name}}({
+  {{params}}
+}: {{Name}}Props) {
+  return (
+    {{markup}}
+  );
+}

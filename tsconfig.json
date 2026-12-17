@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": ["node"]
+  },
+  "include": ["packages/core/src", "packages/core/test", "packages/cli/src", "packages/cli/test", "vitest.config.ts"]
+}

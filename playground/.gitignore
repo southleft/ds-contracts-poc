@@ -1,0 +1,2 @@
+# The page of storyboards that `pnpm --filter @dsc/playground board` writes.
+.board/

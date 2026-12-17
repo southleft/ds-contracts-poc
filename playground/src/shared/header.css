@@ -1,0 +1,69 @@
+/* The header, the search and the few pieces both the docs site and the playground have.
+   Its markup is in site/header.mjs. It needs tokens.css before it. */
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: var(--t-m)/1.65 var(--sans); overflow-wrap: break-word; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--act); outline-offset: 2px; border-radius: 3px; }
+main:focus { outline: none; }
+
+.skip { position: absolute; left: -999rem; }
+.skip:focus { left: var(--s-4); top: var(--s-3); z-index: 20; background: var(--bg); color: var(--act); padding: var(--s-2) var(--s-3); }
+
+/* Code, contract, Figma. The size is the text's beside it. */
+.mark { display: inline-flex; gap: 0.22em; vertical-align: -0.08em; flex: none; }
+.mark i { width: 0.95em; height: 0.95em; border-radius: 0.23em; border: 2px solid var(--dim); }
+.mark i.on { background: var(--act); border-color: var(--act); }
+
+/* A button: a soft fill and no outline. One on a page is filled with the color to act on. */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; font: 500 var(--t-s)/1.5 var(--sans); color: var(--text); background: var(--deep); border: 1px solid transparent; border-radius: var(--r-control); padding: 0.35rem 0.8rem; cursor: pointer; text-decoration: none; white-space: nowrap; }
+.btn:hover { background: color-mix(in srgb, var(--text) 16%, var(--bg)); }
+.btn:active { transform: translateY(1px); }
+.btn.primary { background: var(--act); color: var(--on-act); }
+.btn.primary:hover { background: color-mix(in srgb, var(--text) 18%, var(--act)); }
+.btn.big { font-size: var(--t-m); padding: 0.65rem 1.2rem; }
+.icon { display: block; width: 1.25em; height: 1.25em; flex: none; }
+
+/* One line, as wide as the window; what is in it keeps to the page. */
+.top { display: flex; align-items: center; gap: 0 2.25rem; min-height: 4rem; padding-inline: max(1.25rem, (100% - var(--page)) / 2 + 1.25rem); background: var(--bg); border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: 0.65rem; font-weight: 600; letter-spacing: -0.01em; color: var(--text); text-decoration: none; white-space: nowrap; }
+.top nav { align-self: stretch; }
+.top nav ul { display: flex; height: 100%; gap: 0 1.6rem; list-style: none; margin: 0; padding: 0; }
+.top nav a { display: flex; align-items: center; height: 100%; min-height: 2.5rem; color: var(--dim); text-decoration: none; font-size: var(--t-s); white-space: nowrap; box-shadow: inset 0 0 transparent; }
+.top nav a:hover { color: var(--text); }
+.top nav a[aria-current] { color: var(--text); font-weight: 500; box-shadow: inset 0 -2px var(--act); }
+.tools { display: flex; align-items: center; gap: var(--s-1); margin-left: auto; }
+.tool { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-width: 2.25rem; height: 2.25rem; padding: 0 0.5rem; font: var(--t-s)/1 var(--sans); color: var(--dim); background: transparent; border: 1px solid transparent; border-radius: var(--r-control); cursor: pointer; text-decoration: none; }
+.tool:hover { color: var(--text); background: var(--deep); }
+.tool .icon { width: 1.25rem; height: 1.25rem; }
+.tool.find { background: var(--panel); padding-right: 0.45rem; margin-right: var(--s-1); }
+.tool.find:hover { background: var(--deep); }
+.tool kbd { font: var(--t-xs)/1.4 var(--mono); background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 0 0.35rem; margin-left: 2.5rem; }
+#theme:not([data-to="light"]) .icon:first-child, #theme[data-to="light"] .icon:last-child { display: none; }
+@media (max-width: 60rem) {
+  .tool kbd, .tool.find span { display: none; }
+  .tool.find { background: none; padding: 0 0.5rem; margin: 0; }
+}
+@media (max-width: 48rem) {
+  .top { flex-wrap: wrap; column-gap: 0.5rem; }
+  .brand { min-height: 3.5rem; }
+  .top nav { order: 3; width: 100%; overflow-x: auto; scrollbar-width: none; }
+  /* The five links fit from 360px on. Under that the row scrolls. */
+  .top nav ul { gap: 0 clamp(0.7rem, 25vw - 4.9rem, 1.15rem); }
+}
+
+#search { width: min(44rem, calc(100vw - 2rem)); max-height: min(40rem, calc(100vh - 4rem)); margin: 2rem auto auto; padding: 0; border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--bg); color: var(--text); overflow: auto; overscroll-behavior: contain; }
+#search::backdrop { background: rgb(17 18 20 / 0.6); }
+.search-bar { position: sticky; top: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-1) var(--s-2); background: var(--bg); padding: 0.9rem var(--s-4) var(--s-3); border-bottom: 1px solid var(--line); }
+.search-bar label { grid-column: 1 / -1; font-size: var(--t-s); color: var(--dim); }
+.search-bar form { display: flex; margin: 0; }
+input[type="search"] { font: var(--t-m)/1.5 var(--sans); color: var(--text); background: var(--bg); border: 1px solid var(--edge); border-radius: var(--r-control); padding: 0.45rem 0.7rem; min-width: 0; }
+#found { margin: 0; padding: var(--s-2) var(--s-4); font-size: var(--t-s); color: var(--dim); }
+#found:empty { padding: 0; }
+#results { list-style: none; margin: 0; padding: 0 var(--s-2) var(--s-2); }
+#results a { display: block; padding: 0.55rem 0.6rem; border-radius: var(--r-control); color: var(--text); text-decoration: none; }
+#results a:is(:hover, :focus-visible) { background: var(--deep); }
+#results strong { font-weight: 600; margin-right: 0.6rem; }
+#results span { color: var(--dim); font-size: 0.8125rem; }
+#results p { margin: 0.15rem 0 0; font-size: var(--t-s); color: var(--dim); line-height: 1.5; }
+mark { background: color-mix(in srgb, var(--act) 28%, transparent); color: var(--text); border-radius: 2px; }

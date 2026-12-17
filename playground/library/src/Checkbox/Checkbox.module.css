@@ -1,0 +1,65 @@
+.checkbox {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text);
+  font-family: var(--font-family-body);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+  cursor: pointer;
+}
+
+/* The browser's own box does the work, out of sight. */
+.input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.box {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--color-action-disabled-fg);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  color: var(--color-action-primary-fg);
+}
+
+.check {
+  width: 12px;
+  height: 12px;
+  opacity: 0;
+}
+
+.checked .box {
+  border-color: var(--color-action-primary-bg);
+  background-color: var(--color-action-primary-bg);
+}
+
+.checked .check {
+  opacity: 1;
+}
+
+.input:focus-visible + .box {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.disabled {
+  color: var(--color-action-disabled-fg);
+  cursor: not-allowed;
+}
+
+.disabled .box {
+  border-color: var(--color-action-disabled-bg);
+  background-color: var(--color-action-disabled-bg);
+  color: var(--color-action-disabled-fg);
+}

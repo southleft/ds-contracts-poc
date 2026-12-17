@@ -1,0 +1,44 @@
+.track {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: flex-start;
+  width: 40px;
+  height: 24px;
+  padding: 3px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background-color: var(--color-action-disabled-fg);
+  cursor: pointer;
+}
+
+.knob {
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-surface);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.24);
+}
+
+.on {
+  justify-content: flex-end;
+  background-color: var(--color-action-primary-bg);
+}
+
+.track:hover {
+  background-color: var(--color-text-muted);
+}
+
+.on:hover {
+  background-color: var(--color-action-primary-bg-hover);
+}
+
+.track:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.track:disabled {
+  background-color: var(--color-action-disabled-bg);
+  cursor: not-allowed;
+}

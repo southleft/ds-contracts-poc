@@ -1,0 +1,74 @@
+.avatar {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+  font-family: var(--font-family-body);
+  font-weight: var(--font-weight-semibold);
+}
+
+.sm {
+  width: 24px;
+  height: 24px;
+  font-size: 10px;
+  line-height: var(--line-height-tight);
+}
+
+.md {
+  width: 40px;
+  height: 40px;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+.lg {
+  width: 56px;
+  height: 56px;
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-relaxed);
+}
+
+.neutral {
+  background-color: var(--color-neutral-bg);
+  color: var(--color-neutral-fg);
+}
+
+.info {
+  background-color: var(--color-info-border);
+  color: var(--color-info-fg);
+}
+
+.success {
+  background-color: var(--color-success-border);
+  color: var(--color-success-fg);
+}
+
+.warning {
+  background-color: var(--color-warning-border);
+  color: var(--color-warning-fg);
+}
+
+.danger {
+  background-color: var(--color-danger-border);
+  color: var(--color-danger-fg);
+}
+
+/* Who is here now has a green dot at the lower right. */
+.dot {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--color-surface);
+  border-radius: var(--radius-full);
+  background-color: var(--color-success-fg);
+}
+
+.sm .dot {
+  width: 5px;
+  height: 5px;
+  border-width: 1px;
+}

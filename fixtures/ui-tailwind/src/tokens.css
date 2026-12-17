@@ -1,0 +1,76 @@
+/*
+ * The font this system ships: Inter 3.19, from the package inter-ui, pinned in package.json (SIL Open Font License, in the package).
+ * Upright and italic in the three weights the components use. The reader bundles the files into the page, so the words are drawn with
+ * these letters on any machine, whatever Inter it has installed or none. It is the version whose widths Figma's own Inter gives.
+ */
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 400; src: url("inter-ui/Inter (web)/Inter-Regular.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: italic; font-weight: 400; src: url("inter-ui/Inter (web)/Inter-Italic.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 500; src: url("inter-ui/Inter (web)/Inter-Medium.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: italic; font-weight: 500; src: url("inter-ui/Inter (web)/Inter-MediumItalic.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 600; src: url("inter-ui/Inter (web)/Inter-SemiBold.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-style: italic; font-weight: 600; src: url("inter-ui/Inter (web)/Inter-SemiBoldItalic.woff2") format("woff2"); }
+
+:root {
+  --color-action-primary-bg: #2563eb;
+  --color-action-primary-bg-hover: #1d4ed8;
+  --color-action-primary-bg-active: #1e40af;
+  --color-action-primary-fg: #ffffff;
+  --color-action-secondary-bg: #ffffff;
+  --color-action-secondary-bg-hover: #f1f5f9;
+  --color-action-secondary-bg-active: #e2e8f0;
+  --color-action-secondary-fg: #0f172a;
+  --color-action-secondary-border: #cbd5e1;
+  --color-action-ghost-bg-hover: #f1f5f9;
+  --color-action-ghost-bg-active: #e2e8f0;
+  --color-action-ghost-fg: #1d4ed8;
+  --color-action-disabled-bg: #e2e8f0;
+  --color-action-disabled-fg: #94a3b8;
+  --color-focus-ring: #93c5fd;
+
+  --color-surface: #ffffff;
+  --color-text: #0f172a;
+  --color-text-muted: #475569;
+
+  --color-neutral-bg: #f1f5f9;
+  --color-neutral-fg: #334155;
+  --color-neutral-border: #cbd5e1;
+  --color-info-bg: #eff6ff;
+  --color-info-fg: #1e40af;
+  --color-info-border: #bfdbfe;
+  --color-success-bg: #f0fdf4;
+  --color-success-fg: #166534;
+  --color-success-border: #bbf7d0;
+  --color-warning-bg: #fffbeb;
+  --color-warning-fg: #92400e;
+  --color-warning-border: #fde68a;
+  --color-danger-bg: #fef2f2;
+  --color-danger-fg: #991b1b;
+  --color-danger-border: #fecaca;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-10: 40px;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-full: 999px;
+
+  --font-family-body: "Inter", system-ui, sans-serif;
+  --font-size-xs: 12px;
+  --font-size-sm: 14px;
+  --font-size-md: 16px;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --line-height-tight: 16px;
+  --line-height-normal: 20px;
+  --line-height-relaxed: 24px;
+  --letter-spacing-wide: 0.5px;
+
+  --shadow-raised: 0 4px 12px rgba(15, 23, 42, 0.16), 0 0 0 1px rgba(15, 23, 42, 0.04);
+  --opacity-muted: 0.7;
+}

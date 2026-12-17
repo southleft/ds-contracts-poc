@@ -1,0 +1,135 @@
+.toast {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: var(--space-3) var(--space-10) var(--space-3) var(--space-4);
+  border: 1px solid var(--color-neutral-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  /* A little shade toward the four corners, around the middle. */
+  background-image: radial-gradient(rgba(15, 23, 42, 0), rgba(15, 23, 42, 0.06));
+  box-shadow: var(--shadow-raised);
+  color: var(--color-text);
+  font-family: var(--font-family-body);
+}
+
+/* The time that is left: a line on the bottom border, held to both sides. It comes first and lies over the rest, as what has a position does. */
+.toast::before {
+  content: "";
+  position: absolute;
+  right: var(--space-4);
+  bottom: -1px;
+  left: var(--space-4);
+  height: 2px;
+  background-color: var(--color-neutral-border);
+}
+
+/* A mark on the top border: a square turned to stand on its corner (0100). */
+.toast::after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: var(--space-4);
+  width: var(--space-2);
+  height: var(--space-2);
+  background-color: var(--color-neutral-border);
+  transform: rotate(45deg);
+}
+
+/* A grid of one column: the title over the description. */
+.content {
+  display: grid;
+  flex: 1;
+  gap: var(--space-1);
+}
+
+/* A title that is too long ends in an ellipsis. */
+.title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-normal);
+}
+
+/* A description is cut off after two lines, and is italic. */
+.description {
+  font-style: italic;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--line-height-normal);
+}
+
+.action {
+  margin-left: var(--space-3);
+  font-family: inherit;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  color: var(--color-action-ghost-fg);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-normal);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.action::after {
+  content: "→";
+  margin-left: var(--space-1);
+}
+
+.action:hover {
+  background-color: var(--color-action-ghost-bg-hover);
+}
+
+/* Held to the middle of the right edge, whatever the height of the toast. */
+.close {
+  position: absolute;
+  top: 50%;
+  right: var(--space-3);
+  transform: translateY(-50%);
+  font-family: inherit;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-normal);
+  opacity: var(--opacity-muted);
+  cursor: pointer;
+}
+
+.action:focus-visible,
+.close:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.success {
+  border-color: var(--color-success-border);
+}
+
+.success::before,
+.success::after {
+  background-color: var(--color-success-border);
+}
+
+.danger {
+  border-color: var(--color-danger-border);
+}
+
+.danger::before,
+.danger::after {
+  background-color: var(--color-danger-border);
+}

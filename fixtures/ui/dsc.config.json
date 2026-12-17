@@ -1,0 +1,20 @@
+{
+  "config": 1,
+  "idPrefix": "ui",
+  "contracts": "contracts",
+  "code": {
+    "components": ["src/*/*.tsx"],
+    "tsconfig": "tsconfig.json",
+    "disabledProp": "disabled",
+    "styles": ["src/tokens.css"],
+    "width": "320px"
+  },
+  "figma": {
+    "file": "https://www.figma.com/design/kjcNk6AWv7Um2tLcdbZ4Sw/DS-Contracts-Stage-1",
+    "page": "DS Contracts",
+    "collection": "Tokens",
+    "labelCase": "sentence",
+    "stateProperty": "State",
+    "stateDefault": "Default"
+  }
+}

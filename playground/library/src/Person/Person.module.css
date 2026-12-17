@@ -1,0 +1,22 @@
+.person {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-family: var(--font-family-body);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+}
+
+.name {
+  color: var(--color-text);
+  font-weight: var(--font-weight-semibold);
+}
+
+.detail {
+  color: var(--color-text-muted);
+}

@@ -1,0 +1,26 @@
+{
+  "name": "@dsc/cli",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "dsc": "bin/dsc.js"
+  },
+  "files": [
+    "bin",
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20.19"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "typescript": "~6.0.3",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "@dsc/core": "workspace:*",
+    "@types/ws": "^8.18.2"
+  }
+}

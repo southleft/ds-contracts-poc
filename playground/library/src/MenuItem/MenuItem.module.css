@@ -1,0 +1,42 @@
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: 6px;
+  background-color: var(--color-surface);
+  font-family: var(--font-family-body);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+  text-align: left;
+  cursor: pointer;
+}
+
+.neutral {
+  color: var(--color-text);
+}
+
+.neutral:hover {
+  background-color: var(--color-neutral-bg);
+}
+
+.danger {
+  color: var(--color-danger-fg);
+}
+
+.danger:hover {
+  background-color: var(--color-danger-bg);
+}
+
+.item:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
+}
+
+.shortcut {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}

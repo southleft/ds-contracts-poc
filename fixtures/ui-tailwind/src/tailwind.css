@@ -1,0 +1,6 @@
+/*
+ * The stylesheet Tailwind builds for this fixture, as a Tailwind project has it: its theme, its reset and its utilities, for the classes
+ * the components use. Then the tokens. The built file (.built/tailwind.css) is not committed. build.mjs makes it, and the test run calls that.
+ */
+@import "tailwindcss";
+@import "./tokens.css";

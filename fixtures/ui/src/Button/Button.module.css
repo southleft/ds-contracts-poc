@@ -1,0 +1,95 @@
+/* What sticks out of the button is cut off. Its focus ring is not: an outline is no part of what is in the box. */
+.button {
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: 72px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-family: var(--font-family-body);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+
+.sm {
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-tight);
+}
+
+.md {
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+.lg {
+  padding: var(--space-3) var(--space-5);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-relaxed);
+}
+
+/* A sheen over the primary button's color, from the top left. */
+.primary {
+  background-image: linear-gradient(160deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0));
+  background-color: var(--color-action-primary-bg);
+  color: var(--color-action-primary-fg);
+}
+
+.primary:hover {
+  background-color: var(--color-action-primary-bg-hover);
+}
+
+.primary:active {
+  background-color: var(--color-action-primary-bg-active);
+}
+
+.secondary {
+  background-color: var(--color-action-secondary-bg);
+  border-color: var(--color-action-secondary-border);
+  color: var(--color-action-secondary-fg);
+}
+
+.secondary:hover {
+  background-color: var(--color-action-secondary-bg-hover);
+}
+
+.secondary:active {
+  background-color: var(--color-action-secondary-bg-active);
+}
+
+/* A ghost button has a dashed line around it. */
+.ghost {
+  background-color: transparent;
+  border-style: dashed;
+  border-color: var(--color-action-secondary-border);
+  color: var(--color-action-ghost-fg);
+}
+
+.ghost:hover {
+  background-color: var(--color-action-ghost-bg-hover);
+}
+
+.ghost:active {
+  background-color: var(--color-action-ghost-bg-active);
+}
+
+.button:disabled {
+  background-color: var(--color-action-disabled-bg);
+  border-color: transparent;
+  color: var(--color-action-disabled-fg);
+  cursor: not-allowed;
+}
+
+.fullWidth {
+  display: flex;
+  width: 100%;
+}

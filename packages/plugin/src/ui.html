@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8" />
+<style>
+  body { font: 12px/1.5 Inter, system-ui, sans-serif; margin: 12px; color: var(--figma-color-text, #222); background: var(--figma-color-bg, #fff); }
+  #status { font-weight: 600; margin-top: 4px; }
+  #log { margin: 8px 0 0; padding: 0; list-style: none; color: var(--figma-color-text-secondary, #666); max-height: 72px; overflow: auto; }
+  hr { border: 0; border-top: 1px solid var(--figma-color-border, #ddd); margin: 10px 0; }
+  button { font: inherit; padding: 4px 10px; }
+  #contract { display: block; width: 100%; height: 96px; box-sizing: border-box; margin: 8px 0; font: 11px/1.4 ui-monospace, monospace; }
+  #said { white-space: pre-wrap; margin-top: 8px; }
+</style>
+<div id="file">Starting…</div>
+<div id="status">Waiting for dsc. Run a dsc command in your project.</div>
+<ul id="log"></ul>
+<hr />
+<div>Without dsc: copy the contract of the set that is selected, or paste a contract here and draw its set on this page.</div>
+<textarea id="contract" placeholder="A contract's JSON"></textarea>
+<button id="copy">Copy the selected set's contract</button>
+<button id="paste">Draw the pasted contract</button>
+<div id="said"></div>
+<script>/*SCRIPT*/</script>

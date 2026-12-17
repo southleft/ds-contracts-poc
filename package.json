@@ -1,0 +1,24 @@
+{
+  "name": "ds-contracts",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@10.20.0",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json && tsc -p packages/plugin/tsconfig.json",
+    "size": "node scripts/size.mjs",
+    "loop": "node scripts/loop.mjs",
+    "pack:beta": "node scripts/pack.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.43",
+    "esbuild": "^0.28.2",
+    "typescript": "~6.0.3",
+    "vitest": "^4.1.12"
+  }
+}
