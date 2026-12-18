@@ -120,6 +120,26 @@ it("finds words that are missing, or dots in their place, where they are in anot
   expect("look" in got ? got.look.far!.map((count) => count > 20) : got.error).toEqual([false, true, true]);
 });
 
+it("holds an icon font's glyph as a picture, not as words in another font (0389)", async () => {
+  const dir = flag();
+  mkdirSync(path.join(dir, "src/Icon"));
+  // Four letters drawn about one letter wide, as a ligature draws "info" in an icon font.
+  writeFileSync(path.join(dir, "src/Icon/Icon.tsx"), `export function Icon({ tone = "red" }: { tone?: "red" }) {\n  return <div data-tone={tone} style={{ width: 120, height: 24, background: "#f00", color: "#fff", font: "16px/24px Arial", letterSpacing: "-4px", paddingLeft: 4 }}>info</div>;\n}\n`);
+  const pictures = [picture([[0, 0, 120, 24, RED], [4, 6, 12, 12, WHITE]], {}, 120, 24)];
+  const got = (await renderLooks({ root: dir, styles: [] }, [{ key: "icon", file: "src/Icon/Icon.tsx", exportName: "Icon", lettered: true, cases: pictures.map((): RenderCase => ({ values: { tone: "red" }, state: "default", props: { tone: "red" } })), pictures }])).get("icon")!;
+  expect("look" in got ? got.look.far!.map((count) => count > 20) : got.error).toEqual([true]);
+});
+
+it("leaves out the room of words that are seen alone (0362)", async () => {
+  const dir = flag();
+  mkdirSync(path.join(dir, "src/Busy"));
+  writeFileSync(path.join(dir, "src/Busy/Busy.tsx"), `export function Busy({ tone = "red" }: { tone?: "red" }) {\n  return <div data-tone={tone} style={{ position: "relative", width: 120, height: 24, background: "#f00", font: "14px/24px Arial" }}><span style={{ opacity: 0 }}>Label label label</span><i style={{ position: "absolute", left: 56, top: 8, width: 8, height: 8, background: "#fff" }} /></div>;\n}\n`);
+  // The mark where code has it, and in the corner under the words nobody sees.
+  const pictures = [picture([[0, 0, 120, 24, RED], [56, 8, 8, 8, WHITE]], {}, 120, 24), picture([[0, 0, 120, 24, RED], [4, 2, 8, 8, WHITE]], {}, 120, 24)];
+  const got = (await renderLooks({ root: dir, styles: [] }, [{ key: "busy", file: "src/Busy/Busy.tsx", exportName: "Busy", lettered: true, cases: pictures.map((): RenderCase => ({ values: { tone: "red" }, state: "default", props: { tone: "red" } })), pictures }])).get("busy")!;
+  expect("look" in got ? got.look.far!.map((count) => count > 20) : got.error).toEqual([false, true]);
+});
+
 it("gives a component that covers the window the size its set has (0228)", async () => {
   const dir = flag();
   mkdirSync(path.join(dir, "src/Over"));

@@ -66,6 +66,8 @@ export interface Item {
   swapped?: Set<string>;
   /** The font families its code names first that this machine does not have. */
   lacks?: string[];
+  asked?: string[];
+  fetched?: string[];
   /** The text props that are no words by default with which code renders other elements than with none (0108). */
   mute?: string[];
   /** How its variants look beside it, where the facts agree (0162): how many were held, and the combinations that look different. Or why none was. */
@@ -281,7 +283,7 @@ function jobOf(config: Config, work: Work, at = work.contract!): RenderJob {
   const given = Object.entries(config.code.samples).filter(([name]) => work.code!.notCarried.some((prop) => prop.name === name));
   return { key: work.contract!.id, file: work.contract!.bindings.code!.file, exportName: work.code!.exportName, cases: withWidths(planOf(config, work, at), at), ...(given.length ? { given: Object.fromEntries(given) } : {}), boxed: anew || parts.some((one) => /^(margin|areas)([:.]|$)/.test(stepOf(one.name) ?? "")), words, cuts: anew || parts.some((one) => one.part.svg?.includes(" data-cut=")), ...others };
 }
-const renderOptions = ({ root, code }: Config) => ({ root, styles: code.styles, built: code.built, define: code.define, states: code.states, modes: code.modes, ...(code.svg ? { svg: code.svg } : {}), ...(code.browser === undefined ? {} : { browser: code.browser }), ...(code.wrapper ? { wrapper: code.wrapper } : {}), ...(code.plugins ? { plugins: code.plugins } : {}) });
+const renderOptions = ({ root, code }: Config) => ({ root, styles: code.styles, built: code.built, define: code.define, states: code.states, serve: code.serve, modes: code.modes, ...(code.svg ? { svg: code.svg } : {}), ...(code.browser === undefined ? {} : { browser: code.browser }), ...(code.wrapper ? { wrapper: code.wrapper } : {}), ...(code.plugins ? { plugins: code.plugins } : {}) });
 
 /** Holds each component whose facts agree beside its set, variant by variant, as pictures (0162). Nothing is written or decided from it. */
 async function holdSets(config: Config, link: FigmaLink, render: Render, works: Work[]): Promise<void> {
@@ -319,7 +321,7 @@ async function readLooks(config: Config, render: Render, works: Work[], decided 
   const rendered = jobs.length ? await render(renderOptions(config), jobs) : new Map();
   for (const work of works) {
     const got = rendered.get(work.contract!.id);
-    if (got && "look" in got) [work.raw, work.sheets, work.scripts, work.lacks, work.mute] = [got.look, got.sheets, got.scripts, got.look.missing, wordless(got.look)];
+    if (got && "look" in got) [work.raw, work.sheets, work.scripts, work.lacks, work.mute, work.asked, work.fetched] = [got.look, got.sheets, got.scripts, got.look.missing, wordless(got.look), got.look.asked, got.look.fetched];
     else if (got) [work.noLook, work.unbuilt] = [got.error, got.own === true];
   }
   // A new contract keeps the children React gives only where a render shows the text (0064). Where none does, it is rendered again without it.

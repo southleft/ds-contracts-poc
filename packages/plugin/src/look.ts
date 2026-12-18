@@ -389,8 +389,13 @@ const effectOf = (one: Shadow, rim: number, ink: (key: string) => Variable | und
   return Object.entries(EFFECT).reduce<Effect>((bound, [key, field]) => ((variable) => (variable && !(key === ".spread" && one.inset && rim) ? { ...figma.variables.setBoundVariableForEffect(bound, field, variable), spread: (bound as DropShadowEffect).spread } : bound))(ink(key)), effect);
 };
 // An inner shadow is drawn on what a frame shows of its own: with no fill there is none (0149). With no drop shadow beside it, it goes on the rectangle too, also where the frame clips.
+/** The frames a write gave shadows: once every layer is there, `settle` asks again where theirs are drawn (0382). */
+const casted = new Set<Frame>();
+// A drop shadow that is not drawn behind its frame is left out under all the frame holds, so a layer that stands out of it hides the shadow there (0382).
 const apartOn = (frame: Frame, shadows: readonly Effect[], bare = !(frame.fills as readonly Paint[]).some((paint) => paint.visible !== false), shown = shadows.filter(isShadow).filter((one) => one.visible)): boolean =>
-  (!frame.clipsContent && shown.some((one) => one.spread || (one.type === "DROP_SHADOW" && bare))) || (bare && shown.length > 0 && shown.every((one) => one.type === "INNER_SHADOW"));
+  (!frame.clipsContent && shown.some((one) => one.spread || (one.type === "DROP_SHADOW" && (bare || outward(frame))))) || (bare && shown.length > 0 && shown.every((one) => one.type === "INNER_SHADOW"));
+const outward = (frame: Frame): boolean =>
+  frame.children.some((child) => isLayer(child) && child.layoutPositioning === "ABSOLUTE" && (child.x < -0.01 || child.y < -0.01 || child.x + child.width > frame.width + 0.01 || child.y + child.height > frame.height + 0.01));
 /**
  * Gives a frame its shadows, in Figma's order. Figma draws a spread only on a frame that clips, or on a shape, and the drop shadow of a frame with no fill that shows
  * from the layers in it (0132). So on a frame that does not clip, such shadows all go on a rectangle of their own, under everything else in the frame (`apartOn`).
@@ -613,7 +618,8 @@ function sizing(node: Layer, wide: boolean): "FIXED" | "HUG" | "FILL" {
   return told === "FILL" && Math.abs((Math.abs(node.rotation || 0) % 180) - 90) < 0.01 ? "FIXED" : told;
 }
 function sizedAs(node: Layer, wide: boolean): "FIXED" | "HUG" | "FILL" {
-  if (node.visible) return wide ? node.layoutSizingHorizontal : node.layoutSizingVertical;
+  // A text out of the layout answers "fixed" while it takes its own size (0390): Kaizen's icon in its box.
+  if (node.visible && !(node.type === "TEXT" && "layoutPositioning" in node && node.layoutPositioning === "ABSOLUTE")) return wide ? node.layoutSizingHorizontal : node.layoutSizingVertical;
   const along = node.parent !== null && "layoutMode" in node.parent && node.parent.layoutMode === (wide ? "HORIZONTAL" : "VERTICAL");
   if (inside(node) && (along ? node.layoutGrow === 1 : node.layoutAlign === "STRETCH")) return "FILL";
   if (node.type === "TEXT") return (wide ? node.textAutoResize === "WIDTH_AND_HEIGHT" : node.textAutoResize !== "NONE" && node.textAutoResize !== "TRUNCATE") ? "HUG" : "FIXED";
@@ -1372,7 +1378,7 @@ function drawFrame(frame: Frame, set: Record<string, RawValue>, nested: boolean,
   if (isColor(set.stroke)) border(frame, solid(set.stroke));
   const [clipped, shadows, held] = [frame.clipsContent, typeof set.shadow === "string" ? shadowsOf(set.shadow) : undefined, shadowsOn(frame)];
   clip(frame, set.clip);
-  if (shadows) cast(frame, shadows.map((one, n) => effectOf(one, rim, (key) => ink(`shadow.${n}${key}`))), rim);
+  if (shadows) cast(frame, shadows.map((one, n) => effectOf(one, rim, (key) => ink(`shadow.${n}${key}`))), rim), casted.add(frame);
   else if (frame.clipsContent !== clipped) recast(frame, held);
   // Dashes as a browser draws them are as long as the border is wide.
   const dashes = dashesNow(frame);
@@ -1584,6 +1590,9 @@ export function settle(node: SetNode): void {
       if (strayed || INSETS.some((side) => (typeof was[side] === "number" && typeof now[side] === "number" ? Math.abs(was[side] - now[side]) > 0.01 : was[side] !== now[side]))) place(layer, was);
     }
   }
+  // Where a frame's shadows are drawn depends on the layers it holds (0382), which are all there now.
+  for (const frame of casted) if (!frame.removed) recast(frame);
+  casted.clear();
   // A gradient's angle is told in the frame's own unit square. Each is fitted again, now that every frame has its size.
   for (const [frame, { text, size }] of graded) if (!frame.removed && sizeOf(frame) !== size) fit(frame, text);
   graded.clear();

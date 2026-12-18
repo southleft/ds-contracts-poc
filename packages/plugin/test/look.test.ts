@@ -750,6 +750,12 @@ describe("a part that is not displayed (0047)", () => {
 });
 
 describe("a text trimmed to its capitals (0098)", () => {
+  it("reads a text out of the layout as hugging where it takes its own size, though Figma answers fixed (0390)", () => {
+    const { children: _, ...icon } = node("TEXT", "icon", { fills: [solid(1)], fontName: { family: "Inter", style: "Regular" }, fontWeight: 400, fontSize: 20, lineHeight: { unit: "PIXELS", value: 20 }, letterSpacing: { unit: "PIXELS", value: 0 }, textCase: "ORIGINAL", textDecoration: "NONE", characters: "check", layoutPositioning: "ABSOLUTE", layoutSizingHorizontal: "FIXED", layoutSizingVertical: "FIXED", textAutoResize: "WIDTH_AND_HEIGHT", width: 20, height: 20 });
+    const values = read(frame("root", { layoutMode: "HORIZONTAL", width: 24, height: 24 }, [icon as Bag])).children[0]!.values;
+    expect([values.width, values.height]).toEqual(["hug", "hug"]);
+  });
+
   it("reads a text's vertical trim as its text-box, and sets it where a write says so", async () => {
     const label = node("TEXT", "label", { fills: [solid(1)], fontName: { family: "Inter", style: "Regular" }, fontWeight: 400, fontSize: 14, lineHeight: { unit: "AUTO" }, letterSpacing: { unit: "PIXELS", value: 0 }, textCase: "ORIGINAL", textDecoration: "NONE", textAlignHorizontal: "LEFT", textTruncation: "DISABLED", characters: "Hi", leadingTrim: "NONE" });
     const variant = frame("Tone=A", { layoutMode: "VERTICAL" }, [label], {}, "COMPONENT");
@@ -1016,6 +1022,20 @@ describe("what a write leaves alone", () => {
     expect([under(bare), (bare.effects as Bag[]).length, under(filled), (filled.effects as Bag[]).length]).toEqual([[["RECTANGLE", "shadow", 1]], 0, [], 1]);
     // Both read the same shadow back, and the rectangle is no layer of the frame's.
     expect([read(bare).values.shadow, read(bare).children, read(filled).values.shadow]).toEqual([shadow, [], shadow]);
+  });
+
+  it("draws the shadow of a frame that holds a layer standing out of it on a rectangle of its own, once every layer is there (0382)", async () => {
+    // Figma leaves a drop shadow out under all the frame holds: a ring 4px under a button hid its shadow there.
+    const ring = frame("ring", { layoutPositioning: "ABSOLUTE", x: 0, y: 0, width: 100, height: 44 });
+    const [button, plain] = [frame("button", { fills: [solid(1)], width: 100, height: 40 }, [ring]), frame("plain", { fills: [solid(1)], width: 100, height: 40 })];
+    const variant = frame("Tone=A", {}, [button, plain], {}, "COMPONENT");
+    const set = node("COMPONENT_SET", "Set", {}, [variant]);
+    const shadow = "0px 4px 0px 0px #00401e";
+    await applyLook(set as never, { op: "look", tokens: {}, variants: [{ nodeId: variant.id as string, layers: [{ path: ["button"], set: { shadow } }, { path: ["plain"], set: { shadow } }] }] } as never);
+    settle(set as never);
+    const under = (one: Bag) => (one.children as Bag[]).flatMap((child) => (child.type === "RECTANGLE" ? [[child.name, (child.effects as Bag[]).length]] : []));
+    expect([under(button), (button.effects as Bag[]).length, under(plain), (plain.effects as Bag[]).length]).toEqual([[["shadow", 1]], 0, [], 1]);
+    expect(read(button).values.shadow).toBe(shadow);
   });
 
   it("draws the inner shadow of a frame with no fill on a rectangle of its own, also where the frame clips (0149)", async () => {

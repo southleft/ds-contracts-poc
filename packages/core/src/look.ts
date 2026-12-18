@@ -631,6 +631,10 @@ export interface RawLook {
   pictures?: Record<string, { path: string; type: string; bytes: string; over?: true }>;
   /** The font families the elements name first that this machine does not have, as the browser writes them. Their words were laid out in another font. */
   missing?: string[];
+  /** The addresses its scripts asked for as it ran (0367), which the page does not give. */
+  asked?: string[];
+  /** Of `missing`, the families whose every @font-face takes them from the web (0374). */
+  fetched?: string[];
   /** For a job with pictures: how many pixels of each mount are far from its picture. */
   far?: number[];
 }

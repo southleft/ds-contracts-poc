@@ -11,7 +11,7 @@ looks like in every variant.
 
 *The trailer, 2 minutes 30 seconds, with sound and captions.*
 
-**[Read the docs](https://ds-contracts-46x.pages.dev)** · **[Try the playground](https://ds-contracts-46x.pages.dev/playground/)**: a component, its contract and its Figma set side by side in your browser, nothing to install.
+**[Read the docs](https://dscontracts.pages.dev)** · **[Try the playground](https://dscontracts.pages.dev/playground/)**: a component, its contract and its Figma set side by side in your browser, nothing to install.
 
 ```mermaid
 flowchart LR

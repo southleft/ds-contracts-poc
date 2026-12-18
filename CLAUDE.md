@@ -1275,6 +1275,53 @@ Run the CLI from a folder that has a `dsc.config.json`, for example
   item where the browser put it, at the top with its distance as margin (0360; `based` in `roomsOf`): Figma aligns such a frame by its
   bottom, and the set had LeafyGreen's label 3px low while four of six pictures passed. Only where every item stands on the baseline,
   none above the row's top, and none is a block holding a line (Ring's alert and check box are those: their old reading stays).
+- A grid's one track across the flow whose items are all laid out at one size across, the track's, stands where the track is packed,
+  whatever each item's place in its cell (0361; `exact` beside `pack` in `lane`): Circuit UI's loading dots. The picture check leaves out
+  the room of words only where they are seen (0362; `seen` in `ALONE` in `pictures.ts`): a label at opacity 0 under a loader hid its
+  whole button, and dots drawn in its corner passed.
+- 0360's row also takes a block whose line is what fills it, top to bottom (0363; beside `based` in `roomsOf`): Gravity UI's alert icon.
+  A `repeating-linear-gradient` is written out over its box as one gradient (0364; `unrolled` in `code-look.ts`), also on a moved
+  background larger than the box. An `svg` inside a drawing with no size gets the one the browser resolves (0365; end of `svgOf`):
+  Figma's import gives it its view's size.
+- 0322's hung item may have margins along its row where the items are spaced evenly: its box carries them (0366; `hung` in `held`), and
+  one whose width is its `flex-basis` is given the width laid out once out of the flow: Instructure UI's alert strip.
+- What a component's scripts ask for as it runs (`fetch`, `XMLHttpRequest`) is noted by the page (0367; `asks` in `renderJob`) and said at the top
+  of a report: the page gives nothing. `code.serve` (0368) names folders of the project the app serves at an address's start: a component whose
+  scripts asked for such a file is read once more with the files given (`servedOf` in `render.ts`). Grafana's icons.
+  A `use` whose shape is outside its drawing (a sprite, SLDS's icons) is replaced in the page by that shape before anything is read or
+  pictured (0369; `UNUSE` in `render.ts`); a sprite file not served is named by 0367's line. The picture check's job says what it asked too.
+- An inline element with no words of its own whose words are all in inline elements inside it is tall in its line as they are (0370; `tallIn`
+  in `code-look.ts`). An `svg` whose own box has a background of one color has it as a rectangle under its shapes in its markup, and reads
+  can't compare where padding, a border, corners not alike or a picture keep it out (0371; end of `svgOf` in `render.ts`): Grafana's knob.
+- A line with no words of its own whose items are boxes and inline words with no elements in them, all `vertical-align: middle`, is 0269's row
+  (0372; `middled` in `code-look.ts`); the words' padding and margins above and under are taken off by the page (the loop after `around`).
+- A drawing of another option at a drawing's place, sharing a class, with the same shapes in another paint, is the same element (0373; `unpainted`
+  beside `alike` in `mergeFlip`): Salesforce's icon takes its `fill` from a class one theme takes off, and the set had two icons.
+- A family that lacks and whose every `@font-face` takes it from the web is said so, with what to do (0374; `fetched` at the end of the
+  page in `render.ts`, `said` in `report.ts`). A first letter in styles of its own is named under "Not carried" and in a report's first
+  lines (0375; `dsc-first-letter` in `read`): Figma has no word for it. A part out of the layout at `100%` or `calc(100% - a)` moved back
+  its own size stands `a` in from the far side (0376; beside 0307 in `inset`), and one `calc(100% - a)` in size with one side in pixels
+  is held to both sides (0377; after 0155 in `read`). A regex in the page's code is in a template string: double its backslashes.
+- Hover and press are forced on the component's own element and on its first field (0378; the loop over `forced` in `renderJob` in
+  `render.ts`), as a pointer over the component stands: a field styled on hover (`input:hover ~ .track`) gives the state.
+- A layer of a background or a mask that is a gradient clear all along draws nothing (0380; `DRAWS_ONLY` in `render.ts`, shared by the step
+  that loads pictures and the page that reads): USWDS writes each icon beside `linear-gradient(transparent, transparent)`. A `::before` or
+  `::after` gets its picture as a part, as an element has (`pictureOf`), and a mask of one length, the square box's width, is the box (0384).
+  What is moved out of the layout wholly off the page is not displayed (0381). `100%` across a row that wraps is the pixels laid out (0383):
+  a layer that fills in Figma takes only what its line has left.
+- Figma leaves a frame's drop shadow out under all the frame holds, a clear layer too: a frame that holds a layer standing out of it has its
+  shadows on 0132's rectangle (0382; `outward` and `casted` in the plugin's `look.ts`, asked again in `settle`). Where a stand-in family has no
+  style at a weight, name one in `figma.fonts` that has (0379): Arimo stands for Arial at every weight.
+- A shape placed in `em` or another unit Figma's import does not know is written in pixels in a drawing's markup (0385; the 0290 line in
+  `svgOf`), and a dashed circle written as an arc keeps the turn its styles give it about its middle (0386; `turnAbout` before `arc`).
+- A weight has other foundries' names too (0387; `WEIGHTS` in core's `figma-look.ts`): Roman and Book are 400, Heavy 800. An element clear at
+  rest that an endless animation never makes clear stands at its last frame (0388; the second loop of `MIDWAY` in `render.ts`).
+- Three letters or more drawn no wider than 1.1 times their font size are an icon font's glyph, not words (0389; `glyph` in `ALONE` in
+  `pictures.ts`): the picture check holds their room, and their own pixels closely (0391; `plain` in `HOLD`). Which glyph an option shows is
+  not carried. A text out of the layout is read by its `textAutoResize` (0390; `sizedAs` in the plugin's `look.ts`): Figma answers "fixed".
+- The box the reader makes around an item takes the item's `order` (0392; `inBox`). A drawing's view of another shape than its box is written
+  as a view of the box's shape around it (0393; after 0327 in `svgOf`): Figma stretches a drawing to its frame. An empty `::before`/`::after`
+  0 high or 0 wide with no paint and no margin is not displayed (0394; beside 0122 in `read`), clearfix blocks too.
 - A drawing a stylesheet shows once, fitted (`contain`, `cover`) in the middle, is a `::picture` drawing as any other shown once
   (0332; one condition beside 0135's in `render.ts`): Figma takes no SVG as a fill. Any other picture fitted there stays a fill.
 - A value can stand in a plain stylesheet, a script or a utility class (0173;

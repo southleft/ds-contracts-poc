@@ -52,11 +52,15 @@ const ALONE = `(wide, high, stood) => {
   blocks.forEach((el, index) => (el.style.height = whole[index] + "px"));
   return hosts.map((host) => {
     const el = host.firstElementChild;
-    const words = [];
-    for (const walk = document.createTreeWalker(host, NodeFilter.SHOW_TEXT), range = document.createRange(); walk.nextNode(); ) (range.selectNodeContents(walk.currentNode), words.push(...range.getClientRects()));
+    const words = [], glyphs = [];
+    // Only words that are seen (0362): a label kept at opacity 0 under a loader is no room to leave out.
+    const seen = (el) => getComputedStyle(el).visibility === "visible" && !(function up(at) { return at && at !== host && (getComputedStyle(at).opacity === "0" || up(at.parentElement)); })(el);
+    // Three letters or more drawn no wider than one letter are an icon font's glyph, not words (0389): another font there is another icon.
+    const glyph = (node, rect) => node.data.trim().length >= 3 && rect.width <= 1.1 * parseFloat(getComputedStyle(node.parentElement).fontSize);
+    for (const walk = document.createTreeWalker(host, NodeFilter.SHOW_TEXT), range = document.createRange(); walk.nextNode(); ) seen(walk.currentNode.parentElement) && (range.selectNodeContents(walk.currentNode), (glyph(walk.currentNode, range.getBoundingClientRect()) ? glyphs : words).push(...range.getClientRects()));
     for (let at = el?.parentElement; at && at !== document.body; at = at.parentElement) at.style.setProperty("background", "none", "important");
     const box = el?.getBoundingClientRect();
-    return box && { x: Math.round(box.x + scrollX), y: Math.round(box.y + scrollY), width: box.width, height: box.height, words: words.map((one) => [one.x - box.x, one.y - box.y, one.width, one.height].map(Math.round)) };
+    return box && { x: Math.round(box.x + scrollX), y: Math.round(box.y + scrollY), width: box.width, height: box.height, words: words.map((one) => [one.x - box.x, one.y - box.y, one.width, one.height].map(Math.round)), glyphs: glyphs.map((one) => [one.x - box.x, one.y - box.y, one.width, one.height].map(Math.round)) };
   });
 }`;
 
@@ -152,6 +156,13 @@ const HOLD = `async (web, figma, box, width, height, lettered) => {
   for (const word of lettered ? box?.words ?? [] : []) {
     const mine = inked(softs[0], word, 0, there);
     if (mine && inked(theirs, word, word[2] * ${WORDS} + 2, there / 2) * 2 < mine) count += word[2] * word[3];
+  }
+  // An icon font's glyph is another icon where some of its pixels are far apart, however small the mark (0391): a tick where code has a dash.
+  const plain = box?.glyphs.length && soft(await draw(figma.png, ${ROOM} + Math.round(figma.x * wide), ${ROOM} + Math.round(figma.y * high), wide, high), 0);
+  for (const [x, y, w, h] of plain ? box.glyphs : []) {
+    let n = 0;
+    for (let row = Math.max(0, y) + ${ROOM}; row < Math.min(box.height, y + h) + ${ROOM}; row++) for (let col = Math.max(0, x) + ${ROOM}; col < Math.min(box.width, x + w) + ${ROOM}; col++) if (Math.max(apart(softs[0], plain, row, col), apart(plain, softs[0], row, col)) > 96) n++;
+    if (n >= 6) count += w * h;
   }
   // A run of words with nothing before it in its row, not in the middle of the component, begins where the browser's does (0351): another
   // font changes how far words reach, not where they begin. Ink in Figma's picture just before it, where the browser's has none, moved it.

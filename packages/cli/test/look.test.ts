@@ -435,6 +435,28 @@ describe("the look loop, against a stand-in for Figma", () => {
     expect(other.text.split("\n\n")[0]!.split("\n").slice(1)).toEqual(["Named: left out, status looks like none of its options, and a contract has no word for a prop that is left out: the set rests at one of them. To draw the component without it, name it in the setup file (code.attributes)."]);
   }, 120_000);
 
+  it("says at the top that a component's scripts asked for files as it ran, which the page does not give (0367)", async () => {
+    const icon = `import { useEffect, useState } from "react";\nexport function Icon() {\n  const [svg, setSvg] = useState("");\n  useEffect(() => { fetch("public/img/icons/bell.svg").then((r) => r.text()).then(setSvg, () => {}); }, []);\n  return <span style={{ display: "inline-block", width: 16, height: 16 }} dangerouslySetInnerHTML={{ __html: svg }} />;\n}\n`;
+    const dir = scratch({ "src/Icon/Icon.tsx": icon, "src/Bell/Bell.tsx": icon.replace("function Icon", "function Bell"), "icons/bell.svg": '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><rect width="16" height="16" /></svg>', "src/Sprite/Sprite.tsx": 'export function Sprite() {\n  return <svg width="24" height="24"><use href="/sprites/icons.svg#bell" /></svg>;\n}\n', "sprites/icons.svg": '<svg xmlns="http://www.w3.org/2000/svg"><symbol id="bell" viewBox="0 0 8 8"><circle cx="4" cy="4" r="4" /></symbol></svg>' });
+    const made = await run(dir, "generate src/Icon/Icon.tsx");
+    expect(made.text.split("\n\n")[0]!.split("\n").slice(1)).toEqual(["Icon: its scripts asked for a file as it ran (public/img/icons/bell.svg). The reader's page gives none, so what they bring is in neither its look nor its set."]);
+    // Where the setup says the project serves it, the page gives it (0368): the drawing is in the look, and nothing is said.
+    const setup = JSON.parse(readFileSync(path.join(dir, "dsc.config.json"), "utf8"));
+    writeFileSync(path.join(dir, "dsc.config.json"), JSON.stringify({ ...setup, code: { ...setup.code, serve: { "public/img/icons/": "icons", "/sprites/": "sprites" } } }));
+    const served = await run(dir, "generate src/Bell/Bell.tsx");
+    expect([served.text.split("\n\n")[0]!.split("\n").length, JSON.stringify(contract(dir, "bell").anatomy).includes("<rect")]).toEqual([1, true]);
+    // A use whose shape is a symbol in a file the project serves is that shape in the drawing (0369).
+    const sprite = await run(dir, "generate src/Sprite/Sprite.tsx");
+    expect([sprite.text.split("\n\n")[0]!.split("\n").length, /viewBox=\\"0 0 8 8\\" width=\\"24\\" height=\\"24\\"><circle/.test(JSON.stringify(contract(dir, "sprite").anatomy))]).toEqual([1, true]);
+  }, 120_000);
+
+  it("says a font a stylesheet takes from the web comes from there, and what to do (0374)", async () => {
+    const css = '@font-face { font-family: "Webby"; src: url("https://fonts.example.invalid/webby.woff2") format("woff2"); }\n.root { font-family: "Webby", sans-serif; }\n';
+    const dir = scratch({ "src/Web/Web.tsx": 'import styles from "./Web.module.css";\nexport function Web() {\n  return <span className={styles.root}>Hi</span>;\n}\n', "src/Web/Web.module.css": css });
+    const made = await run(dir, "generate src/Web/Web.tsx");
+    expect(made.text.split("\n\n")[0]!.split("\n")[1]).toMatch(/^The font "?Webby"? comes from the web, and the reader's page takes nothing from the web, .* Name in code.styles a stylesheet that declares "?Webby"?, its weights and styles, from files in the project\.$/);
+  }, 120_000);
+
   it("ends the run that draws a new set with what the next run would say: what code cannot state is can't compare, not a value only Figma has", async () => {
     // Code states the dot's top as a share of a box whose height is not set in pixels (0155), which is can't compare, so the contract says nothing
     // there. Drawn, the layer stands somewhere all the same.

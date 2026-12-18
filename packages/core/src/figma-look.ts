@@ -34,8 +34,8 @@ export function withTokens(file: FigmaFile, table: Record<string, string> = {}):
 }
 
 const WEIGHTS: [number, string[]][] = [
-  [100, ["Thin"]], [200, ["Extra Light", "ExtraLight"]], [300, ["Light"]], [400, ["Regular"]], [500, ["Medium"]],
-  [600, ["Semi Bold", "SemiBold"]], [700, ["Bold"]], [800, ["Extra Bold", "ExtraBold"]], [900, ["Black"]],
+  [100, ["Thin", "Hairline"]], [200, ["Extra Light", "ExtraLight", "Ultra Light", "UltraLight"]], [300, ["Light"]], [400, ["Regular", "Roman", "Normal", "Book"]],
+  [500, ["Medium"]], [600, ["Semi Bold", "SemiBold", "Demi Bold", "DemiBold"]], [700, ["Bold"]], [800, ["Extra Bold", "ExtraBold", "Heavy"]], [900, ["Black"]],
 ];
 /** Among a family's styles where Figma draws it at any weight (0265): a weight with no style of its own is the style below it at that weight. */
 export const AXIS = "wght";
@@ -434,7 +434,7 @@ export function planLook(input: {
     const [upright, style] = typeof n === "number" ? [styleFor(n, styles), styleFor(n, styles, italic)] : [];
     const below = typeof n === "number" && upright === undefined && styles.includes(AXIS) ? WEIGHTS.filter(([at]) => at < n).reverse().map(([at]) => styleFor(at, styles)).find(Boolean) ?? styleFor(400, styles) : undefined;
     if (below) Object.assign(to.set, { fontStyle: below, fontWeight: n });
-    else if (typeof n === "number" && upright === undefined) return problem(`${name} has no style for weight ${id === undefined ? weight : n} in this Figma file`);
+    else if (typeof n === "number" && upright === undefined) return problem(`${name} has no style for weight ${id === undefined ? weight : n} in this Figma file: name in figma.fonts a family Figma has at that weight, or one with a weight axis`);
     // A family with no italic for the weight leaves the text upright.
     if (italic && upright !== undefined && style === undefined) problem(`${name} has no italic style for weight ${n} in this Figma file`);
     if (upright !== undefined) to.set.fontStyle = style ?? upright;

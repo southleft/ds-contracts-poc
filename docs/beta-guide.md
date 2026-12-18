@@ -29,8 +29,9 @@ In Figma, with your file open: Plugins, Development, Import plugin from manifest
 and pick `plugin/manifest.json` from this folder. Then run it: Plugins, Development,
 DS Contracts. Leave its window open; it says "Waiting for dsc". The plugin answers
 for the file it was started in, and only there. If a report begins `the plugin is
-open on another file`, or `Figma was not read`, bring your file's tab into view and
-run the plugin from the menu again.
+open on another file`, or `Figma was not read` from `status` or `sync`, bring your file's
+tab into view and run the plugin from the menu again. `dsc generate` reads code only: its
+report always begins `Figma was not read: dsc generate reads code`, and it needs no plugin.
 
 ## 2. Say where things are (10 minutes)
 
@@ -126,6 +127,12 @@ lists what the file does not say yet. Open it and fill in:
   "active": "data-pressed", "focus": "data-focused", "focus-visible":
   "data-focus-visible" }`. Without it such a library's contracts have no
   state, its sets are drawn at rest, and no line says a state is missing.
+- `code.serve`: for a library whose scripts fetch files from your app as they
+  run (Grafana's icons, from `public/build/img/icons/`), the start of each such
+  address and the folder of your project with those files, like `"serve": {
+  "public/build/img/icons/": "node_modules/@grafana/ui/dist/public/img/icons/" }`.
+  The tool takes nothing from the web or a server: without it, a report begins
+  with a line naming what a component's scripts asked for, and its set lacks it.
 - `code.ignore`: patterns for files the first pattern finds that are no components
   (stories, tests, index files).
 - `code.width`: the width to show a component at when it is as wide as what holds
@@ -152,7 +159,15 @@ theme around it), and after the setup file is put right the same command writes 
 lists what the tool saw and does not carry; "Can't compare" what it could not read.
 Do the same for four more. A file with more than one export, or a default export,
 needs the export said, and can be given a name: `Badge.tsx#Badge`,
-`Badge.tsx#default=Badge`.
+`Badge.tsx#default=Badge`, `Badge.tsx#Badge=MyBadge`. The name is the set's in Figma and the
+contract's file (`my-badge.contract.json`). A line `default of label (code: required in code, so it
+has no default)` needs nothing from you: the set shows the sample text.
+
+The reader's browser page takes nothing from the web. A report that begins `The font … comes
+from the web` means the system's stylesheet loads its font from a server: write a stylesheet of
+your own that declares the same family, weights and styles with `@font-face` from font files in
+your project (a font package in `node_modules` has them), name it under `code.styles`, delete the
+contracts and their copies in `contracts/.base/`, and generate again.
 
 A prop that takes content (`label`, `helperText`, `children`) becomes a text
 property in Figma, shown with a sample text made from its name. A prop meant for an
@@ -396,6 +411,8 @@ what. Make that change, sync once more, and everything agrees again.
   another drawing`): `dsc sync --apply --prefer code` settles it and draws them.
 - A font weight the font does not have in Figma (`Menlo has no style for weight
   300`) keeps a set at "differs" after every sync, with the same line again.
+  Where the family is one you named in `figma.fonts`, name one Figma has at
+  that weight instead: Arimo stands for Arial at every weight from 400 to 700.
 - A text that fills the height of its row is drawn as high as its words, and a
   part out of the layout that is held to the middle or to one side has a fixed
   size: neither follows its box when you resize the set by hand in Figma.
@@ -409,3 +426,14 @@ what. Make that change, sync once more, and everything agrees again.
 - A component that shows something else when it is given content (a spinner that
   hides behind its children) can come out empty: its report says `the component
   rendered nothing`.
+- A font your stylesheets name with no `@font-face` (a licensed family, or an icon
+  font from a package) is missing in every render: each report starts with a line
+  that says so. Import the package's stylesheet in your wrapper, or write the
+  `@font-face` yourself. Where your system has one face for many weights (`font-weight:
+  400 800`), copy that declaration rather than one a weight.
+- An icon font's glyphs (Material Symbols) are drawn as their ligature words in the
+  set, in the family Figma has. Which glyph an option shows is listed under "Not
+  carried": look at such a set beside your component.
+- A package your components import that you cannot install (an internal one) can be
+  stood in for by a small script under `code.plugins` that resolves the import to a
+  file of your own.

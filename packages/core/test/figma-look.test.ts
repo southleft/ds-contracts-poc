@@ -61,6 +61,8 @@ describe("tokens and font styles", () => {
     const all = ["Thin", "ExtraLight", "Light", "Regular", "Medium", "Semi Bold", "Bold", "Extra Bold", "Black"];
     expect([100, 200, 300, 400, 500, 600, 700, 800, 900].map((weight) => styleFor(weight, all))).toEqual(all);
     expect([styleFor(600, ["Regular", "SemiBold", "Semi Bold"]), styleFor(600, ["Regular", "Bold"]), styleFor(450, all)]).toEqual(["Semi Bold", undefined, undefined]);
+    // Other foundries' names (0387): Avenir comes in Book, Roman, Medium, Heavy and Black.
+    expect([400, 800, 700].map((weight) => styleFor(weight, ["Light", "Book", "Roman", "Medium", "Heavy", "Black"]))).toEqual(["Roman", "Heavy", undefined]);
     // An italic is a style too: plain "Italic" at the regular weight, and the weight's name before it at any other.
     const slanted = ["Regular", "Italic", "Bold", "Bold Italic", "SemiBold Italic"];
     expect([400, 700, 600, 500].map((weight) => styleFor(weight, slanted, true))).toEqual(["Italic", "Bold Italic", "SemiBold Italic", undefined]);
@@ -655,7 +657,7 @@ describe("planLook", () => {
     expect(font("{font-sans}", "{weight-medium}", "family")).toEqual([{ fontFamily: "Inter", fontStyle: "Medium" }, { ...sans, fontWeight: "weight-medium" }, []]);
     // The half that is not written stays as Figma has it: the contract says nothing there, or says something else that is not to be written.
     expect([font(undefined, "700"), font("Arial", "700", "weight")]).toEqual(Array(2).fill([{ fontFamily: "Inter", fontStyle: "Bold" }, sans, []]));
-    expect(font("Inter", "600")).toEqual([{ fontFamily: "Inter", fontStyle: "Regular" }, undefined, ["Inter has no style for weight 600 in this Figma file"]]);
+    expect(font("Inter", "600")).toEqual([{ fontFamily: "Inter", fontStyle: "Regular" }, undefined, ["Inter has no style for weight 600 in this Figma file: name in figma.fonts a family Figma has at that weight, or one with a weight axis"]]);
     // Where the family takes any weight (0265), a weight with no style of its own is the style below it, drawn at the weight.
     file.fonts.Inter!.push(AXIS);
     expect([font("Inter", "450"), font("Inter", "600")]).toEqual([[{ fontFamily: "Inter", fontStyle: "Regular", fontWeight: 450 }, undefined, []], [{ fontFamily: "Inter", fontStyle: "Medium", fontWeight: 600 }, undefined, []]]);
@@ -675,7 +677,7 @@ describe("planLook", () => {
     file.variables.push({ id: "V:7", name: "weight/heavy", type: "FLOAT" }, { id: "V:8", name: "font/display", type: "STRING" });
     file.fonts.Mono = ["Light", "Bold"];
     expect(font("Mono", "{weight-heavy}")).toEqual([{ fontFamily: "Mono", fontStyle: "Light" }, { fontWeight: "weight-heavy" }, []]);
-    expect(font("Mono", "{weight-medium}")).toEqual([{ fontFamily: "Mono", fontStyle: "Light" }, undefined, ["Mono has no style for weight 500 in this Figma file"]]);
+    expect(font("Mono", "{weight-medium}")).toEqual([{ fontFamily: "Mono", fontStyle: "Light" }, undefined, ["Mono has no style for weight 500 in this Figma file: name in figma.fonts a family Figma has at that weight, or one with a weight axis"]]);
     expect(font("{font-display}", "400")).toEqual([undefined, undefined, ['"{font-display}" is not a font this Figma file can use. Name the family Figma draws in its place in the setup file (figma.fonts)']]);
     // A token nobody knows is left out: as a weight, the family is still written; as a family, the font is not.
     const ghost = ["token {ghost} is not in code and has no variable in Figma, so nothing is written for it"];

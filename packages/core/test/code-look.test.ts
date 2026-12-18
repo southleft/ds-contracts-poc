@@ -1086,6 +1086,16 @@ describe("proposeAnatomy", () => {
     const typedAt = (type: string) => at(read(typed, told, banner, { props: [{ name: "type", options: ["neutral", "error"] }], states: [] }), `type=${type}/default`)["div/display"];
     expect([typedAt("neutral"), typedAt("error")]).toEqual(["none", "shown"]);
   });
+  it("reads a drawing that an option paints otherwise as the same element (0373)", () => {
+    const INFO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M2 2h20v20H2z" fill="rgb(116, 116, 116)"/></svg>';
+    const note = component("Note", [pick("theme", ["plain", "dark"]), text("label")]);
+    const drawn = look(note, ({ values }) => el("div", "", "", { display: "flex" }, [{ ...el("svg", values.theme === "dark" ? "icon" : "icon muted", "", { display: "inline", width: "24px", height: "24px" }), svg: values.theme === "dark" ? INFO.replace("116, 116, 116", "255, 255, 255") : INFO }, el("p", "", "dsc:label")]));
+    expect(Object.keys(propose(drawn, note).root.parts!)).toEqual(["svg", "label"]);
+    expect(propose(drawn, note).root.parts!.svg!.bindings).toEqual(sel("svg"));
+    // Another shape stays another element.
+    const other = look(note, ({ values }) => el("div", "", "", { display: "flex" }, [{ ...el("svg", values.theme === "dark" ? "icon" : "icon muted", "", { display: "inline", width: "24px", height: "24px" }), svg: values.theme === "dark" ? INFO.replace("M2 2h20v20H2z", "M2 2h9v9H2z") : INFO }, el("p", "", "dsc:label")]));
+    expect(Object.keys(propose(other, note).root.parts!)).toHaveLength(3);
+  });
   it("reads a part that a prop drawn as a variant shows in each combination's own mount, and a text whose element has no words as not displayed (0124)", () => {
     const card = component("Card", [flag("loading"), text("children")]);
     const body = (loading: unknown) => el("div", "body", loading ? "" : "dsc:children", { display: "flex", "font-size": "14px" }, loading ? [el("ul", "", "")] : []);

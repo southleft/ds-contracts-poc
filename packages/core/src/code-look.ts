@@ -360,7 +360,8 @@ function lineup(node: RawNode): (RawNode | null)[] {
 /** Words in the line, on its baseline, at least as high as the box's own line and letters: their line is the box's (0298). */
 const tallIn = (node: RawNode, child: RawNode): boolean => {
   const px = (one: RawNode, field: string) => parseFloat(one.styles[field] ?? "") || 0;
-  return child.styles["display"] === "inline" && child.text !== "" && (child.styles["vertical-align"] ?? "baseline") === "baseline" && px(node, "line-height") > 0 && px(child, "line-height") >= px(node, "line-height") && px(child, "font-size") >= px(node, "font-size");
+  // Words inside an inline element of their own count for one that has none of its own (0370).
+  return child.styles["display"] === "inline" && (child.text !== "" || (child.children.length > 0 && child.children.every((one) => tallIn(node, one)))) && (child.styles["vertical-align"] ?? "baseline") === "baseline" && px(node, "line-height") > 0 && px(child, "line-height") >= px(node, "line-height") && px(child, "font-size") >= px(node, "font-size");
 };
 const stacks = (node: RawNode): boolean => {
   const block = (child?: RawNode) => !child || BLOCKS.test(child.styles["display"] ?? "");
@@ -376,8 +377,8 @@ const stacks = (node: RawNode): boolean => {
 const runs = (node: RawNode): boolean =>
   !isFlex(node) && !/grid$/.test(laysOut(node)) && flow(node).length > 0 && (node.text === "" || worded(node)) &&
   (middled(node) || topped(node) || flow(node).every((child, _, all) => /^inline/.test(child.styles["display"] ?? "") && (child.styles["vertical-align"] === "baseline" || (all.length === 1 && node.text === ""))));
-/** A line whose items are all boxes in its middle, with words of its own or more than one item (0269): a row whose items stand in the middle. Words in the line are no box. */
-const middled = (node: RawNode): boolean => (node.text !== "" || flow(node).length > 1) && flow(node).every((child) => (/^inline-/.test(child.styles["display"] ?? "") || child.svg !== undefined || child.tag === "img") && child.styles["vertical-align"] === "middle");
+/** A line whose items are all boxes in its middle, with words of its own or more than one item (0269): a row whose items stand in the middle. Words in the line are no box, but for an inline child's own words where the line has none (0372). */
+const middled = (node: RawNode): boolean => (node.text !== "" || flow(node).length > 1) && flow(node).every((child) => (/^inline-/.test(child.styles["display"] ?? "") || child.svg !== undefined || child.tag === "img" || (node.text === "" && child.styles["display"] === "inline" && child.text !== "" && !child.children.length)) && child.styles["vertical-align"] === "middle");
 /** Whether no words stand anywhere in it. */
 const unworded = (node: RawNode): boolean => node.text === "" && node.children.every(unworded);
 /** A line of boxes at its top beside words as high as the line (0334): each stands at the top, as in a row whose items stand at its start. */
@@ -444,7 +445,10 @@ function lane(node: RawNode): Lane | { cant: string } | undefined {
   const [selves, length] = column ? [["align-self", "justify-self"], "height"] : [["justify-self", "align-self"], "width"];
   const said = lineup(node).map((item) => (item && (item.styles[selves[1]!] ?? "auto") !== "auto" ? item.styles[selves[1]!] : cell));
   const snug = SNUG.test(s[column ? "width" : "height"] ?? "");
-  const pack = span === "hug" && !snug && at(across) && (count === 1 || said.every((word) => at(word) === at(across))) ? at(across) : undefined;
+  // So does one whose every item is laid out at one size across, the track's: each stands the same anywhere in its cell (0361).
+  const acrossOf = new Set(lineup(node).map((item) => item && laidOut(item)[column ? 0 : 1]));
+  const exact = acrossOf.size === 1 && [...acrossOf][0] !== undefined && (span === "hug" || pxOf(span) === [...acrossOf][0]);
+  const pack = (span === "hug" || exact) && !snug && at(across) && (count === 1 || exact || said.every((word) => at(word) === at(across))) ? at(across) : undefined;
   if (span !== "fill" && !pack && !(span === "hug" && (loose(across) || snug))) return no(`its one ${column ? "column" : "row"} does not span the box`);
   const [sizes, spill]: [Lane["sizes"], Lane["spill"]] = [new Map(), new Map()];
   for (const [i, item] of lineup(node).entries()) {
@@ -555,6 +559,29 @@ const TO: Record<string, Gradient["angle"]> = {
   // A browser names the side first. A contract names a corner as people do.
   "to right top": "to top right", "to right bottom": "to bottom right", "to left bottom": "to bottom left", "to left top": "to top left",
 };
+/**
+ * A gradient repeated along its line, written out over the box as one that is not (0364): Figma has no repeated gradient. Its background may be
+ * larger than the box and moved where it covers it: the box shows the same stripes, further along the line.
+ */
+function unrolled(inner: string, size: string, where: string, s: Record<string, string>): { angle: number; stops: { color: Rgba; at: number }[] } | string {
+  const [bw, bh, pieces] = [pxOf(s["inline-size"] ?? ""), pxOf(s["block-size"] ?? ""), commas(inner)];
+  const turn = /^(-?[\d.]+)deg$/.exec(pieces[0] ?? "");
+  if (!bw || !bh || !turn) return "its gradient is repeated, which is written out only at an angle in degrees over a box of a known size";
+  const [a, sizes] = [(Number(turn[1]) * Math.PI) / 180, size.split(" ")];
+  const [tw, th] = [bw, bh].map((box, i) => ((one) => (/^(auto|cover)$/.test(one) ? box : /%$/.test(one) ? (parseFloat(one) / 100) * box : pxOf(one)))(sizes[i] ?? "auto"));
+  const [px, py] = where.split(" ").map((one, i) => (/%$/.test(one) ? (parseFloat(one) / 100) * ([bw, bh][i]! - [tw, th][i]!) : pxOf(one)));
+  if ([tw, th, px, py].some((n) => n === undefined) || px! > 0.01 || py! > 0.01 || px! + tw! < bw - 0.01 || py! + th! < bh - 0.01) return "its gradient is repeated on a background that does not cover its box";
+  const [dx, dy, line] = [Math.sin(a), -Math.cos(a), (w: number, h: number) => Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a))];
+  const [long, short] = [line(tw!, th!), line(bw, bh)];
+  const offset = (bw / 2 - px! - tw! / 2) * dx + (bh / 2 - py! - th! / 2) * dy + (long - short) / 2;
+  const stops = pieces.slice(1).map((stop) => /^(.+?\))(?: (-?[\d.]+)(%|px))?$/.exec(stop));
+  const at = stops.map((stop, i) => (stop?.[2] !== undefined ? Number(stop[2]) * (stop[3] === "px" ? 1 : long / 100) : i === 0 ? 0 : i === stops.length - 1 ? long : NaN));
+  const [tints, period] = [stops.map((stop) => cssColor(stop?.[1] ?? "")), at.at(-1)! - at[0]!];
+  if (stops.length < 2 || tints.some((tint) => !tint) || at.some(Number.isNaN) || !(period > 0) || short / period > 200) return "its gradient is repeated in a way the tool does not write out";
+  const out: { color: Rgba; at: number }[] = [];
+  for (let k = Math.floor((offset - at.at(-1)!) / period); at[0]! + k * period <= offset + short; k++) at.forEach((one, i) => out.push({ color: tints[i]!, at: ((one + k * period - offset) / short) * 100 }));
+  return { angle: ((Number(turn[1]) % 360) + 360) % 360, stops: piece(out) };
+}
 /** The stops of a line that runs past 0% and 100%, cut off there, with the colors the line has at the two cuts (0181). */
 function piece(stops: { color: Rgba; at: number }[]): { color: Rgba; at: number }[] {
   const tint = (at: number): Rgba => {
@@ -593,6 +620,13 @@ function gradients(node: RawNode): Got {
     const share = size!.split(" ").map((one, i) => ((n, box) => (/px$/.test(one) && n !== undefined && box ? `${(n / box) * 100}%` : one))(pxOf(one), pxOf(s[i ? "block-size" : "inline-size"] ?? ""))).join(" ");
     const [spans, sits] = [/^([\d.]+)%(?: (?:([\d.]+)%|auto))?$/.exec(share), /^([\d.]+)% ([\d.]+)%$/.exec(where!)].map((found) => found?.slice(1).map((part) => Number(part ?? 100) / 100));
     const large = picture === undefined && spans && sits && spans.every((span) => span >= 1) && !spans.every((span) => span === 1) ? { spans, sits } : undefined;
+    const repeated = /^repeating-linear-gradient\((.*)\)$/.exec(one)?.[1];
+    if (repeated !== undefined) {
+      const out = unrolled(repeated, size!, where!, s);
+      if (typeof out === "string") return no(out);
+      list.push(out);
+      continue;
+    }
     if (picture === undefined && !large && !/^(auto|cover|contain|100% 100%)$/.test(size!)) return no(`its gradient is sized in a way Figma has no word for (background-size: ${size})`);
     if (picture !== undefined) {
       // Figma puts a picture that covers or fits in the middle, and starts a tiled one at the top left. One that leaves no room shows a piece of itself (0214).
@@ -723,6 +757,10 @@ function inset(node: RawNode, field: string, up?: RawNode): Got {
   const given = near === "50%" ? (pxOf(s[`margin-${start}`] ?? "") ?? 0) : -(pxOf(s[`margin-${end}`] ?? "") ?? 0);
   const [half, back] = [(laidOut(node)[axis] ?? NaN) / 2, (shift(node)?.[axis] ?? NaN) + given];
   if ((near === "50%" && far === "auto" && Math.abs(back + half) < 0.01) || (near === "auto" && far === "50%" && Math.abs(back - half) < 0.01)) return got(field === start ? "center" : "auto");
+  // At the far side less a length, and its own size back: it stands that length in from the far side (0376).
+  const less = (side: string) => (side === "100%" ? 0 : ((m) => (m ? Number(m[1]) : undefined))(/^calc\(100% - ([\d.]+)px\)$/.exec(side)));
+  if (near !== "auto" && far === "auto" && less(near) !== undefined && Math.abs(back + 2 * half) < 0.01) return field === start ? got("auto") : got(px(less(near)!));
+  if (far !== "auto" && near === "auto" && less(far) !== undefined && Math.abs(back - 2 * half) < 0.01) return field === start ? got(px(less(far)!)) : got("auto");
   // With a size stated, one side places the element: the near one where both are stated. At 100% it is as large as its box, so the other side is as far out as this one is in.
   const turned = (side: string): string => (s[size] !== "100%" ? "auto" : pxOf(side) === undefined ? side : px(-pxOf(side)!));
   if ((s[size] ?? "auto") !== "auto") [near, far] = near !== "auto" ? [near, turned(near)] : [turned(far), far];
@@ -1249,6 +1287,7 @@ function gapsOf(raw: RawLook, list: FlatPart[], flags: CodeProp[], names: Map<st
         if (node.styles["position"] === "relative" && INSETS.some((side) => (node.styles[side] ?? "auto") !== "auto")) add(`${name}: it is moved from its place (position: relative), which is not carried`);
         if (text !== undefined && parent !== undefined && boxy(node)) add(`${name}: it has padding, a background, a border or an outline in code, which a text cannot carry`);
         if (part.svg !== undefined && !/^(none)?$/.test(node.styles["box-shadow"] ?? "")) add(`${name}: the shadow of its box is not carried: it is a drawing`);
+        if (node.styles["dsc-first-letter"]) add(`${name}: its first letter has styles of its own (::first-letter: ${node.styles["dsc-first-letter"]}), which are not carried`);
         if (node.tag === "img" && node.picture === undefined) add(`${name}: its picture is no file of the bundle, and is not carried`);
         if (node.inner) add(`${name}: its words have elements in them, whose own styles are not carried (${node.inner.join(", ")})`, `${name}: inner`);
         if (isPseudo(node.tag) && !node.styles["content"]?.startsWith('"')) add(`${name}: its content is not words, and is not carried (${node.styles["content"]})`, `${name}: content`);
@@ -1304,7 +1343,9 @@ function mergeFlip(into: Seen[], from: RawNode, prop: string | undefined, restsO
   // A box cut to a shape is the same element in another shape (0230).
   // Two options that each bring a drawing with the same classes bring one part, which shows another drawing for each (0180).
   // What an option before it brought is the same element only where they share a class (0263): a label another option hides stood in for an icon.
-  const alike = (one: Seen | undefined, node: RawNode) => (one && (prop !== undefined || !one.added || !one.node.classes.length || one.node.classes.some((name) => node.classes.includes(name))) && (prop !== undefined || node.tag !== "svg" || one.node.svg === node.svg || (one.added && !one.visible && one.node.svg && node.svg && node.classes.length && one.node.classes.join(" ") === node.classes.join(" "))) ? one : undefined);
+  // The same shapes in another paint, where they share a class, are one drawing too (0373).
+  const unpainted = (markup = "") => markup.replace(/ (?:fill|stroke|stop-color)(?:-opacity)?="[^"]*"/g, "");
+  const alike = (one: Seen | undefined, node: RawNode) => (one && (prop !== undefined || !one.added || !one.node.classes.length || one.node.classes.some((name) => node.classes.includes(name))) && (prop !== undefined || node.tag !== "svg" || one.node.svg === node.svg || (one.node.classes.some((name) => node.classes.includes(name)) && unpainted(one.node.svg) === unpainted(node.svg)) || (one.added && !one.visible && one.node.svg && node.svg && node.classes.length && one.node.classes.join(" ") === node.classes.join(" "))) ? one : undefined);
   for (const tag of new Set(flipped.map((node) => node.tag))) {
     // An element has one ::before and one ::after: one another prop brought is this one (0310).
     const [was, is] = [into.filter((one) => (!one.added || (prop === undefined && !one.visible) || (prop !== undefined && (one.visible === undefined || one.visible.prop === prop)) || tag.startsWith("::")) && one.node.tag === tag), flipped.filter((node) => node.tag === tag)];

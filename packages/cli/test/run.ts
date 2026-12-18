@@ -24,7 +24,7 @@ export const render: Render = async (options, jobs) => {
     }
   };
   walk(path.join(options.root, "src"));
-  const sources = hash.update(JSON.stringify([options.styles, options.browser, options.wrapper, options.define, options.built, options.plugins, options.states, options.modes, options.texts])).digest("hex");
+  const sources = hash.update(JSON.stringify([options.styles, options.browser, options.wrapper, options.define, options.built, options.plugins, options.states, options.serve, options.modes, options.texts])).digest("hex");
   // A trial renders a stylesheet with another text than its file has, so that text is part of what was asked.
   const key = (job: (typeof jobs)[number]) => `${sources} ${JSON.stringify({ ...job, key: "", trial: options.sheets?.[job.key] })}`;
   const fresh = await renderLooks(options, jobs.filter((job) => !seen.has(key(job))));

@@ -35,6 +35,8 @@ export interface Config {
     samples: Record<string, string>;
     /** The attributes a script sets on an element in place of a state the browser knows (0144), by that state: hover, active, focus, focus-visible. */
     states: Record<string, string>;
+    /** The start of an address a script asks for, to the folder of the project whose files the app serves there (0368). */
+    serve: Record<string, string>;
     /** Each further mode of Figma's collections, by its name, and how code shows it (0161): a class, an attribute, or the media query for a dark screen. */
     modes: Record<string, string>;
     /** The browser that renders the components. Left out: Chrome, Chromium or Edge, where they are usually installed. */
@@ -101,7 +103,7 @@ export function loadConfig(root: string): Config {
     for (const key of Object.keys(given)) if (!known.includes(key)) errors.push(`${under}${key}: not a key the setup file has ${under ? `under "${under.slice(0, -1)}"` : "at its top"}. The keys there are: ${known.join(", ")}`);
   };
   only(raw, ["config", "idPrefix", "contracts", "code", "figma"], "");
-  only(code, ["components", "ignore", "tsconfig", "disabledProp", "styles", "browser", "create", "width", "wrapper", "attributes", "slots", "props", "samples", "states", "modes", "define", "svg", "plugins", "classes", "sheet"], "code.");
+  only(code, ["components", "ignore", "tsconfig", "disabledProp", "styles", "browser", "create", "width", "wrapper", "attributes", "slots", "props", "samples", "states", "serve", "modes", "define", "svg", "plugins", "classes", "sheet"], "code.");
   const outside = (file: string) => path.isAbsolute(file) || path.relative(root, path.resolve(root, file)).startsWith("..") || !statSync(path.resolve(root, file), { throwIfNoEntry: false })?.isFile();
   if (code.plugins !== undefined && outside(text(code.plugins, "code.plugins"))) errors.push(`code.plugins: ${String(code.plugins)} is not a file in the setup file's folder. It is the script that exports your build's plugins`);
   const forms = code.classes === undefined ? [] : [code.classes].flat();
@@ -111,6 +113,8 @@ export function loadConfig(root: string): Config {
   if (Object.values(slots).some((value) => typeof value !== "string" || !value)) errors.push("code.slots: must be a table from a prop's name to the id of the contract it is shown with");
   const states = bag(code.states) as Record<string, string>;
   if (Object.entries(states).some(([state, names]) => !/^(hover|active|focus|focus-visible)$/.test(state) || typeof names !== "string")) errors.push("code.states: must be a table from hover, active, focus or focus-visible to the attributes a script sets in that state");
+  const serve = bag(code.serve) as Record<string, string>;
+  for (const [start, folder] of Object.entries(serve)) if (typeof folder !== "string" || path.isAbsolute(folder) || path.relative(root, path.resolve(root, folder)).startsWith("..") || !statSync(path.resolve(root, folder), { throwIfNoEntry: false })?.isDirectory()) errors.push(`code.serve: "${start}" must name a folder in the setup file's folder, whose files the app serves at that address (0368)`);
   const modes = bag(code.modes) as Record<string, string>;
   for (const [mode, how] of Object.entries(modes)) {
     if (mode === FIRST_MODE) errors.push(`code.modes: "${FIRST_MODE}" is the name the last agreed values have for the first mode, the look at rest. Name the further modes only`);
@@ -197,6 +201,7 @@ export function loadConfig(root: string): Config {
       slots,
       samples,
       states,
+      serve,
       modes,
       define: Object.fromEntries(Object.entries(bag(code.define)).map(([name, value]) => [name, JSON.stringify(value)])),
       ...(code.svg === "component" ? { svg: "component" as const } : {}),

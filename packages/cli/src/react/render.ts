@@ -25,6 +25,8 @@ export interface RenderOptions {
   define?: Record<string, string>;
   /** The attributes a script sets on an element in place of a state (0144), by the state. They are set where the state is forced. */
   states?: Record<string, string>;
+  /** The start of an address a script asks for, to the folder whose files the app serves there (0368). */
+  serve?: Record<string, string>;
   /** How code shows each further mode of Figma's (0161), by its name: a class, an attribute, or the media query for a dark screen. */
   modes?: Record<string, string>;
   /** "component": an .svg file a script imports is a component (0076). */
@@ -126,6 +128,11 @@ const GLYPHS = String.raw`(async () => {
   }
 })()`;
 
+/** A layer of a background or a mask that is a gradient clear all along draws nothing (0380): the page's code for it, used where pictures are loaded and read. */
+const DRAWS_ONLY = `  const layersOf = (said) => { const all = []; let depth = 0, from = 0; [...said].forEach((c, i) => { depth += c === "(" ? 1 : c === ")" ? -1 : 0; if (c === "," && !depth) all.push(said.slice(from, i).trim()), (from = i + 1); }); return [...all, said.slice(from).trim()]; };
+  const clearOf = (one) => /^(repeating-)?(linear|radial|conic)-gradient\\(/.test(one) && !/#|hsla?\\(|okl|lab\\(|lch\\(|color\\(/.test(one) && ((tints) => tints.length > 0 && tints.every((tint) => /^rgba\\(\\d+, \\d+, \\d+, 0\\)$/.test(tint)))(one.match(/rgba?\\([^)]*\\)/g) ?? []);
+  const drawsOnly = (said) => ((kept) => (kept.length ? kept.join(", ") : "none"))(layersOf(said).filter((one) => !clearOf(one)));`;
+
 /** The pseudo-classes that put an element in a state. Any other state is not forced: "disabled" is a prop. */
 const FORCED = new Map([["hover", ["hover"]], ["active", ["hover", "active"]], ["focus-visible", ["focus", "focus-visible"]]]);
 export const FOCUSED = `input:enabled:not([type="hidden"]), select:enabled, textarea:enabled, [contenteditable], ${["switch", "checkbox", "radio", "slider", "combobox", "textbox", "spinbutton"].map((role) => `[role="${role}"]:not(:disabled)`).join(", ")}`;
@@ -145,6 +152,14 @@ const MIDWAY = `(() => {
       const near = all.sort((a, b) => a[0] - b[0])[0]?.[1];
       for (const prop of ["stroke-dasharray", "stroke-dashoffset"]) if (near?.style.getPropertyValue(prop)) el.style.setProperty(prop, near.style.getPropertyValue(prop), "important");
     }
+  }
+  // An element clear at rest that an animation never makes clear stands at its last frame (0388): a loader's dots fade and are never gone.
+  for (const el of document.querySelectorAll("[data-dsc] *")) {
+    const s = getComputedStyle(el);
+    if (s.animationName === "none" || /forwards|both/.test(s.animationFillMode) || s.opacity !== "0") continue;
+    const all = s.animationName.split(", ").flatMap((name) => [...(frames.get(name)?.cssRules ?? [])]).filter((one) => one.style.getPropertyValue("opacity"));
+    const last = all.find((one) => one.keyText.split(",").some((at) => at.trim() === "100%"));
+    if (last && all.every((one) => parseFloat(one.style.getPropertyValue("opacity")) > 0)) el.style.setProperty("opacity", last.style.getPropertyValue("opacity"), "important");
   }
 })()`;
 const STILL = "*,*::before,*::after{transition:none!important;animation-duration:0s!important;animation-delay:0s!important;animation-iteration-count:1!important}";
@@ -331,6 +346,9 @@ const LOOK = `(() => {
     const dashed = (shape, s = getComputedStyle(shape), long = shape.getTotalLength(), k = shape.hasAttribute("pathLength") ? long / shape.pathLength.baseVal : 1, dash = parseFloat(s.strokeDasharray) * k, from = ((((parseFloat(s.strokeDashoffset) * k) % (2 * dash)) + 2 * dash) % (2 * dash))) =>
       !/^([\\d.]+)px(, \\1px)?$/.test(s.strokeDasharray) ? undefined : from > dash - 0.01 && from + long < 2 * dash + 0.01 ? open(s) && "none" : from + long < dash + 0.01 ? "whole" : undefined;
     // A circle with no fill of which its dashes show one stretch is that stretch (0220): Figma takes no offset of a dash. Its line starts on the right and runs clockwise.
+    // A turn of a circle's own about its middle turns the arc it is written as (0386): a spinner's track starts at the top.
+    const turnAbout = (s, x, y, m = /^matrix\\(([^)]*)\\)$/.exec(s.transform)?.[1].split(", ").map(Number), about = s.transformOrigin.split(" ").map(parseFloat)) =>
+      m && Math.abs(m[0] - m[3]) < 1e-3 && Math.abs(m[1] + m[2]) < 1e-3 && Math.abs(Math.hypot(m[0], m[1]) - 1) < 1e-3 && Math.abs(about[0] - x) < 0.01 && Math.abs(about[1] - y) < 0.01 ? Math.atan2(m[1], m[0]) : undefined;
     const arc = (shape, s = getComputedStyle(shape)) => {
       const dashes = s.strokeDasharray === "none" ? [] : s.strokeDasharray.split(", ").map(parseFloat);
       if (shape.localName !== "circle" || !open(s) || !dashes.length) return undefined;
@@ -349,18 +367,20 @@ const LOOK = `(() => {
       }
       if (shown.length > 1 && shown[0][0] === 0 && shown.at(-1)[1] === long) shown.unshift([shown.pop()[0], shown.shift()[1] + long]);
       if (shown.length !== 1 || shown[0][1] - shown[0][0] >= long) return shown.length > 1 && off ? "dashed" : undefined;
-      const spot = (at) => [x + r * Math.cos(at / r), y + r * Math.sin(at / r)].map((one) => Math.round(one * 1000) / 1000).join(" ");
+      const turn = turnAbout(s, x, y) ?? 0;
+      const spot = (at) => [x + r * Math.cos(at / r + turn), y + r * Math.sin(at / r + turn)].map((one) => Math.round(one * 1000) / 1000).join(" ");
       return "M" + spot(shown[0][0]) + "A" + r + " " + r + " 0 " + (shown[0][1] - shown[0][0] > long / 2 + 0.01 ? 1 : 0) + " 1 " + spot(shown[0][1]);
     };
     const arcs = shapes.map((shape) => (shape instanceof SVGGeometryElement ? arc(shape) : undefined));
     const gone = shapes.map((shape) => !shape.closest(KEPT) && (off(shape) || (shape instanceof SVGGeometryElement && (getComputedStyle(shape).visibility !== "visible" || dashed(shape) === "none"))));
     // A place or a size the styles give a shape in pixels or percent is written on it (0290): the markup then draws what the browser draws.
-    shapes.forEach((shape, i) => shape instanceof SVGGeometryElement && ["cx", "cy", "r", "rx", "ry", "x", "y", "width", "height"].forEach((prop) => ((value) => value !== getComputedStyle(twins[i]).getPropertyValue(prop) && /^-?[\\d.]+(px|%)$/.test(value) && twins[i].setAttribute(prop, value.replace(/px$/, "")))(getComputedStyle(shape).getPropertyValue(prop))));
+    // So is one its markup gives in a unit of type or of the screen (0385): an importer that knows no such unit leaves the shape out.
+    shapes.forEach((shape, i) => shape instanceof SVGGeometryElement && ["cx", "cy", "r", "rx", "ry", "x", "y", "width", "height"].forEach((prop) => ((value) => (value !== getComputedStyle(twins[i]).getPropertyValue(prop) || /(r?em|ex|ch|v(w|h|min|max)|cm|mm|in|pt|pc|q)$/i.test(twins[i].getAttribute(prop) ?? "")) && /^-?[\\d.]+(px|%)$/.test(value) && twins[i].setAttribute(prop, value.replace(/px$/, "")))(getComputedStyle(shape).getPropertyValue(prop))));
     // A transform that moves nothing is none (0302): an animation read where it ends leaves one.
     const style = (shape, prop, v = getComputedStyle(shape).getPropertyValue(prop)) => (v === "matrix(1, 0, 0, 1, 0, 0)" ? "none" : v);
     // A stroke that does not scale is as wide as it shows, in the drawing's own units, where the drawing scales it alike both ways (0339).
     const unscaled = shapes.map((shape) => ((m) => (shape instanceof SVGGeometryElement && getComputedStyle(shape).vectorEffect === "non-scaling-stroke" && m && Math.abs(Math.hypot(m.a, m.b) - Math.hypot(m.c, m.d)) < 0.001 ? Math.hypot(m.a, m.b) : undefined))(shape.getCTM?.()));
-    const changed = BEYOND.filter((prop) => shapes.some((shape, i) => !gone[i] && !(prop === "vector-effect" && unscaled[i]) && style(shape, prop) !== style(twins[i], prop)));
+    const changed = BEYOND.filter((prop) => shapes.some((shape, i) => !gone[i] && !(prop === "vector-effect" && unscaled[i]) && !(prop === "transform" && arcs[i] && arcs[i] !== "dashed" && turnAbout(getComputedStyle(shape), shape.cx.baseVal.value, shape.cy.baseVal.value) !== undefined) && style(shape, prop) !== style(twins[i], prop)));
     host.remove();
     twins.forEach((twin, i) => {
       if (gone[i]) return twin.remove();
@@ -401,8 +421,30 @@ const LOOK = `(() => {
     copy.setAttribute("height", height.slice(0, -2));
     // With no frame of its own its units are its pixels: said as one, so its shapes keep it without the size (0327).
     if (!copy.getAttribute("viewBox")) copy.setAttribute("viewBox", "0 0 " + parseFloat(width) + " " + parseFloat(height));
+    // A view of another shape than its box stands in the box's middle as large as fits (0393): said as a view of the box's shape around it, since
+    // Figma stretches a drawing to its frame. Wix's dash is a view 8 by 2 in a box 8 by 8.
+    ((view, [w, h]) => {
+      if (view.length !== 4 || !(view[2] > 0 && view[3] > 0 && w > 0 && h > 0) || Math.abs(view[2] / view[3] - w / h) < 0.01 || !/^(xMidYMid( meet)?)?$/.test((copy.getAttribute("preserveAspectRatio") ?? "").trim())) return;
+      const scale = Math.min(w / view[2], h / view[3]), [vw, vh] = [w / scale, h / scale];
+      copy.setAttribute("viewBox", [view[0] - (vw - view[2]) / 2, view[1] - (vh - view[3]) / 2, vw, vh].map((one) => Math.round(one * 1000) / 1000).join(" "));
+    })(copy.getAttribute("viewBox").split(/[\\s,]+/).map(Number), [parseFloat(width), parseFloat(height)]);
     const altered = changed.length ? "its styles change a shape of the drawing beyond its paint (" + changed.join(", ") + "), which the drawing's markup does not carry" : arcs.some((one, i) => one === "dashed" && !gone[i]) ? "a line of it is dashed from another place than its start (stroke-dashoffset), which Figma has no word for" : undefined;
-    return inked({ svg: new XMLSerializer().serializeToString(copy), ...(altered ? { altered } : {}) });
+    // An svg in the drawing with no size of its own is as large as the one around it, as the browser resolves it; Figma would give it its view's (0365).
+    shapes.forEach((shape, i) => shape.localName === "svg" && ["width", "height"].forEach((size) => twins[i].hasAttribute(size) || twins[i].setAttribute(size, String(shape[size].baseVal.value))));
+    // The paint of its own box is a ground under its shapes, in the view's units (0371): Grafana's knob is the background of its tick.
+    const own = getComputedStyle(el), ground = (own.backgroundColor.match(/[\\d.]+/g) ?? []).map(Number), [w, h] = [parseFloat(width), parseFloat(height)];
+    let unground;
+    if (el.localName === "svg" && ground.length > 3 ? ground[3] > 0 : ground.length === 3) {
+      const view = copy.getAttribute("viewBox").split(/[\\s,]+/).map(Number), corners = ["TopLeft", "TopRight", "BottomRight", "BottomLeft"].map((at) => own["border" + at + "Radius"]);
+      const r = Math.min(/%$/.test(corners[0]) ? (parseFloat(corners[0]) / 100) * w : parseFloat(corners[0]) || 0, w / 2, h / 2);
+      if (own.backgroundImage !== "none" || SIDES.some((side) => parseFloat(own["padding-" + side]) || parseFloat(own["border-" + side + "-width"])) || new Set(corners).size > 1 || Math.abs(view[2] / view[3] - w / h) > 0.01) unground = "its box's background is not in its markup: it has a picture, padding, a border or corners not alike, or its view is another shape";
+      else {
+        const rect = copy.insertBefore(document.createElementNS("http://www.w3.org/2000/svg", "rect"), [...copy.children].find((one) => one.localName !== "defs") ?? null);
+        Object.entries({ x: view[0], y: view[1], width: view[2], height: view[3], rx: (r * view[2]) / w, ry: (r * view[3]) / h, fill: "rgb(" + ground.slice(0, 3).join(", ") + ")" }).forEach(([name, value]) => rect.setAttribute(name, String(value)));
+        if (ground.length > 3 && ground[3] < 1) rect.setAttribute("fill-opacity", String(ground[3]));
+      }
+    }
+    return inked({ svg: new XMLSerializer().serializeToString(copy), ...(altered ?? unground ? { altered: altered || unground } : {}) });
   };
   // The white space that folds: a space, a tab, a line break. Anything else is a letter, a no-break space too. Every reader of text here asks these three:
   // the joining, the trimming, the edges and the room.
@@ -601,8 +643,13 @@ const LOOK = `(() => {
     if (!which && turnOf(el)) styles.transform = "none";
     // So is what a clip cuts away whole (0281): out of the layout it is not there, in the flow it keeps its room.
     if (((m) => m && ((side) => side(0) + side(2) >= 100 || side(1) + side(3) >= 100)((k) => ((all) => parseFloat(all[k] ?? all[k % 2] ?? all[0]) * (/%$/.test(all[k] ?? all[k % 2] ?? all[0]) ? 1 : 100 / (k % 2 ? el.offsetWidth || 1 : el.offsetHeight || 1)))(m[1].split(" "))))(/^inset\\(([^)a-z]*?(?:%|px)(?: [^)a-z]*?(?:%|px))*)\\)$/.exec(style.clipPath))) Object.assign(styles, /^(absolute|fixed)$/.test(style.position) ? { display: "none" } : { opacity: "0", "clip-path": "none" });
+    // A first letter in styles of its own, in a block box with words of its own, is named (0375): Figma has no word for it.
+    if (!which && /^(block|inline-block|list-item|flow-root|table-cell)$/.test(style.display) && wordsOf(el).pieces) ((first) => ((set) => set.length && (styles["dsc-first-letter"] = set.map((one) => one + ": " + first.getPropertyValue(one)).join("; ")))(["text-transform", "color", "font-size", "font-weight", "font-style", "font-family"].filter((one) => first.getPropertyValue(one) !== style.getPropertyValue(one))))(getComputedStyle(el, "::first-letter"));
     // An empty element in the line that paints nothing and takes no room is not displayed (0288).
     if (!which && style.display === "inline" && !/^(BR|WBR)$/.test(el.tagName) && !el.parentElement.hasAttribute("data-dsc") && !el.childNodes.length && el.getBoundingClientRect().width === 0 && ["::before", "::after"].every((end) => getComputedStyle(el, end).content === "none") && /^(rgba\\(0, 0, 0, 0\\)|transparent)$/.test(style.backgroundColor) && style.backgroundImage === "none" && style.outlineStyle === "none" && SIDES.every((side) => parseFloat(style.getPropertyValue("padding-" + side)) === 0 && parseFloat(style.getPropertyValue("border-" + side + "-width")) === 0)) styles.display = "none";
+    // An empty ::before or ::after no higher or no wider than nothing, with no margin and no paint, is not displayed (0394): Wix's single-line
+    // text ends in a block 0 high as wide as its line, which a frame in Figma would grow to.
+    if (which && style.content === '""' && (parseFloat(style.height) === 0 || parseFloat(style.width) === 0) && ["Top", "Right", "Bottom", "Left"].every((side) => !parseFloat(style["margin" + side]) && !parseFloat(style["border" + side + "Width"])) && /^(rgba\\(0, 0, 0, 0\\)|transparent)$/.test(style.backgroundColor) && style.backgroundImage === "none" && style.boxShadow === "none" && style.outlineStyle === "none") styles.display = "none";
     // What visibility hides keeps its room and is not seen (0122): no opacity. Not where something in it shows again.
     if (style.visibility !== "visible" && (which || [...el.querySelectorAll("*")].every((inner) => getComputedStyle(inner).visibility !== "visible"))) Object.assign(styles, { opacity: "0", visibility: "visible" });
     // What a stylesheet draws alone in a box with a height of its own, in a block's flow, with a margin or a shift (the knob of a switch), is out of the
@@ -617,6 +664,8 @@ const LOOK = `(() => {
     if (!which && el.tagName === "BUTTON" && styles.display === "inline") styles.display = "inline-block";
     // A clip along the whole box, with its corners, is one (0217).
     if (styles["clip-path"] === "border-box") Object.assign(styles, { "clip-path": "none", overflow: "hidden" });
+    // And what is moved out of the layout wholly off the page, to its left or above it (0381): kept for a screen reader.
+    if (!which && /^(absolute|fixed)$/.test(style.position) && ((box) => box.width * box.height > 0 && (box.right <= 0 || box.bottom <= 0))(el.getBoundingClientRect())) styles.display = "none";
     // And what lies wholly outside a box that clips it (0104): a fill moved out of its track.
     for (let up = el.parentElement, own = el.getBoundingClientRect(); !which && up && !up.hasAttribute("data-dsc") && own.width * own.height > 0; up = up.parentElement) {
       const [box, clips] = [up.getBoundingClientRect(), getComputedStyle(up)];
@@ -661,6 +710,7 @@ const LOOK = `(() => {
     // A percent of a box whose size is set in pixels is pixels too (0107): set there itself, or in percent of a box that is, up to the component's own element.
     // So is a percent of a box that fills, up to the width the mount is shown at (0125), and a size worked out from a percent (0155). It fills: no width stated, and as wide as its box has room.
     const room = (box, s, up) => Math.abs(box.offsetWidth + parseFloat(s.marginLeft) + parseFloat(s.marginRight) - up.clientWidth + parseFloat(getComputedStyle(up).paddingLeft) + parseFloat(getComputedStyle(up).paddingRight)) < 1;
+    // And 100% across a row that wraps (0383): it takes a line of its own, where a layer that fills in Figma takes what its line has left.
     // And 100% of such a box where the element stands in a line that moves it off the box's top or bottom (0349): the room the line keeps
     // stands between them as a box of its own (0218).
     const pushed = (one, box, [a, b, s] = [one.getBoundingClientRect(), box.getBoundingClientRect(), getComputedStyle(box)]) => Math.abs(a.top - b.top - parseFloat(s.borderTopWidth) - parseFloat(s.paddingTop)) > 0.5 || Math.abs(b.bottom - a.bottom - parseFloat(s.borderBottomWidth) - parseFloat(s.paddingBottom)) > 0.5;
@@ -671,7 +721,9 @@ const LOOK = `(() => {
     const set = (box, size) => ((said) => /px$/.test(said) || (said === "auto" && least(box, size)) || (said === "auto" && !box.hasAttribute("data-dsc") && sided(box, size) && set(box.offsetParent, size)) || (!box.hasAttribute("data-dsc") && (/%$/.test(said) || (said === "auto" && size === "width" && room(box, getComputedStyle(box), box.parentElement))) && set(box.parentElement, size)))(String(box.computedStyleMap().get(size)));
     if (style.position !== "absolute" || getComputedStyle(held).position !== "static")
       for (const [prop, size] of [["width", "width"], ["left", "width"], ["right", "width"], ["height", "height"], ["top", "height"], ["bottom", "height"]])
-        if (/^(-?[\\d.]+%|(calc|clamp|min|max)\\(.*%.*\\))$/.test(styles[prop]) && (styles[prop] !== "100%" || prop !== size || (!which && /^inline-/.test(style.display) && !within.hasAttribute("data-dsc") && /px$/.test(String(within.computedStyleMap().get(size))) && pushed(el, within))) && (styles[prop] !== "50%" || prop === size) && (set(style.position === "absolute" ? held : within, size) || styles[prop].startsWith("clamp(") && styles[prop].includes(", " + style.getPropertyValue(prop) + ","))) styles[prop] = style.getPropertyValue(prop);
+        if (/^(-?[\\d.]+%|(calc|clamp|min|max)\\(.*%.*\\))$/.test(styles[prop]) && (styles[prop] !== "100%" || prop !== size || (!which && prop === "width" && ((up) => /flex$/.test(up.display) && up.flexWrap !== "nowrap" && !up.flexDirection.startsWith("column"))(getComputedStyle(within))) || (!which && /^inline-/.test(style.display) && !within.hasAttribute("data-dsc") && /px$/.test(String(within.computedStyleMap().get(size))) && pushed(el, within))) && (styles[prop] !== "50%" || prop === size) && (set(style.position === "absolute" ? held : within, size) || styles[prop].startsWith("clamp(") && styles[prop].includes(", " + style.getPropertyValue(prop) + ","))) styles[prop] = style.getPropertyValue(prop);
+    // A size of 100% less a length, out of the layout, with one side in pixels and the other auto, is held to both sides (0377).
+    if (styles.position === "absolute") for (const [size, near, far] of [["width", "left", "right"], ["height", "top", "bottom"]]) ((m) => m && [[near, far], [far, near]].some(([one, other]) => /px$/.test(styles[one]) && styles[other] === "auto" && Object.assign(styles, { [other]: Math.round((Number(m[1]) - parseFloat(styles[one])) * 100) / 100 + "px", [size]: "auto" })))(/^calc\\(100% - ([\\d.]+)px\\)$/.exec(styles[size]));
     // A decoration is drawn through everything inside the element that sets it, and is not inherited.
     for (let up = which ? el : el.parentElement; styles["text-decoration-line"] === "none" && up && !up.hasAttribute("data-dsc"); up = up.parentElement) styles["text-decoration-line"] = line(up);
     return styles;
@@ -710,10 +762,14 @@ const LOOK = `(() => {
     const [width, height] = [parseFloat(s.width), parseFloat(s.height)];
     const bare = s.backgroundImage === "none" && SIDES.every((side) => [s.getPropertyValue("border-" + side + "-width"), s.getPropertyValue("padding-" + side)].every((length) => length === "0px"));
     // One drawing written into the stylesheet as a mask, whole and in the middle, is that drawing in the box's color (0271).
-    const [, base, data] = window.dscCuts && bare && s.clipPath === "none" && s.maskSize === "contain" && s.maskRepeat === "no-repeat" && /^(50% 50%|center)$/.test(s.maskPosition) ? /^url\\("data:image\\/svg\\+xml(;base64)?,(.*)"\\)$/.exec(s.maskImage) ?? [] : [];
+    // A clear gradient beside it draws nothing (0380): each list of the mask is asked at the drawing's own place in it.
+    const one = layersOf(s.maskImage).findIndex((layer) => !clearOf(layer)), at = (list) => layersOf(list)[one] ?? layersOf(list).at(-1);
+    const [, base, data] = window.dscCuts && bare && s.clipPath === "none" && (at(s.maskSize) === "contain" || at(s.maskSize) === s.width + " " + s.height || (at(s.maskSize).replace(/ auto$/, "") === s.width && s.width === s.height)) && at(s.maskRepeat) === "no-repeat" && /^(50% 50%|center)$/.test(at(s.maskPosition)) ? /^url\\("data:image\\/svg\\+xml(;base64)?,(.*)"\\)$/.exec(drawsOnly(s.maskImage)) ?? [] : [];
     if (data !== undefined && s.width.endsWith("px") && width > 0 && height > 0) {
       const doc = new DOMParser().parseFromString(base ? atob(data) : decodeURIComponent(data.replace(/\\\\"/g, '"')), "image/svg+xml"), root = doc.documentElement;
       if (root.tagName !== "svg") return {};
+      // One length is the width, and the height follows the drawing (0384): in a square box it is the box only where the drawing is no taller than wide.
+      if (at(s.maskSize).replace(/ auto$/, "") === s.width && ((box) => box.length === 4 && box[3] > box[2] + 0.01)((root.getAttribute("viewBox") ?? "").split(/[\\s,]+/).map(Number))) return {};
       if (!root.getAttribute("viewBox")) root.setAttribute("viewBox", "0 0 " + parseFloat(root.getAttribute("width") ?? width) + " " + parseFloat(root.getAttribute("height") ?? height));
       for (const one of [root, ...root.querySelectorAll("*")]) for (const paint of ["fill", "stroke"]) if (one.getAttribute(paint) && one.getAttribute(paint) !== "none") one.setAttribute(paint, "currentColor");
       if (!root.getAttribute("fill")) root.setAttribute("fill", "currentColor");
@@ -760,6 +816,12 @@ const LOOK = `(() => {
     const glyph = window.dscCuts && node.text && glyphOf(el, which, node.text);
     if (glyph) Object.assign(node, { text: "", svg: glyph.svg }, { styles: Object.assign(node.styles, { width: glyph.width, height: glyph.height }) });
     else if (node.text === "") shape(el, node, which);
+    // A picture its background shows once, wholly inside it, is a drawing or a fill of its own, as an element's is (0380).
+    const [s, img] = [getComputedStyle(el, which), window.dscPictures?.get(drawsOnly(getComputedStyle(el, which).backgroundImage))];
+    const edge = (side) => parseFloat(s["border" + side + "Width"]);
+    const inner = [["width", "Left", "Right"], ["height", "Top", "Bottom"]].map(([size, a, b]) => parseFloat(s[size]) - (s.boxSizing === "border-box" ? edge(a) + edge(b) : -parseFloat(s["padding" + a]) - parseFloat(s["padding" + b])));
+    const where = img?.naturalWidth && !node.svg && s.backgroundRepeat === "no-repeat" && s.backgroundOrigin === "padding-box" && inner.every((length) => length > 0) && placedIn(s, img, inner);
+    if (where && where.at.every((from, i) => from >= 0 && from + where.size[i] <= inner[i] + 0.01)) node.children.push(pictureOf(img, s, where.at, where.size, node.styles));
     seen.push([el, node, which]);
     return [node];
   };
@@ -954,7 +1016,8 @@ const LOOK = `(() => {
     // In a row on its baseline where an item aligned so has no words, Chrome takes that item's baseline from a drawing in it and Figma from its
     // bottom (0360): every item stands where the browser put it, its distance from the top its margin.
     const top = box.getBoundingClientRect().top + parseFloat(s.borderTopWidth) + parseFloat(s.paddingTop);
-    const based = way === "row" && items.every((one) => one.nodeType === 1 && getComputedStyle(one).transform === "none" && /^(auto|baseline)$/.test(getComputedStyle(one).alignSelf) && one.getBoundingClientRect().top > top - 0.5) && items.some((one) => ((self) => (self === "auto" ? s.alignItems : self) === "baseline")(getComputedStyle(one).alignSelf) && !one.textContent.trim()) && !items.some((one) => /^(block|flow-root|inline-block)$/.test(getComputedStyle(one).display) && [...one.children].some((kid) => /^inline/.test(getComputedStyle(kid).display)));
+    // Not where an item is a block holding a line, but for one whose line is what fills it, top to bottom (0363).
+    const based = way === "row" && items.every((one) => one.nodeType === 1 && getComputedStyle(one).transform === "none" && /^(auto|baseline)$/.test(getComputedStyle(one).alignSelf) && one.getBoundingClientRect().top > top - 0.5) && items.some((one) => ((self) => (self === "auto" ? s.alignItems : self) === "baseline")(getComputedStyle(one).alignSelf) && !one.textContent.trim()) && !items.some((one) => /^(block|flow-root|inline-block)$/.test(getComputedStyle(one).display) && [...one.children].some((kid) => /^inline/.test(getComputedStyle(kid).display) && !((a, b) => Math.abs(a.top - b.top) < 0.5 && Math.abs(a.height - b.height) < 0.5)(kid.getBoundingClientRect(), one.getBoundingClientRect())));
     if (based) items.forEach((one, k) => [(px[k][0] = Math.round((one.getBoundingClientRect().top - top) * 100) / 100), getComputedStyle(one).alignSelf === "baseline" && nudges.set(one, { ...nudges.get(one), "align-self": "flex-start" })]);
     if (way && way !== "block" && !based) items.forEach((one, k) => ((n) => one.nodeType === 1 && px[k][n] !== undefined && ((by) => [(px[k][n] += by[0]), by[1] && (px[k][before] += by[1])])(nudged(one, way !== "column", s, way !== "turned" && k === items.length - 1 && px[k][before] !== undefined)))(way === "column" ? 3 : 0));
     // In a block's flow margins fall together, and out of a box with nothing at its edge: where the items stand says what is left of them.
@@ -967,6 +1030,13 @@ const LOOK = `(() => {
     return { way, based, items, lines, px, before, after, spaces, last, stretch: /^(normal|stretch)$/.test(s.alignItems) || way === "block", room: [parseFloat(s.width), parseFloat(s.height)].map((length, k) => (s.boxSizing === "border-box" ? length - (k ? outer.height - inner[1] + inner[0] : box.offsetWidth - box.clientWidth + parseFloat(s.paddingLeft) + parseFloat(s.paddingRight)) : length)), even: between.every((one) => one === between[0]), fits: [...spaces, last].every((one) => one !== undefined) && between.every((one) => one >= 0) };
   };
   const around = new Map(laid.filter((el) => el.children.length).flatMap((el) => ((rooms) => (rooms ? [[el, rooms]] : []))(roomsOf(el))));
+  // Words of their own in an inline element in the middle of an inline element's line: their padding and margins above and under move nothing there, where they paint nothing (0372).
+  for (const el of laid.filter((one) => laysOut(one) === "inline" && !wordsOf(one).pieces)) {
+    const kids = [...el.children].filter(flows), worded = (one, t = getComputedStyle(one)) => t.display === "inline" && !one.children.length && wordsOf(one).pieces === 1;
+    if (kids.length < 2 || !kids.every((one) => (inLine(one) || worded(one)) && getComputedStyle(one).verticalAlign === "middle")) continue;
+    for (const one of kids.filter((kid) => worded(kid) && ((t) => t.backgroundColor === "rgba(0, 0, 0, 0)" && t.backgroundImage === "none" && SIDES.every((side) => !parseFloat(t.getPropertyValue("border-" + side + "-width"))))(getComputedStyle(kid))))
+      nudges.set(one, { ...nudges.get(one), "padding-top": "0px", "padding-bottom": "0px", "margin-top": "0px", "margin-bottom": "0px" });
+  }
   // A margin under zero at an edge is taken from the padding of the box on that side, where it has as much (0164): of its first or last item, and
   // across a column where every item has the same. That makes no box, so it is read for every contract.
   const eased = new Map();
@@ -1024,7 +1094,8 @@ const LOOK = `(() => {
     // Under zero on both, an item at the start or stretched hangs out of its box at its margins (0322).
     // Where both are the same and it is not stretched, it stands in the middle of a shorter box as before.
     const stands = ((own) => (/^(auto|normal)$/.test(own) ? getComputedStyle(child.parentElement).alignItems : own))(getComputedStyle(child).alignSelf);
-    const hung = row && Math.max(a, b) < 0 && one.px[k][1] === 0 && one.px[k][3] === 0 && /^(normal|stretch|(flex-|self-|flow-)?start)$/.test(stands) && (a !== b || /^(normal|stretch)$/.test(stands));
+    // Its margins along the row are its box's where the items are spaced evenly (0366).
+    const hung = row && Math.max(a, b) < 0 && (!apart || one.px[k][1] === 0 && one.px[k][3] === 0) && /^(normal|stretch|(flex-|self-|flow-)?start)$/.test(stands) && (a !== b || /^(normal|stretch)$/.test(stands));
     if (one.px[k].some((length) => length === undefined) || (row ? a !== b && Math.max(a, b) < 0 && !hung : true) && Math.min(a, b) < 0) return undefined;
     // One that stands elsewhere across the direction than the others (0172): its box is as large as the room there, and holds it where it stands.
     const [self, all] = [child, child.parentElement].map((el, i) => getComputedStyle(el)[i ? "alignItems" : "alignSelf"].replace(i ? /^(start|flow-start|normal|stretch)$/ : /^(start|self-start|flow-start)$/, "flex-start").replace(/^(end|self-end|flow-end)$/, "flex-end"));
@@ -1058,12 +1129,13 @@ const LOOK = `(() => {
     const [styles, size, item, [above, , under]] = [read(probe), boundsOf(child), getComputedStyle(child), own.pads];
     probe.remove();
     // Across its direction the box is as its item is: along a row the item stands in it as it would in the row, and else under nothing, as wide as it.
-    Object.assign(styles, { display: "flex", "flex-direction": own.row ? "row" : "column", "box-sizing": "content-box", "align-self": item.alignSelf, "inline-size": (own.row ? undefined : own.across) ?? size.width, "block-size": (own.row && Math.min(above, under) >= 0 ? own.across : undefined) ?? size.height + Math.min(above, 0) + Math.min(under, 0) }, own.row ? { "flex-grow": item.flexGrow, "flex-shrink": item.flexShrink, "flex-basis": item.flexBasis } : {}, Math.min(above, under) < 0 ? { height: size.height + Math.min(above, 0) + Math.min(under, 0) + "px", "align-items": own.row && own.across !== undefined ? "stretch" : above >= 0 ? "flex-start" : under >= 0 ? "flex-end" : "center" } : {}, own.line ? { display: "inline-flex", "vertical-align": item.verticalAlign, "inline-size": size.width, ${JSON.stringify(LINED)}: "1" } : {}, own.moved ? { "align-self": "stretch", "align-items": own.moved } : {});
+    // It stands in its row where its item's order puts it (0392): Kaizen's switch puts its label first with order: -1.
+    Object.assign(styles, { display: "flex", "flex-direction": own.row ? "row" : "column", "box-sizing": "content-box", "align-self": item.alignSelf, order: item.order, "inline-size": (own.row ? undefined : own.across) ?? size.width, "block-size": (own.row && Math.min(above, under) >= 0 ? own.across : undefined) ?? size.height + Math.min(above, 0) + Math.min(under, 0) }, own.row ? { "flex-grow": item.flexGrow, "flex-shrink": item.flexShrink, "flex-basis": item.flexBasis } : {}, Math.min(above, under) < 0 ? { height: size.height + Math.min(above, 0) + Math.min(under, 0) + "px", "align-items": own.row && own.across !== undefined ? "stretch" : above >= 0 ? "flex-start" : under >= 0 ? "flex-end" : "center" } : {}, own.line ? { display: "inline-flex", "vertical-align": item.verticalAlign, "inline-size": size.width, ${JSON.stringify(LINED)}: "1" } : {}, own.moved ? { "align-self": "stretch", "align-items": own.moved } : {});
     for (const size of ["inline-size", "block-size"]) styles[size] = styles[size] + "px";
     for (const [at, side] of SIDES.entries()) [styles["padding-" + side], styles["margin-" + side]] = [Math.max(0, own.pads[at]) + "px", own.stays[at] + "px"];
     if (own.hung && !own.line) {
       Object.assign(styles, { position: "relative", "align-items": "flex-start" });
-      Object.assign(node.styles, { position: "absolute", top: above + "px", left: "0px", right: "auto", "margin-top": "0px", "margin-bottom": "0px" }, own.across === undefined ? { bottom: "auto" } : { bottom: under + "px", height: "auto" });
+      Object.assign(node.styles, { position: "absolute", top: above + "px", left: "0px", right: "auto", "margin-top": "0px", "margin-bottom": "0px", "margin-left": "0px", "margin-right": "0px" }, /^(auto|content)$/.test(item.flexBasis) ? {} : { width: size.width + "px" }, own.across === undefined ? { bottom: "auto" } : { bottom: under + "px", height: "auto" });
     }
     // What 0138 places stands in the box this item has in another mount (0272) as in its own: the box holds it, from where the box begins (0304).
     if (shifted(child)) {
@@ -1111,6 +1183,28 @@ const LOOK = `(() => {
     const slot = /dsc-slot-([\\w$]+)$/.exec(made[1].key ?? "")?.[1];
     return { id: made[0], at: made[1].index, ...(slot === undefined ? {} : { slot }), props: Object.fromEntries(given.map(([name, value]) => [name, words(value)]).filter(([, value]) => plain(value))), ...(holds.length ? { holds } : {}), ...(Object.keys(fills).length ? { fills } : {}), ...(dressed.length ? { dressed } : {}), ...(focused && el.contains(focused) ? { focus: true } : {}) };
   };
+  ${DRAWS_ONLY}
+  /** How large, and where, a background's one picture is drawn in a box (0135): its own size, fitted, or given. */
+  const placedIn = (s, img, inner) => {
+    const own = [img.naturalWidth, img.naturalHeight];
+    const fit = /^(cover|contain)$/.test(s.backgroundSize) && Math[s.backgroundSize === "cover" ? "max" : "min"](inner[0] / own[0], inner[1] / own[1]);
+    const given = s.backgroundSize.split(" ").map((one, i) => (one.endsWith("%") ? (parseFloat(one) * inner[i]) / 100 : parseFloat(one)));
+    const size = own.map((length, i) => (fit ? length * fit : given[i] >= 0 ? given[i] : given[1 - i] >= 0 ? (given[1 - i] * length) / own[1 - i] : length));
+    const at = s.backgroundPosition.split(/ (?![^(]*\\))/).map((one, i) => [...one.matchAll(/(-?) ?([\\d.]+)(%|px)/g)].reduce((sum, [, minus, n, unit]) => sum + (minus ? -1 : 1) * (unit === "%" ? (n * (inner[i] - size[i])) / 100 : +n), 0));
+    return { own, fit, size, at };
+  };
+  /** The picture a background shows once in a box, as a drawing or a fill of its own under what is in it (0135, 0332; for a ::before or ::after too, 0380). */
+  const pictureOf = (img, s, at, size, styles) => {
+    const [left, top, width, height] = [...at, ...size].map((length) => Math.round(length * 100) / 100 + "px");
+    // A picture that is a drawing is given as one, with its markup: Figma takes no SVG as a fill.
+    const drawing = img.markup && Object.assign(document.body.appendChild(document.createElement("div")), { innerHTML: img.markup }).firstElementChild;
+    drawing?.setAttribute("style", "display:block;width:" + width + ";height:" + height);
+    const fill = drawing ? {} : { "background-image": drawsOnly(styles["background-image"]), "background-size": "cover", "background-position": "50% 50%", "background-repeat": "no-repeat" };
+    const picture = { tag: "::picture", classes: [], text: "", marked: {}, children: [], styles: { ...rest, position: "absolute", "z-index": "-1", content: '""', left, top, width, height, ...fill }, ...(drawing ? svgOf(drawing) : {}) };
+    drawing?.parentElement.remove();
+    Object.assign(styles, { "background-image": "none", ...(styles.position === "static" ? { position: "relative" } : {}) });
+    return picture;
+  };
   const walk = (el) => {
     const drawn = el instanceof SVGSVGElement;
     const shows = fieldWords(el);
@@ -1152,12 +1246,9 @@ const LOOK = `(() => {
     if (node.styles["align-items"] === "baseline" && line?.way === "row" && line.items.some(apart) && line.items.every((item) => apart(item) || (item.nodeType === 1 && Math.abs(item.getBoundingClientRect().top - top) < 0.5))) node.styles["align-items"] = "flex-start";
     // A picture a background shows once, at a size or a place of its own, is a box of its own under everything in its element (0135): out of
     // the layout, as large as the picture is drawn there and wholly inside the element, which is left without it and holds it by a position.
-    const [s, img] = [getComputedStyle(el), window.dscPictures.get(getComputedStyle(el).backgroundImage)];
-    const [own, inner] = [[img?.naturalWidth, img?.naturalHeight], [el.offsetWidth - parseFloat(s.borderLeftWidth) - parseFloat(s.borderRightWidth), el.offsetHeight - parseFloat(s.borderTopWidth) - parseFloat(s.borderBottomWidth)]];
-    const fit = /^(cover|contain)$/.test(s.backgroundSize) && Math[s.backgroundSize === "cover" ? "max" : "min"](inner[0] / own[0], inner[1] / own[1]);
-    const given = s.backgroundSize.split(" ").map((one, i) => (one.endsWith("%") ? (parseFloat(one) * inner[i]) / 100 : parseFloat(one)));
-    const size = own.map((length, i) => (fit ? length * fit : given[i] >= 0 ? given[i] : given[1 - i] >= 0 ? (given[1 - i] * length) / own[1 - i] : length));
-    const at = s.backgroundPosition.split(/ (?![^(]*\\))/).map((one, i) => [...one.matchAll(/(-?) ?([\\d.]+)(%|px)/g)].reduce((sum, [, minus, n, unit]) => sum + (minus ? -1 : 1) * (unit === "%" ? (n * (inner[i] - size[i])) / 100 : +n), 0));
+    const [s, img] = [getComputedStyle(el), window.dscPictures.get(drawsOnly(getComputedStyle(el).backgroundImage))];
+    const inner = [el.offsetWidth - parseFloat(s.borderLeftWidth) - parseFloat(s.borderRightWidth), el.offsetHeight - parseFloat(s.borderTopWidth) - parseFloat(s.borderBottomWidth)];
+    const { own, fit, size, at } = img ? placedIn(s, img, inner) : { own: [] };
     // One that leaves none of its element free shows a piece of itself: said with its size and place in percents of it (0214), unless it covers from the middle.
     const piece = (size, at, inner) => size.every((length, i) => at[i] <= 0.01 && at[i] + length >= inner[i] - 0.01) && [size.map((length, i) => (100 * length) / inner[i] + "%").join(" "), size.map((length, i) => (length - inner[i] < 0.01 ? 50 : (100 * at[i]) / (inner[i] - length)) + "%").join(" ")];
     const whole = !drawn && own[0] && !img.markup && inner.every((length) => length > 0) && s.backgroundOrigin === "padding-box" && !(fit && s.backgroundPosition === "50% 50%") && !(s.backgroundSize === "auto" && s.backgroundRepeat === "repeat") && piece(size, at, inner);
@@ -1169,17 +1260,10 @@ const LOOK = `(() => {
       const seen = box.every((length) => length > 0) && piece(large, from, box);
       if (seen) Object.assign(node.styles, { "object-fit": seen.join(" at "), "object-position": "50% 50%" });
     }
-    if (whole) Object.assign(node.styles, { "background-size": whole[0], "background-position": whole[1], "background-repeat": "no-repeat" });
+    if (whole) Object.assign(node.styles, { "background-image": drawsOnly(node.styles["background-image"]), "background-size": whole[0], "background-position": whole[1], "background-repeat": "no-repeat" });
     // A drawing is one also where it is fitted in the middle, which a fill would say of any other picture (0332).
     else if (!drawn && own[0] && s.backgroundRepeat === "no-repeat" && s.backgroundOrigin === "padding-box" && !(fit && s.backgroundPosition === "50% 50%" && !img.markup) && at.every((from, i) => from >= 0 && from + size[i] <= inner[i] + 0.01)) {
-      const [left, top, width, height] = [...at, ...size].map((length) => Math.round(length * 100) / 100 + "px");
-      // A picture that is a drawing is given as one, with its markup: Figma takes no SVG as a fill.
-      const drawing = img.markup && Object.assign(document.body.appendChild(document.createElement("div")), { innerHTML: img.markup }).firstElementChild;
-      drawing?.setAttribute("style", "display:block;width:" + width + ";height:" + height);
-      const fill = drawing ? {} : { "background-image": node.styles["background-image"], "background-size": "cover", "background-position": "50% 50%", "background-repeat": "no-repeat" };
-      node.children.push({ tag: "::picture", classes: [], text: "", marked: {}, children: [], styles: { ...rest, position: "absolute", "z-index": "-1", content: '""', left, top, width, height, ...fill }, ...(drawing ? svgOf(drawing) : {}) });
-      drawing?.parentElement.remove();
-      Object.assign(node.styles, { "background-image": "none", ...(node.styles.position === "static" ? { position: "relative" } : {}) });
+      node.children.push(pictureOf(img, s, at, size, node.styles));
     }
     // A background of one color clipped to the content box is a box of its own under everything in its element too (0324).
     const inset = ["Top", "Right", "Bottom", "Left"].map((side) => [parseFloat(s["padding" + side]), parseFloat(s["border" + side + "Width"])]);
@@ -1218,7 +1302,11 @@ const LOOK = `(() => {
     if (box) box.marked = { ...box.styles, ...Object.fromEntries(SIDES.map((side) => [(box.styles["padding-" + side] === "0px" ? "margin-" : "padding-") + side, node.marked["margin-" + side]])), ...(from ? { ["padding-" + from[0]]: margins.get(from[1])["margin-" + from[2]] } : {}) };
     for (const side of SIDES) node.styles["margin-" + side] = node.marked["margin-" + side] = "0px";
   }
-  return { tokens, roots, pictures, missing };
+  // A lacking family whose every @font-face takes it from the web (0374): the page is offline, so the project has to give it.
+  const faces = (rules) => [...rules].flatMap((rule) => (rule.cssRules ? faces(rule.cssRules) : rule instanceof CSSFontFaceRule ? [rule.style] : []));
+  const declared = [...document.styleSheets].flatMap((sheet) => { try { return faces(sheet.cssRules); } catch { return []; } });
+  const fetched = missing.filter((first) => ((all) => all.length && all.every((face) => ((urls) => urls.length && urls.every((one) => /^(https?:)?\\/\\//.test(one)))([...face.getPropertyValue("src").matchAll(/url\\(\\s*["']?([^"')]+)/g)].map((one) => one[1]))))(declared.filter((face) => face.getPropertyValue("font-family").replace(/["']/g, "").trim().toLowerCase() === first.replace(/["']/g, "").toLowerCase())));
+  return { tokens, roots, pictures, missing, fetched };
 })()`;
 
 /** Where Chrome, Chromium and Edge usually are, in the order they are tried. */
@@ -1440,7 +1528,36 @@ class Stopped extends Error {}
 type Evaluated = { result: { value?: unknown }; exceptionDetails?: { text: string; exception?: { description?: string; value?: unknown } } };
 
 /** One job on a page of its own: mount every case, force the states, read twice. */
-async function renderJob(chrome: Chrome, job: RenderJob, built: Built, marks: Record<string, string> = {}, themes: Record<string, string> = {}): Promise<RawLook> {
+/**
+ * Each use in a mount whose shape stands outside its drawing is that shape, as a nested svg at its place and size (0369): in the page, or in a
+ * sprite file the project serves (0368). A sprite file not served is one the scripts asked for (0367).
+ */
+const UNUSE = `window.dscUnuse = () => { const sheets = {};
+  for (const use of document.querySelectorAll("[data-dsc-at] use")) {
+    const [file, id] = (use.getAttribute("href") ?? use.getAttribute("xlink:href") ?? "").split("#");
+    if (!id || (!file && use.ownerSVGElement?.querySelector('[id="' + CSS.escape(id) + '"]'))) continue;
+    if (file && !window.dscFiles[file]) { window.dscAsked.add(file); continue; }
+    const target = (file ? (sheets[file] ??= new DOMParser().parseFromString(atob(window.dscFiles[file].split(",")[1]), "image/svg+xml")) : document).getElementById(id);
+    if (!target) continue;
+    const box = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    for (const { name, value } of use.attributes) if (!/(^|:)href$/.test(name)) box.setAttribute(name, value);
+    if (target.getAttribute("viewBox")) box.setAttribute("viewBox", target.getAttribute("viewBox"));
+    box.append(...[...(target.localName === "symbol" ? target.childNodes : [target])].map((one) => document.importNode(one, true)));
+    use.replaceWith(box);
+    for (const size of ["width", "height"]) box.setAttribute(size, String(box[size].baseVal.value));
+  } };`;
+
+/** The files of the project's own folders that the app serves at addresses its scripts asked for (0368), as data URLs by the address asked. */
+function servedOf({ root, serve = {} }: RenderOptions, asked: string[] = []): Record<string, string> | undefined {
+  const clean = (one: string) => one.replace(/^\.?\//, "").split(/[?#]/)[0]!;
+  const found = asked.flatMap((one) => Object.entries(serve).flatMap(([start, folder]) => {
+    const file = clean(one).startsWith(clean(start)) ? path.join(root, folder, clean(one).slice(clean(start).length)) : undefined;
+    return file && statSync(file, { throwIfNoEntry: false })?.isFile() ? [[one, `data:${file.endsWith(".svg") ? "image/svg+xml" : file.endsWith(".json") ? "application/json" : "application/octet-stream"};base64,${readFileSync(file).toString("base64")}`] as const] : [];
+  }));
+  return found.length ? Object.fromEntries(found) : undefined;
+}
+
+async function renderJob(chrome: Chrome, job: RenderJob, built: Built, marks: Record<string, string> = {}, themes: Record<string, string> = {}, files: Record<string, string> = {}): Promise<RawLook> {
   const { targetId } = await chrome.send<{ targetId: string }>("Target.createTarget", { url: "about:blank" });
   try {
     const { sessionId } = await chrome.send<{ sessionId: string }>("Target.attachToTarget", { targetId, flatten: true });
@@ -1463,7 +1580,10 @@ async function renderJob(chrome: Chrome, job: RenderJob, built: Built, marks: Re
     await page("Page.setDocumentContent", { frameId: frameTree.frame.id, html });
     // What a component's timer brings within two seconds is read where it ends (0329), as an animation is: the page's own waits keep the clock.
     const soon = "window.dscWait = window.setTimeout.bind(window); window.setTimeout = (run, ms, ...rest) => window.dscWait(run, +ms > 0 && +ms <= 2000 ? 0 : ms, ...rest);";
-    const threw = await evaluate<(string | null)[]>(`${soon}\n${built.js}\n;${JSON.stringify(job.cases.map((c) => ({ ...built.given, ...c.props })))}.map((props, index) => window.mount(index, props))`);
+    // What a script asks for as it runs is noted (0367): the page gives nothing, so what it brings is missing.
+    // What the project serves is given from its own folder (0368).
+    const asks = `window.dscAsked = new Set(); window.dscFiles = ${JSON.stringify(files)}; const dscGive = (one) => window.dscFiles[one] ?? (window.dscAsked.add(one), undefined); const dscFetch = window.fetch.bind(window); window.fetch = (what, ...rest) => dscFetch(dscGive(String(what?.url ?? what)) ?? what, ...rest); const dscOpen = XMLHttpRequest.prototype.open; XMLHttpRequest.prototype.open = function (method, url, ...rest) { return dscOpen.call(this, method, dscGive(String(url)) ?? url, ...rest); }; ${UNUSE}`;
+    const threw = await evaluate<(string | null)[]>(`${soon}\n${asks}\n${built.js}\n;${JSON.stringify(job.cases.map((c) => ({ ...built.given, ...c.props })))}.map((props, index) => window.mount(index, props))`);
     if (threw.length && threw.every((message) => message !== null)) throw new PageError(threw[0]!);
     const forced = job.cases.flatMap((c, index) => (FORCED.has(c.state) && threw[index] === null ? [[index, FORCED.get(c.state)] as const] : []));
     if (forced.length) {
@@ -1485,6 +1605,8 @@ async function renderJob(chrome: Chrome, job: RenderJob, built: Built, marks: Re
         const nodeId = (forcedPseudoClasses!.includes("focus") && fields.get(String(index))) || own;
         if (nodeId) asked.push(page("CSS.forcePseudoState", { nodeId, forcedPseudoClasses }));
         if (own && nodeId !== own) asked.push(page("CSS.forcePseudoState", { nodeId: own, forcedPseudoClasses: ["focus-within"] }));
+        // A pointer over the component stands over its first field too (0378): the input under it, or the one its label is for.
+        if (!forcedPseudoClasses!.includes("focus") && fields.get(String(index)) && fields.get(String(index)) !== own) asked.push(page("CSS.forcePseudoState", { nodeId: fields.get(String(index))!, forcedPseudoClasses }));
         // A state a script marks (0144): the attributes the setup file names for it are set on the same elements.
         for (const name of forcedPseudoClasses!.flatMap((state) => (marks[state] ?? "").split(/\s+/).filter(Boolean))) for (const at of new Set([nodeId, own])) if (at) asked.push(page("DOM.setAttributeValue", { nodeId: at, name, value: "true" }));
       }
@@ -1509,13 +1631,16 @@ async function renderJob(chrome: Chrome, job: RenderJob, built: Built, marks: Re
     })`;
     const fonts = `Promise.race([document.fonts.ready, new Promise((done) => (window.dscWait ?? setTimeout)(done, ${FONT_MS}))]).then(() => ${settled})`;
     // So is every picture a background shows once: how large it is drawn there is told from its own size (0135).
-    await evaluate(`Promise.all([...new Set([...document.querySelectorAll("[data-dsc] *")].map((el) => getComputedStyle(el).backgroundImage))].map(async (said) => {
+    await evaluate(`${DRAWS_ONLY}
+    Promise.all([...new Set([...document.querySelectorAll("[data-dsc] *")].flatMap((el) => [null, "::before", "::after"].map((which) => drawsOnly(getComputedStyle(el, which).backgroundImage))))].map(async (said) => {
       const src = /^url\\("(data:.*)"\\)$/.exec(said)?.[1].replace(/\\\\(.)/g, "$1");
       if (src) await (window.dscPictures ??= new Map()).set(said, Object.assign(new Image(), { src, markup: src.startsWith("data:image/svg+xml") ? await (await fetch(src)).text() : undefined })).get(said).decode().catch(() => {});
     })).then(() => void (window.dscPictures ??= new Map()))`);
+    await evaluate("window.dscUnuse()");
     await evaluate(MIDWAY);
     if (job.cuts) await evaluate(GLYPHS);
-    if (job.pictures) return { tokens: {}, mounts: [], far: await evaluate(`${fonts}.then(() => {})`).then(() => holdPictures(page, evaluate, job.pictures!, job.lettered)) };
+    const askedOf = () => evaluate<string[]>("[...window.dscAsked].filter((one) => !/^(data|blob):/.test(one)).sort()");
+    if (job.pictures) return { tokens: {}, mounts: [], far: await evaluate(`${fonts}.then(() => {})`).then(() => holdPictures(page, evaluate, job.pictures!, job.lettered)), ...((asked) => (asked.length ? { asked } : {}))(await askedOf()) };
     // The tokens in each further mode (0161), before any stands at its marker: the class or the attribute is put on the page's root and on
     // everything around a mount, as a theme does, and taken away again.
     const modes: NonNullable<RawLook["modes"]> = {};
@@ -1533,7 +1658,7 @@ async function renderJob(chrome: Chrome, job: RenderJob, built: Built, marks: Re
       })()`);
       if (how.startsWith("(")) await screen("light");
     }
-    const { tokens, pictures: shown, missing } = await evaluate<{ tokens: RawLook["tokens"]; pictures: string[]; missing: string[] }>(`${fonts}.then(() => { window.dscBoxed = ${!!job.boxed}; window.dscFocus = ${JSON.stringify(job.cases.flatMap((one, index) => (one.state === "focus-visible" ? [String(index)] : [])))}; window.dscWords = ${!!job.words}; window.dscCuts = ${!!job.cuts}; window.dscBare = ${JSON.stringify(job.cases.flatMap((one, index) => (one.without === undefined && !lacks(one) ? [] : [String(index)])))}; window.dscLike = ${JSON.stringify(likes(job.cases))}; window.dscRest = ${JSON.stringify(rests(job.cases))}; window.dscGoes = ${JSON.stringify(job.cases.flatMap((one, index) => (lacks(one) ? [String(index)] : [])))}; const look = ${LOOK}; window.dscRoots = look.roots; return { ...look, roots: [] }; })`);
+    const { tokens, pictures: shown, missing, fetched, asked } = await evaluate<{ tokens: RawLook["tokens"]; pictures: string[]; missing: string[]; fetched: string[]; asked: string[] }>(`${fonts}.then(() => { window.dscBoxed = ${!!job.boxed}; window.dscFocus = ${JSON.stringify(job.cases.flatMap((one, index) => (one.state === "focus-visible" ? [String(index)] : [])))}; window.dscWords = ${!!job.words}; window.dscCuts = ${!!job.cuts}; window.dscBare = ${JSON.stringify(job.cases.flatMap((one, index) => (one.without === undefined && !lacks(one) ? [] : [String(index)])))}; window.dscLike = ${JSON.stringify(likes(job.cases))}; window.dscRest = ${JSON.stringify(rests(job.cases))}; window.dscGoes = ${JSON.stringify(job.cases.flatMap((one, index) => (lacks(one) ? [String(index)] : [])))}; const look = ${LOOK}; window.dscRoots = look.roots; return { ...look, roots: [], asked: [...window.dscAsked].filter((one) => !/^(data|blob):/.test(one)).sort() }; })`);
     // The mounts come back a part at a time. Chrome refuses an answer over a size ("Object is too large to be returned by value"), and some
     // thousand mounts of a component with many elements pass it.
     const roots: (RawNode | null)[] = [];
@@ -1564,7 +1689,7 @@ async function renderJob(chrome: Chrome, job: RenderJob, built: Built, marks: Re
     });
     // The mounts that leave a prop out (0055) are no combination: they are kept apart.
     const [mounts, bare] = [all.filter((mount) => mount.without === undefined), all.filter((mount) => mount.without !== undefined)];
-    return { tokens, ...(Object.keys(modes).length ? { modes } : {}), mounts, ...(bare.length ? { bare } : {}), ...(shown.length ? { pictures } : {}), ...(missing.length ? { missing } : {}) };
+    return { tokens, ...(Object.keys(modes).length ? { modes } : {}), mounts, ...(bare.length ? { bare } : {}), ...(shown.length ? { pictures } : {}), ...(missing.length ? { missing } : {}), ...(fetched.length ? { fetched } : {}), ...(asked.length ? { asked } : {}) };
   } finally {
     await chrome.send("Target.closeTarget", { targetId }).catch(() => {});
   }
@@ -1606,7 +1731,10 @@ export async function renderLooks(options: RenderOptions, jobs: RenderJob[]): Pr
       let out = false;
       const timer = setTimeout(() => ((out = true), browser.stop(`did not answer within ${ms / 1000} seconds${job.cases.length > 100 ? `, with ${job.cases.length} mounts to read: name the props Figma need not have under code.attributes in the setup file` : ""}`)), ms);
       try {
-        results.set(job.key, { look: await renderJob(browser, job, built, options.states, options.modes), sheets: built.sheets, scripts: built.scripts });
+        const first = await renderJob(browser, job, built, options.states, options.modes);
+        // Files its scripts asked for that the project serves: read once more with them given (0368).
+        const files = servedOf(options, first.asked);
+        results.set(job.key, { look: files ? await renderJob(browser, job, built, options.states, options.modes, files) : first, sheets: built.sheets, scripts: built.scripts });
         late = false;
       } catch (error) {
         // One component's failure is that component's alone, whatever threw: the component on the page (its own fault), or the reader while it
