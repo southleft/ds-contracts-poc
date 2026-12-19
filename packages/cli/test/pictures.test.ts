@@ -130,6 +130,16 @@ it("holds an icon font's glyph as a picture, not as words in another font (0389)
   expect("look" in got ? got.look.far!.map((count) => count > 20) : got.error).toEqual([true]);
 });
 
+it("holds one private-use character as a glyph, not as a word in another font (0397)", async () => {
+  const dir = flag();
+  mkdirSync(path.join(dir, "src/Mark"));
+  // One code point of the private-use area, as an icon font that maps a code point to each icon draws it; Figma has another icon there.
+  writeFileSync(path.join(dir, "src/Mark/Mark.tsx"), `export function Mark({ tone = "red" }: { tone?: "red" }) {\n  return <div data-tone={tone} style={{ width: 120, height: 24, background: "#f00", color: "#fff", font: "16px/24px Arial", paddingLeft: 4 }}>{"\\ue88e"}</div>;\n}\n`);
+  const pictures = [picture([[0, 0, 120, 24, RED], [4, 6, 12, 12, WHITE]], {}, 120, 24)];
+  const got = (await renderLooks({ root: dir, styles: [] }, [{ key: "mark", file: "src/Mark/Mark.tsx", exportName: "Mark", lettered: true, cases: pictures.map((): RenderCase => ({ values: { tone: "red" }, state: "default", props: { tone: "red" } })), pictures }])).get("mark")!;
+  expect("look" in got ? got.look.far!.map((count) => count > 20) : got.error).toEqual([true]);
+});
+
 it("leaves out the room of words that are seen alone (0362)", async () => {
   const dir = flag();
   mkdirSync(path.join(dir, "src/Busy"));

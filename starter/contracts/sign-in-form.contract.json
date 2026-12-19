@@ -1,0 +1,168 @@
+{
+  "contract": 1,
+  "id": "starter.sign-in-form",
+  "name": "SignInForm",
+  "bindings": { "code": { "file": "src/SignInForm/SignInForm.tsx", "export": "SignInForm" } },
+  "props": [
+    {
+      "name": "title",
+      "type": "text",
+      "default": "Title",
+      "bindings": { "figma": { "kind": "TEXT", "property": "Title" }, "code": { "prop": "title" } }
+    },
+    {
+      "name": "description",
+      "type": "text",
+      "default": "Description",
+      "bindings": {
+        "figma": { "kind": "TEXT", "property": "Description" },
+        "code": { "prop": "description" }
+      }
+    },
+    {
+      "name": "action",
+      "type": "text",
+      "default": "Action",
+      "only": "code",
+      "bindings": {
+        "figma": { "kind": "TEXT", "property": "Action" },
+        "code": { "prop": "action" }
+      }
+    },
+    {
+      "name": "remember",
+      "type": "boolean",
+      "default": false,
+      "bindings": {
+        "figma": { "kind": "VARIANT", "property": "Remember" },
+        "code": { "prop": "remember" }
+      }
+    }
+  ],
+  "states": ["hover", "focus-visible"],
+  "anatomy": {
+    "root": {
+      "styles": {
+        "flex-direction": "column",
+        "justify-content": "flex-start",
+        "align-items": "flex-start",
+        "gap": "{space-5}",
+        "padding-top": "{space-6}",
+        "padding-right": "{space-6}",
+        "padding-bottom": "{space-6}",
+        "padding-left": "{space-6}",
+        "width": "fill",
+        "height": "hug",
+        "shown-width": "320px",
+        "background-color": "{color-surface}",
+        "border-top-left-radius": "12px",
+        "border-top-right-radius": "12px",
+        "border-bottom-right-radius": "12px",
+        "border-bottom-left-radius": "12px",
+        "box-shadow": "0px 4px 12px 0px #0f172a/16%, 0px 0px 0px 1px #0f172a/4%"
+      },
+      "parts": {
+        "div": {
+          "styles": {
+            "flex-direction": "column",
+            "justify-content": "flex-start",
+            "align-items": "flex-start",
+            "gap": "{space-1}",
+            "width": "fill",
+            "height": "hug"
+          },
+          "bindings": { "code": { "selector": "div.SignInForm_head" } },
+          "parts": {
+            "title": {
+              "text": { "prop": "title" },
+              "styles": {
+                "color": "{color-text}",
+                "font-family": "{font-family-body}",
+                "font-size": "20px",
+                "font-weight": "{font-weight-semibold}",
+                "line-height": "28px",
+                "text-align": "left",
+                "width": "fill",
+                "height": "hug"
+              },
+              "bindings": { "code": { "selector": "span.SignInForm_title" } }
+            },
+            "description": {
+              "text": { "prop": "description" },
+              "styles": {
+                "color": "{color-text-muted}",
+                "font-family": "{font-family-body}",
+                "font-size": "{font-size-sm}",
+                "font-weight": "400",
+                "line-height": "{line-height-normal}",
+                "text-align": "left",
+                "width": "fill",
+                "height": "hug"
+              },
+              "bindings": { "code": { "selector": "span.SignInForm_description" } }
+            }
+          }
+        },
+        "text-field": {
+          "component": "starter.text-field",
+          "texts": { "label": "Email" },
+          "styles": {
+            "prop:tone": "neutral",
+            "prop:showHint": "false",
+            "width": "fill",
+            "height": "own"
+          },
+          "bindings": { "code": { "selector": "div:nth-of-type(2)" } }
+        },
+        "text-field-2": {
+          "component": "starter.text-field",
+          "texts": { "label": "Password" },
+          "styles": {
+            "prop:tone": "neutral",
+            "prop:showHint": "false",
+            "width": "fill",
+            "height": "own"
+          },
+          "bindings": { "code": { "selector": "div:nth-of-type(3)" } }
+        },
+        "checkbox": {
+          "component": "starter.checkbox",
+          "texts": { "label": "Keep me signed in" },
+          "styles": {
+            "prop:checked": "false",
+            "color": "own",
+            "width": "fill",
+            "height": "own"
+          },
+          "bindings": { "code": { "selector": "label" } }
+        },
+        "button": {
+          "component": "starter.button",
+          "texts": { "children": { "prop": "action" } },
+          "styles": {
+            "prop:variant": "primary",
+            "prop:size": "md",
+            "prop:fullWidth": "true",
+            "width": "fill",
+            "height": "own"
+          },
+          "bindings": { "code": { "selector": "button" } }
+        }
+      }
+    }
+  },
+  "when": [
+    {
+      "if": { "state": "focus-visible" },
+      "set": {
+        "text-field": { "state": "focus-visible" }
+      }
+    },
+    {
+      "if": { "remember": "true" },
+      "set": {
+        "checkbox": { "prop:checked": "true" }
+      }
+    }
+  ]
+}

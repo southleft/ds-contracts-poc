@@ -19,3 +19,6 @@ declare module "*/build.mjs" {
   export const problemsIn: (dir: string) => string[];
   export const serve: (port: number) => Promise<import("node:http").Server>;
 }
+declare module "*/shared/header.mjs" {
+  export const GITHUB: string;
+}

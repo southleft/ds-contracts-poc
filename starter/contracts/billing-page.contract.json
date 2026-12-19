@@ -1,0 +1,283 @@
+{
+  "contract": 1,
+  "id": "starter.billing-page",
+  "name": "BillingPage",
+  "bindings": { "code": { "file": "src/BillingPage/BillingPage.tsx", "export": "BillingPage" } },
+  "props": [
+    {
+      "name": "title",
+      "type": "text",
+      "default": "Title",
+      "bindings": { "figma": { "kind": "TEXT", "property": "Title" }, "code": { "prop": "title" } }
+    },
+    {
+      "name": "description",
+      "type": "text",
+      "default": "Description",
+      "bindings": {
+        "figma": { "kind": "TEXT", "property": "Description" },
+        "code": { "prop": "description" }
+      }
+    },
+    {
+      "name": "notice",
+      "type": "text",
+      "default": "Notice",
+      "only": "code",
+      "bindings": {
+        "figma": { "kind": "TEXT", "property": "Notice" },
+        "code": { "prop": "notice" }
+      }
+    },
+    {
+      "name": "standing",
+      "type": { "enum": ["paid", "late"] },
+      "default": "paid",
+      "bindings": {
+        "figma": { "kind": "VARIANT", "property": "Standing" },
+        "code": { "prop": "standing" }
+      }
+    }
+  ],
+  "states": [],
+  "anatomy": {
+    "root": {
+      "styles": {
+        "flex-direction": "column",
+        "justify-content": "flex-start",
+        "align-items": "flex-start",
+        "width": "fill",
+        "height": "hug",
+        "shown-width": "720px",
+        "background-color": "#f8fafc",
+        "border-top-width": "1px",
+        "border-right-width": "1px",
+        "border-bottom-width": "1px",
+        "border-left-width": "1px",
+        "border-color": "{color-neutral-border}",
+        "border-top-left-radius": "12px",
+        "border-top-right-radius": "12px",
+        "border-bottom-right-radius": "12px",
+        "border-bottom-left-radius": "12px",
+        "overflow": "hidden"
+      },
+      "parts": {
+        "nav-bar": {
+          "component": "starter.nav-bar",
+          "texts": { "brand": "Fernhill" },
+          "styles": {
+            "prop:current": "billing",
+            "width": "fill",
+            "height": "own"
+          },
+          "bindings": { "code": { "selector": "header" } }
+        },
+        "main": {
+          "styles": {
+            "flex-direction": "column",
+            "justify-content": "flex-start",
+            "align-items": "flex-start",
+            "gap": "{space-5}",
+            "padding-top": "{space-6}",
+            "padding-right": "{space-6}",
+            "padding-bottom": "{space-6}",
+            "padding-left": "{space-6}",
+            "width": "fill",
+            "height": "hug"
+          },
+          "bindings": { "code": { "selector": "main" } },
+          "parts": {
+            "div": {
+              "styles": {
+                "flex-direction": "column",
+                "justify-content": "flex-start",
+                "align-items": "flex-start",
+                "gap": "{space-1}",
+                "width": "fill",
+                "height": "hug"
+              },
+              "bindings": { "code": { "selector": "div.BillingPage_head" } },
+              "parts": {
+                "title": {
+                  "text": { "prop": "title" },
+                  "styles": {
+                    "color": "{color-text}",
+                    "font-family": "{font-family-body}",
+                    "font-size": "24px",
+                    "font-weight": "{font-weight-semibold}",
+                    "line-height": "32px",
+                    "letter-spacing": "-0.3px",
+                    "text-align": "left",
+                    "width": "fill",
+                    "height": "hug"
+                  },
+                  "bindings": { "code": { "selector": "span.BillingPage_title" } }
+                },
+                "description": {
+                  "text": { "prop": "description" },
+                  "styles": {
+                    "color": "{color-text-muted}",
+                    "font-family": "{font-family-body}",
+                    "font-size": "{font-size-sm}",
+                    "font-weight": "400",
+                    "line-height": "{line-height-normal}",
+                    "text-align": "left",
+                    "width": "fill",
+                    "height": "hug"
+                  },
+                  "bindings": { "code": { "selector": "span.BillingPage_description" } }
+                }
+              }
+            },
+            "alert": {
+              "component": "starter.alert",
+              "texts": { "title": { "prop": "notice" } },
+              "styles": {
+                "prop:tone": "success",
+                "prop:dismissible": "false",
+                "prop:showChildren": "false",
+                "color": "own",
+                "width": "fill",
+                "height": "own"
+              },
+              "bindings": { "code": { "selector": "div.Alert_alert" } }
+            },
+            "div-2": {
+              "styles": {
+                "flex-direction": "row",
+                "justify-content": "flex-start",
+                "align-items": "flex-start",
+                "gap": "{space-5}",
+                "width": "fill",
+                "height": "hug"
+              },
+              "bindings": { "code": { "selector": "div:nth-of-type(3)" } },
+              "parts": {
+                "div-3": {
+                  "styles": {
+                    "flex-direction": "column",
+                    "justify-content": "flex-start",
+                    "align-items": "flex-start",
+                    "width": "fill",
+                    "height": "fill"
+                  },
+                  "bindings": { "code": { "selector": "div:nth-of-type(1)" } },
+                  "parts": {
+                    "stat": {
+                      "component": "starter.stat",
+                      "texts": { "label": "This month", "value": "$412.60", "change": "8.3% more" },
+                      "styles": {
+                        "prop:trend": "up",
+                        "color": "own",
+                        "width": "fill",
+                        "height": "own"
+                      },
+                      "bindings": { "code": { "selector": "div" } }
+                    }
+                  }
+                },
+                "div-4": {
+                  "styles": {
+                    "flex-direction": "column",
+                    "justify-content": "flex-start",
+                    "align-items": "flex-start",
+                    "width": "fill",
+                    "height": "fill"
+                  },
+                  "bindings": { "code": { "selector": "div:nth-of-type(2)" } },
+                  "parts": {
+                    "stat-2": {
+                      "component": "starter.stat",
+                      "texts": { "label": "People", "value": "23", "change": "No change" },
+                      "styles": {
+                        "prop:trend": "flat",
+                        "color": "own",
+                        "width": "fill",
+                        "height": "own"
+                      },
+                      "bindings": { "code": { "selector": "div" } }
+                    }
+                  }
+                }
+              }
+            },
+            "div-5": {
+              "styles": {
+                "flex-direction": "row",
+                "justify-content": "flex-start",
+                "align-items": "flex-start",
+                "gap": "{space-5}",
+                "width": "fill",
+                "height": "hug"
+              },
+              "bindings": { "code": { "selector": "div:nth-of-type(4)" } },
+              "parts": {
+                "div-6": {
+                  "styles": {
+                    "flex-direction": "column",
+                    "justify-content": "flex-start",
+                    "align-items": "flex-start",
+                    "width": "fill",
+                    "height": "fill"
+                  },
+                  "bindings": { "code": { "selector": "div:nth-of-type(1)" } },
+                  "parts": {
+                    "plan-card": {
+                      "component": "starter.plan-card",
+                      "texts": {
+                        "name": "Studio",
+                        "price": "$18",
+                        "description": "For each person, each month."
+                      },
+                      "styles": {
+                        "prop:emphasis": "plain",
+                        "width": "fill",
+                        "height": "own"
+                      },
+                      "bindings": { "code": { "selector": "article" } }
+                    }
+                  }
+                },
+                "div-7": {
+                  "styles": {
+                    "flex-direction": "column",
+                    "justify-content": "flex-start",
+                    "align-items": "flex-start",
+                    "width": "fill",
+                    "height": "fill"
+                  },
+                  "bindings": { "code": { "selector": "div:nth-of-type(2)" } },
+                  "parts": {
+                    "plan-card-2": {
+                      "component": "starter.plan-card",
+                      "texts": {
+                        "name": "Company",
+                        "price": "$31",
+                        "description": "With sign-in through your own system."
+                      },
+                      "styles": {
+                        "prop:emphasis": "featured",
+                        "width": "fill",
+                        "height": "own"
+                      },
+                      "bindings": { "code": { "selector": "article" } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "when": [
+    {
+      "if": { "standing": "late" },
+      "set": {
+        "alert": { "prop:tone": "danger" },
+        "stat": { "prop:trend": "down" }
+      }
+    }
+  ]
+}

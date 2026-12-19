@@ -1,0 +1,142 @@
+{
+  "contract": 1,
+  "id": "starter.text-field",
+  "name": "TextField",
+  "bindings": { "code": { "file": "src/TextField/TextField.tsx", "export": "TextField" } },
+  "props": [
+    {
+      "name": "label",
+      "type": "text",
+      "default": "Label",
+      "bindings": { "figma": { "kind": "TEXT", "property": "Label" }, "code": { "prop": "label" } }
+    },
+    {
+      "name": "hint",
+      "type": "text",
+      "default": "Hint",
+      "bindings": { "figma": { "kind": "TEXT", "property": "Hint" }, "code": { "prop": "hint" } }
+    },
+    {
+      "name": "tone",
+      "type": { "enum": ["neutral", "danger"] },
+      "default": "neutral",
+      "bindings": { "figma": { "kind": "VARIANT", "property": "Tone" }, "code": { "prop": "tone" } }
+    },
+    {
+      "name": "showHint",
+      "type": "boolean",
+      "default": true,
+      "bindings": {
+        "figma": { "kind": "BOOLEAN", "property": "Show hint" },
+        "code": { "prop": "hint?" }
+      }
+    }
+  ],
+  "states": ["hover", "focus-visible", "disabled"],
+  "anatomy": {
+    "root": {
+      "styles": {
+        "flex-direction": "column",
+        "justify-content": "flex-start",
+        "align-items": "flex-start",
+        "gap": "6px",
+        "width": "fill",
+        "height": "hug",
+        "shown-width": "320px"
+      },
+      "parts": {
+        "label": {
+          "text": { "prop": "label" },
+          "styles": {
+            "color": "{color-text}",
+            "font-family": "{font-family-body}",
+            "font-size": "{font-size-sm}",
+            "font-weight": "{font-weight-medium}",
+            "line-height": "{line-height-normal}",
+            "text-align": "left",
+            "width": "fill",
+            "height": "hug"
+          },
+          "bindings": { "code": { "selector": "label" } }
+        },
+        "input": {
+          "styles": {
+            "flex-direction": "row",
+            "justify-content": "flex-start",
+            "align-items": "flex-start",
+            "padding-right": "{space-3}",
+            "padding-left": "{space-3}",
+            "width": "fill",
+            "height": "40px",
+            "background-color": "{color-surface}",
+            "border-top-width": "1px",
+            "border-right-width": "1px",
+            "border-bottom-width": "1px",
+            "border-left-width": "1px",
+            "border-color": "{color-action-disabled-fg}",
+            "border-top-left-radius": "{radius-md}",
+            "border-top-right-radius": "{radius-md}",
+            "border-bottom-right-radius": "{radius-md}",
+            "border-bottom-left-radius": "{radius-md}",
+            "overflow": "hidden"
+          },
+          "bindings": { "code": { "selector": "input" } }
+        },
+        "hint": {
+          "text": { "prop": "hint" },
+          "visible": { "prop": "showHint" },
+          "styles": {
+            "color": "{color-text-muted}",
+            "font-family": "{font-family-body}",
+            "font-size": "{font-size-xs}",
+            "font-weight": "400",
+            "line-height": "{line-height-tight}",
+            "text-align": "left",
+            "width": "fill",
+            "height": "hug"
+          },
+          "bindings": { "code": { "selector": "span" } }
+        }
+      }
+    }
+  },
+  "when": [
+    {
+      "if": { "state": "disabled" },
+      "set": {
+        "input": { "background-color": "{color-action-disabled-bg}" }
+      }
+    },
+    {
+      "if": { "tone": "danger" },
+      "set": {
+        "input": { "border-color": "{color-danger-fg}" },
+        "hint": { "color": "{color-danger-fg}" }
+      }
+    },
+    {
+      "if": { "tone": "neutral", "state": "hover" },
+      "set": {
+        "input": { "border-color": "{color-text-muted}" }
+      }
+    },
+    {
+      "if": { "tone": "neutral", "state": "focus-visible" },
+      "set": {
+        "input": { "border-color": "{color-action-primary-bg}" }
+      }
+    },
+    {
+      "if": { "tone": "neutral", "state": "disabled" },
+      "set": {
+        "input": { "border-color": "{color-action-disabled-bg}" }
+      }
+    },
+    {
+      "if": { "state": "focus-visible" },
+      "set": {
+        "input": { "outline-width": "2px", "outline-color": "{color-focus-ring}" }
+      }
+    }
+  ]
+}

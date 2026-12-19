@@ -1,0 +1,44 @@
+name: Something does not work
+description: A command fails, stops, says something wrong, or the plugin does not connect.
+labels: ["problem"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For a set that looks different from its component, use "A set that does not look like its component" instead.
+        For a security problem, do not open an issue: see SECURITY.md.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The command you ran, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: What it said
+      description: The whole output of the command.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen
+      description: The smallest steps, from a folder you can describe or share.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The release, or the commit of this repository you built from.
+    validations:
+      required: true
+  - type: input
+    id: machine
+    attributes:
+      label: Machine
+      description: Operating system, Node version, and the browser the tool renders in.
+      placeholder: macOS 15, Node 22.12, Chrome 140
+    validations:
+      required: true

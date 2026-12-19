@@ -1,0 +1,64 @@
+# The checks every pull request and every push to main have to pass. The same commands as CONTRIBUTING.md.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Build, types and line cap
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm typecheck
+      - run: pnpm size
+      # The CLI refuses a plugin of another protocol, so a new number breaks every plugin people have.
+      # It has to come with a changeset that moves the packages by at least a minor version (docs/releasing.md).
+      - name: A new plugin protocol comes with a changeset
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: |
+          if git diff "$BASE...HEAD" -- packages/core/src/protocol.ts | grep -q '^[-+]export const PROTOCOL'; then
+            added=$(git diff --name-only --diff-filter=A "$BASE...HEAD" -- '.changeset/*.md')
+            if [ -z "$added" ] || ! grep -Eqh "^[\"']?@dsc/(core|cli|plugin)[\"']?: *(minor|major) *$" $added; then
+              echo "::error file=packages/core/src/protocol.ts::PROTOCOL changed. Add a changeset (pnpm changeset) that moves the packages by minor or major."
+              exit 1
+            fi
+          fi
+
+  test:
+    name: Tests
+    # macOS has Chrome and Arial, which the tests need: on a machine without Arial, tests that pin a report fail (CLAUDE.md).
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Chrome is there
+        run: test -x "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" || { echo "::error::No Chrome on this runner. The look reader needs Chrome, Chromium or Edge."; exit 1; }
+      # One retry: some tests hold a time limit, and a shared runner can be slow once. A test that fails twice fails.
+      - run: pnpm test --retry 1

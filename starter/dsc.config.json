@@ -1,0 +1,21 @@
+{
+  "config": 1,
+  "idPrefix": "starter",
+  "contracts": "contracts",
+  "code": {
+    "components": ["src/*/*.tsx"],
+    "tsconfig": "tsconfig.json",
+    "disabledProp": "disabled",
+    "styles": ["src/tokens.css"],
+    "attributes": ["aria-label", "type"],
+    "width": "320px"
+  },
+  "figma": {
+    "file": "",
+    "page": "Starter",
+    "collection": "Tokens",
+    "labelCase": "sentence",
+    "stateProperty": "State",
+    "stateDefault": "Default"
+  }
+}

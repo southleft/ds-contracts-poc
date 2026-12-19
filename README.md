@@ -160,7 +160,9 @@ the file named in your setup file and to no other.
 
 ## Three ways to start
 
-Pick the one that matches what you have.
+Pick the one that matches what you have. If you have neither yet, start from the starter:
+the playground's twenty React components with their contracts committed (`starter/`), ready to draw into a
+Figma file of your own. Its page: [docs/start-from-the-starter.md](docs/start-from-the-starter.md).
 
 ### You have code and no Figma library
 
@@ -262,13 +264,16 @@ in Figma are never renamed or deleted.
 | `packages/core` | The format, facts, compare, merge and planning. Pure TypeScript. |
 | `packages/cli` | The `dsc` command, the React reader and writer, the bridge to the plugin. |
 | `packages/plugin` | The Figma plugin. |
+| `starter` | The playground's twenty components and their contracts, to clone and use. |
 | `fixtures/ui`, `fixtures/ui-tailwind` | Four small components the tests run on. |
 
 ## Contributing
 
 [CONTRIBUTING.md](CONTRIBUTING.md) says how to run the tests, the rules a change has
 to keep, and how to report a set that does not look like its component. Issues, ideas and
-pull requests are open to anybody.
+pull requests are open to anybody. [GOVERNANCE.md](GOVERNANCE.md) says how decisions are
+made, [docs/proposing-changes.md](docs/proposing-changes.md) how to propose a change to
+the format, and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) how we treat each other.
 
 ## Related work
 

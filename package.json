@@ -13,9 +13,11 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p packages/plugin/tsconfig.json",
     "size": "node scripts/size.mjs",
     "loop": "node scripts/loop.mjs",
-    "pack:beta": "node scripts/pack.mjs"
+    "pack:beta": "node scripts/pack.mjs",
+    "changeset": "changeset"
   },
   "devDependencies": {
+    "@changesets/cli": "^3.2.0",
     "@types/node": "^20.19.43",
     "esbuild": "^0.28.2",
     "typescript": "~6.0.3",

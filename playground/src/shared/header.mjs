@@ -7,6 +7,7 @@ export const GITHUB = "https://github.com/southleft/ds-contracts";
 /** The order a newcomer needs. `url` is the page's folder, counted from the site's root. */
 export const NAV = [
   { key: "playground", label: "Playground", url: "playground/" },
+  { key: "components", label: "Components", url: "components/" },
   { key: "start", label: "Start", url: "start/" },
   { key: "guide", label: "Guide", url: "guide/" },
   { key: "format", label: "Format", url: "format/" },

@@ -79,6 +79,12 @@ answer brings them back changed. `standin.ts` is Figma: the simulator from
 engine's decisions and its report. What it works out for itself is which lines and variants are
 new, for the colors (`marks.ts`), and which rows of the contract to show (`facts.ts`).
 
+## The gallery
+
+The build also makes the docs site's Components page (0400): `galleryState` in `build.mjs` copies
+`starter/`, syncs each contract with the stand-in and keeps the sets it drew, and `src/gallery`
+shows each component live beside its set. A component that does not agree ends the build.
+
 ## What is not the same as the tool
 
 - Figma is a stand-in. `src/page/Layer.tsx` draws its layers with the browser's boxes.
@@ -98,11 +104,11 @@ new, for the colors (`marks.ts`), and which rows of the contract to show (`facts
 
 ## The library
 
-Button, Badge, Alert and Toast are `fixtures/ui`'s. The other sixteen are in `library/src`, in
+Button, Badge, Alert and Toast are `fixtures/ui`'s. The other sixteen are the starter's, in `starter/src` (0400), in
 CSS Modules, on the fixture's tokens. The build puts both in one folder, as a person would
 have them, and runs `generate`, `sync --apply` and `status` for each. To add one:
 
-1. Write `library/src/Name/Name.tsx` and `Name.module.css`. It can import others
+1. Write `starter/src/Name/Name.tsx` and `Name.module.css`, and its contract (`dsc generate` in `starter/`). It can import others
    (`../Button/Button`), and the page reads from those lines what it is made of.
 2. Give it a line in `src/page/library.ts`: its level, what it is, the words it starts with.
 3. Give it changes to try, as below.

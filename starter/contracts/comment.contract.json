@@ -1,0 +1,146 @@
+{
+  "contract": 1,
+  "id": "starter.comment",
+  "name": "Comment",
+  "bindings": { "code": { "file": "src/Comment/Comment.tsx", "export": "Comment" } },
+  "props": [
+    {
+      "name": "name",
+      "type": "text",
+      "default": "Name",
+      "only": "code",
+      "bindings": { "figma": { "kind": "TEXT", "property": "Name" }, "code": { "prop": "name" } }
+    },
+    {
+      "name": "time",
+      "type": "text",
+      "default": "Time",
+      "only": "code",
+      "bindings": { "figma": { "kind": "TEXT", "property": "Time" }, "code": { "prop": "time" } }
+    },
+    {
+      "name": "initials",
+      "type": "text",
+      "default": "Initials",
+      "bindings": {
+        "figma": { "kind": "TEXT", "property": "Initials" },
+        "code": { "prop": "initials" }
+      }
+    },
+    {
+      "name": "children",
+      "type": "text",
+      "default": "Children",
+      "bindings": {
+        "figma": { "kind": "TEXT", "property": "Children" },
+        "code": { "prop": "children" }
+      }
+    },
+    {
+      "name": "from",
+      "type": { "enum": ["others", "mine"] },
+      "default": "others",
+      "bindings": { "figma": { "kind": "VARIANT", "property": "From" }, "code": { "prop": "from" } }
+    }
+  ],
+  "states": [],
+  "anatomy": {
+    "root": {
+      "styles": {
+        "flex-direction": "column",
+        "justify-content": "flex-start",
+        "align-items": "flex-start",
+        "gap": "{space-3}",
+        "padding-top": "{space-4}",
+        "padding-right": "{space-4}",
+        "padding-bottom": "{space-4}",
+        "padding-left": "{space-4}",
+        "width": "fill",
+        "height": "hug",
+        "shown-width": "320px",
+        "background-color": "{color-surface}",
+        "border-top-width": "1px",
+        "border-right-width": "1px",
+        "border-bottom-width": "1px",
+        "border-left-width": "1px",
+        "border-color": "{color-neutral-border}",
+        "border-top-left-radius": "12px",
+        "border-top-right-radius": "12px",
+        "border-bottom-right-radius": "12px",
+        "border-bottom-left-radius": "12px"
+      },
+      "parts": {
+        "person": {
+          "component": "starter.person",
+          "texts": { "name": { "prop": "name" }, "detail": { "prop": "time" } },
+          "styles": {
+            "prop:tone": "warning",
+            "width": "own",
+            "height": "own"
+          },
+          "bindings": { "code": { "selector": "div.Person_person" } }
+        },
+        "children": {
+          "text": { "prop": "children" },
+          "styles": {
+            "color": "{color-text}",
+            "font-family": "{font-family-body}",
+            "font-size": "{font-size-sm}",
+            "font-weight": "400",
+            "line-height": "{line-height-normal}",
+            "text-align": "left",
+            "width": "fill",
+            "height": "hug"
+          },
+          "bindings": { "code": { "selector": "span" } }
+        },
+        "div": {
+          "styles": {
+            "flex-direction": "row",
+            "justify-content": "flex-start",
+            "align-items": "flex-start",
+            "gap": "{space-2}",
+            "width": "hug",
+            "height": "hug"
+          },
+          "bindings": { "code": { "selector": "div.Comment_actions" } },
+          "parts": {
+            "button": {
+              "component": "starter.button",
+              "texts": { "children": "Reply" },
+              "styles": {
+                "prop:variant": "secondary",
+                "prop:size": "sm",
+                "prop:fullWidth": "false",
+                "width": "own",
+                "height": "own"
+              },
+              "bindings": { "code": { "selector": "button:nth-of-type(1)" } }
+            },
+            "button-2": {
+              "component": "starter.button",
+              "texts": { "children": "Resolve" },
+              "styles": {
+                "prop:variant": "secondary",
+                "prop:size": "sm",
+                "prop:fullWidth": "false",
+                "width": "own",
+                "height": "own"
+              },
+              "bindings": { "code": { "selector": "button:nth-of-type(2)" } }
+            }
+          }
+        }
+      }
+    }
+  },
+  "when": [
+    {
+      "if": { "from": "mine" },
+      "set": {
+        "root": { "background-color": "{color-info-bg}", "border-color": "{color-info-border}" },
+        "person": { "prop:tone": "success" }
+      }
+    }
+  ]
+}

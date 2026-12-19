@@ -1,0 +1,146 @@
+{
+  "contract": 1,
+  "id": "starter.avatar",
+  "name": "Avatar",
+  "bindings": { "code": { "file": "src/Avatar/Avatar.tsx", "export": "Avatar" } },
+  "props": [
+    {
+      "name": "initials",
+      "type": "text",
+      "default": "Initials",
+      "bindings": {
+        "figma": { "kind": "TEXT", "property": "Initials" },
+        "code": { "prop": "initials" }
+      }
+    },
+    {
+      "name": "tone",
+      "type": { "enum": ["neutral", "info", "success", "warning", "danger"] },
+      "default": "info",
+      "bindings": { "figma": { "kind": "VARIANT", "property": "Tone" }, "code": { "prop": "tone" } }
+    },
+    {
+      "name": "size",
+      "type": { "enum": ["sm", "md", "lg"] },
+      "default": "md",
+      "bindings": { "figma": { "kind": "VARIANT", "property": "Size" }, "code": { "prop": "size" } }
+    },
+    {
+      "name": "online",
+      "type": "boolean",
+      "default": false,
+      "bindings": {
+        "figma": { "kind": "BOOLEAN", "property": "Online" },
+        "code": { "prop": "online" }
+      }
+    }
+  ],
+  "states": [],
+  "anatomy": {
+    "root": {
+      "styles": {
+        "flex-direction": "row",
+        "justify-content": "center",
+        "align-items": "center",
+        "width": "40px",
+        "height": "40px",
+        "background-color": "{color-info-border}",
+        "border-top-left-radius": "{radius-full}",
+        "border-top-right-radius": "{radius-full}",
+        "border-bottom-right-radius": "{radius-full}",
+        "border-bottom-left-radius": "{radius-full}"
+      },
+      "parts": {
+        "initials": {
+          "text": { "prop": "initials" },
+          "styles": {
+            "color": "{color-info-fg}",
+            "font-family": "{font-family-body}",
+            "font-size": "{font-size-sm}",
+            "font-weight": "{font-weight-semibold}",
+            "line-height": "{line-height-normal}",
+            "text-align": "left",
+            "width": "hug",
+            "height": "hug"
+          },
+          "bindings": { "code": { "selector": "span:nth-of-type(1)" } }
+        },
+        "span": {
+          "visible": { "prop": "online" },
+          "styles": {
+            "flex-direction": "row",
+            "justify-content": "flex-start",
+            "align-items": "flex-start",
+            "width": "14px",
+            "height": "14px",
+            "right": "0px",
+            "bottom": "0px",
+            "background-color": "{color-success-fg}",
+            "border-top-width": "2px",
+            "border-right-width": "2px",
+            "border-bottom-width": "2px",
+            "border-left-width": "2px",
+            "border-color": "{color-surface}",
+            "border-top-left-radius": "{radius-full}",
+            "border-top-right-radius": "{radius-full}",
+            "border-bottom-right-radius": "{radius-full}",
+            "border-bottom-left-radius": "{radius-full}"
+          },
+          "bindings": { "code": { "selector": "span.Avatar_dot" } }
+        }
+      }
+    }
+  },
+  "when": [
+    {
+      "if": { "size": "sm" },
+      "set": {
+        "root": { "width": "24px", "height": "24px" },
+        "initials": { "font-size": "10px", "line-height": "{line-height-tight}" },
+        "span": {
+          "width": "7px",
+          "height": "7px",
+          "border-top-width": "1px",
+          "border-right-width": "1px",
+          "border-bottom-width": "1px",
+          "border-left-width": "1px"
+        }
+      }
+    },
+    {
+      "if": { "size": "lg" },
+      "set": {
+        "root": { "width": "56px", "height": "56px" },
+        "initials": { "font-size": "{font-size-md}", "line-height": "{line-height-relaxed}" }
+      }
+    },
+    {
+      "if": { "tone": "neutral" },
+      "set": {
+        "root": { "background-color": "{color-neutral-bg}" },
+        "initials": { "color": "{color-neutral-fg}" }
+      }
+    },
+    {
+      "if": { "tone": "success" },
+      "set": {
+        "root": { "background-color": "{color-success-border}" },
+        "initials": { "color": "{color-success-fg}" }
+      }
+    },
+    {
+      "if": { "tone": "warning" },
+      "set": {
+        "root": { "background-color": "{color-warning-border}" },
+        "initials": { "color": "{color-warning-fg}" }
+      }
+    },
+    {
+      "if": { "tone": "danger" },
+      "set": {
+        "root": { "background-color": "{color-danger-border}" },
+        "initials": { "color": "{color-danger-fg}" }
+      }
+    }
+  ]
+}

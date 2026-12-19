@@ -14,6 +14,8 @@ export interface Command {
   apply?: boolean;
   allowDelete?: boolean;
   prefer?: Side;
+  /** The contract's file, where it is not the one the playground names after the component (contracts/button.contract.json). */
+  file?: string;
 }
 export type Move = Pick<Decision, "address" | "action" | "from" | "to" | "values">;
 export interface Said {
@@ -37,10 +39,10 @@ export interface Said {
   props?: CodeProp[];
 }
 
-export async function perform(root: string, figma: Figma, { command, name, ...how }: Command): Promise<Said> {
+export async function perform(root: string, figma: Figma, { command, name, file, ...how }: Command): Promise<Said> {
   const config = loadConfig(root);
   const id = name.toLowerCase();
-  const path = `${config.contracts}/${id}.contract.json`;
+  const path = file ?? `${config.contracts}/${id}.contract.json`;
   const empty: Contract = { contract: 1, id: `${config.idPrefix}.${id}`, name, bindings: { code: { file: `src/${name}/${name}.tsx`, export: name } }, props: [], states: [] };
   const apply = command === "generate" || Boolean(how.apply);
   const result = await run(

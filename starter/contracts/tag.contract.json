@@ -1,0 +1,98 @@
+{
+  "contract": 1,
+  "id": "starter.tag",
+  "name": "Tag",
+  "bindings": { "code": { "file": "src/Tag/Tag.tsx", "export": "Tag" } },
+  "props": [
+    {
+      "name": "children",
+      "type": "text",
+      "default": "Children",
+      "bindings": {
+        "figma": { "kind": "TEXT", "property": "Children" },
+        "code": { "prop": "children" }
+      }
+    },
+    {
+      "name": "selected",
+      "type": "boolean",
+      "default": false,
+      "bindings": {
+        "figma": { "kind": "VARIANT", "property": "Selected" },
+        "code": { "prop": "selected" }
+      }
+    }
+  ],
+  "states": ["hover", "focus-visible"],
+  "anatomy": {
+    "root": {
+      "styles": {
+        "flex-direction": "row",
+        "justify-content": "flex-start",
+        "align-items": "center",
+        "padding-top": "{space-1}",
+        "padding-right": "{space-3}",
+        "padding-bottom": "{space-1}",
+        "padding-left": "{space-3}",
+        "width": "hug",
+        "height": "hug",
+        "background-color": "{color-surface}",
+        "border-top-width": "1px",
+        "border-right-width": "1px",
+        "border-bottom-width": "1px",
+        "border-left-width": "1px",
+        "border-color": "{color-neutral-border}",
+        "border-top-left-radius": "{radius-full}",
+        "border-top-right-radius": "{radius-full}",
+        "border-bottom-right-radius": "{radius-full}",
+        "border-bottom-left-radius": "{radius-full}"
+      },
+      "parts": {
+        "children": {
+          "text": { "prop": "children" },
+          "styles": {
+            "color": "{color-neutral-fg}",
+            "font-family": "{font-family-body}",
+            "font-size": "{font-size-sm}",
+            "font-weight": "{font-weight-medium}",
+            "line-height": "{line-height-normal}",
+            "text-align": "center",
+            "width": "hug",
+            "height": "hug"
+          }
+        }
+      }
+    }
+  },
+  "when": [
+    {
+      "if": { "selected": "true" },
+      "set": {
+        "root": { "background-color": "{color-info-bg}", "border-color": "{color-info-fg}" },
+        "children": { "color": "{color-info-fg}" }
+      }
+    },
+    {
+      "if": { "selected": "false", "state": "hover" },
+      "set": {
+        "root": { "background-color": "{color-neutral-bg}" }
+      }
+    },
+    {
+      "if": { "selected": "true", "state": "hover" },
+      "set": {
+        "root": { "background-color": "{color-info-border}" }
+      }
+    },
+    {
+      "if": { "state": "focus-visible" },
+      "set": {
+        "root": {
+          "outline-width": "2px",
+          "outline-color": "{color-focus-ring}",
+          "outline-offset": "2px"
+        }
+      }
+    }
+  ]
+}

@@ -13,7 +13,7 @@ import { EARLY, header } from "./src/shared/header.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const at = (...names) => path.join(here, ...names);
-const [dist, scratch, fixture, library] = [at("dist"), at(".tmp"), at("../fixtures/ui"), at("library")];
+const [dist, scratch, fixture, starter] = [at("dist"), at(".tmp"), at("../fixtures/ui"), at("../starter")];
 const need = createRequire(at("package.json"));
 /** The folder of a package, as it is installed. */
 const folder = (name) => realpathSync(at("node_modules", name));
@@ -43,13 +43,15 @@ export async function forNode() {
   } }] });
   return import(`${pathToFileURL(outfile).href}?${statSync(outfile).mtimeMs}`);
 }
-/** A copy of the fixture to work in, with the components of library/ beside its own. It stands in this folder, so that React and its types are found. The Figma file it names is the stand-in. */
+/** A copy of the fixture to work in, with the starter's other components beside its own (0400: its first four are the fixture's, byte for byte). It stands in this folder, so that React and its types are found. The Figma file it names is the stand-in. */
 export function copyOfFixture(name) {
   const dir = path.join(scratch, name);
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   for (const one of ["src", "tsconfig.json"]) cpSync(path.join(fixture, one), path.join(dir, one), { recursive: true });
-  cpSync(path.join(library, "src"), path.join(dir, "src"), { recursive: true });
+  for (const one of readdirSync(path.join(starter, "src"), { withFileTypes: true })) {
+    if (one.isDirectory() && !existsSync(path.join(fixture, "src", one.name))) cpSync(path.join(starter, "src", one.name), path.join(dir, "src", one.name), { recursive: true });
+  }
   setUp(dir);
   return dir;
 }
@@ -78,6 +80,36 @@ export async function firstState(tool) {
   const files = filesOf(dir);
   const pictures = Object.fromEntries(Object.values(files).flatMap((text) => [...text.matchAll(/url\(([^#()"]+)#([0-9a-f]{40})\)/g)].map(([, file, hash]) => [hash, `data:image/png;base64,${readFileSync(path.join(dir, file)).toString("base64")}`])));
   return { state: { files, figma }, said, stages, pictures, focused: tool.FOCUSED };
+}
+
+/**
+ * The starter (0400) for the docs site's Components page: each of its committed contracts drawn on an empty stand-in, as a person's first
+ * `dsc sync --apply` into a file of their own draws it, and then `dsc status`. A contract that does not draw in agreement ends the build.
+ */
+export async function galleryState(tool) {
+  const dir = path.join(scratch, "starter");
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  for (const one of ["src", "contracts", "tsconfig.json"]) cpSync(path.join(starter, one), path.join(dir, one), { recursive: true });
+  const config = JSON.parse(readFileSync(path.join(starter, "dsc.config.json"), "utf8"));
+  writeFileSync(path.join(dir, "dsc.config.json"), `${JSON.stringify({ ...config, figma: { ...config.figma, file: "standin" } }, null, 2)}\n`);
+  const [figma, pieces, stages] = [tool.emptyFigma(), [], {}];
+  // In the playground's order, which has a component after those it is made of, so their sets are there for its instances.
+  const order = Object.keys(tool.LIBRARY);
+  const rank = ({ name }) => (order.includes(name) ? order.indexOf(name) : order.length);
+  const all = readdirSync(path.join(dir, "contracts")).filter((one) => one.endsWith(".contract.json")).map((one) => {
+    const text = readFileSync(path.join(starter, "contracts", one), "utf8");
+    return { file: `contracts/${one}`, text, name: JSON.parse(text).name };
+  });
+  for (const { file, text, name } of all.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))) {
+    const drawn = await tool.perform(dir, figma, { command: "sync", apply: true, name, file });
+    const said = await tool.perform(dir, figma, { command: "status", name, file });
+    if (drawn.code || said.code) throw new Error(`The starter's ${name} does not draw in agreement:\n${[...drawn.lines, ...said.lines].join("\n")}`);
+    const facts = said.lines.find((line) => line.startsWith(`  ${name}: `))?.slice(name.length + 4) ?? "";
+    pieces.push({ name, file, text, facts, props: said.props ?? [] });
+    stages[name] = await tool.bundleForStage(build, dir, name);
+  }
+  return { pieces, sets: figma.sets, stages, focused: tool.FOCUSED };
 }
 
 /** What the tool reads and never writes: its library, React, the fonts, and React's types. */
@@ -113,12 +145,15 @@ function sharedFiles() {
     cpSync(at("node_modules", from), at("dist/fonts", `${to}.woff2`));
 }
 
-async function page(first) {
+async function page(first, starter) {
   const define = { "process.env.NODE_ENV": '"production"' };
   await build({ ...shared, entryPoints: [at("src/worker.ts")], outfile: at("dist/worker.js"), format: "iife", minify: true, target: "es2022", define, inject: [at("src/node/process.ts")], plugins: [inBrowser] });
   await build({ ...shared, entryPoints: { page: at("src/main.tsx") }, outdir: dist, format: "esm", minify: true, target: "es2022", jsx: "automatic", define, plugins: [asText], loader: { ".woff2": "file" }, assetNames: "[name]" });
+  // The gallery, for the docs site's Components page: its script and styles, and the page as the build draws it, which the site puts in.
+  await build({ ...shared, entryPoints: { gallery: at("src/gallery.tsx") }, outdir: dist, format: "esm", minify: true, target: "es2022", jsx: "automatic", define, plugins: [asText], loader: { ".woff2": "file" }, assetNames: "[name]" });
   sharedFiles();
-  const { shell } = await forBuild("shell");
+  const { shell, gallery } = await forBuild("shell");
+  writeFileSync(at("dist/gallery.html"), gallery(starter));
   const parts = { early: EARLY, header: header({ link: (url) => `../${url}`, current: "playground" }), shell: shell(first) };
   writeFileSync(at("dist/index.html"), readFileSync(at("src/index.html"), "utf8").replace(/<!--(\w+)-->/g, (_, name) => parts[name]));
 }
@@ -141,15 +176,17 @@ async function all() {
   const first = await firstState(tool);
   writeFileSync(at("dist/first.json"), JSON.stringify(first));
   writeFileSync(at("dist/react.js"), await tool.reactForStage(build, path.join(scratch, "first")));
-  await page(first);
+  const starter = await galleryState(tool);
+  writeFileSync(at("dist/gallery.json"), JSON.stringify(starter));
+  await page(first, starter);
   writeFileSync(at("dist/disk.json"), JSON.stringify(diskFiles(tool)));
   cpSync(need.resolve("esbuild-wasm/esbuild.wasm"), at("dist/esbuild.wasm"));
   const problems = problemsIn(dist);
   if (problems.length) throw new Error(`playground/dist cannot go on the web:\n${problems.join("\n")}`);
-  const lines = [...walk(at("src")), ...walk(library), at("build.mjs"), at("board.mjs")].reduce((sum, file) => sum + readFileSync(file, "utf8").split("\n").length - 1, 0);
+  const lines = [...walk(at("src")), at("build.mjs"), at("board.mjs")].reduce((sum, file) => sum + readFileSync(file, "utf8").split("\n").length - 1, 0);
   const tests = walk(at("test")).reduce((sum, file) => sum + readFileSync(file, "utf8").split("\n").length - 1, 0);
-  console.log(`built playground/dist. playground/ holds ${lines} lines of source and ${tests} of tests.`);
-  return first;
+  console.log(`built playground/dist, and the gallery of the starter's ${starter.pieces.length} components. playground/ holds ${lines} lines of source and ${tests} of tests; the starter's components are its.`);
+  return { first, starter };
 }
 
 const TYPES = { html: "text/html; charset=utf-8", js: "text/javascript", css: "text/css", json: "application/json", wasm: "application/wasm", woff2: "font/woff2" };
@@ -168,13 +205,13 @@ export function serve(port) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const first = await all();
+  const { first, starter } = await all();
   const board = process.argv.includes("--board");
   if (board) (await import("./board.mjs")).board();
   if (board || process.argv.includes("--serve")) {
     await serve(4173);
     console.log(`http://localhost:4173/${board ? "board" : "playground"}/`);
     let timer;
-    watch(at("src"), { recursive: true }, () => (clearTimeout(timer), (timer = setTimeout(() => page(first).then(() => console.log("built the page again"), () => {}), 100))));
+    watch(at("src"), { recursive: true }, () => (clearTimeout(timer), (timer = setTimeout(() => page(first, starter).then(() => console.log("built the page again"), () => {}), 100))));
   }
 }

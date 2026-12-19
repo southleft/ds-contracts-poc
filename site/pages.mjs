@@ -10,6 +10,7 @@ export const PAGES = [
   { src: "docs/start-from-code.md", url: "start/code/", section: "start", walk: true, have: ["code"] },
   { src: "docs/start-from-figma.md", url: "start/figma/", section: "start", walk: true, have: ["figma"] },
   { src: "docs/start-from-both.md", url: "start/both/", section: "start", walk: true, have: ["code", "figma"] },
+  { src: "docs/start-from-the-starter.md", url: "start/starter/", section: "start", walk: true, have: [] },
   { src: "docs/beta-guide.md", url: "guide/", section: "guide", walk: true },
   { src: "docs/spec.md", url: "format/", section: "format" },
   { src: "CONTRIBUTING.md", url: "contributing/" },

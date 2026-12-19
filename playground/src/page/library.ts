@@ -1,5 +1,5 @@
 // What the page has to show: each component by its level, what it is in a line, the words it starts with, and what a press on it changes.
-// The first four are the fixture's (fixtures/ui); the rest stand in playground/library. What each is made of is read from its imports.
+// The first four are the fixture's (fixtures/ui); the rest are the starter's (starter/src, 0400). What each is made of is read from its imports.
 import type { Value } from "@dsc/core";
 import type { State } from "../worker";
 

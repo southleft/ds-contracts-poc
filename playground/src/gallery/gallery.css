@@ -1,0 +1,50 @@
+/* The gallery on the docs site's Components page. The site's tokens.css comes before it. */
+
+/* The letters the starter ships, for the layers of the set (Layer.tsx), as the playground has them. */
+@font-face { font-family: "Inter (set)"; font-weight: 400; src: url("inter-ui/Inter (web)/Inter-Regular.woff2") format("woff2"); }
+@font-face { font-family: "Inter (set)"; font-weight: 400; font-style: italic; src: url("inter-ui/Inter (web)/Inter-Italic.woff2") format("woff2"); }
+@font-face { font-family: "Inter (set)"; font-weight: 500; src: url("inter-ui/Inter (web)/Inter-Medium.woff2") format("woff2"); }
+@font-face { font-family: "Inter (set)"; font-weight: 500; font-style: italic; src: url("inter-ui/Inter (web)/Inter-MediumItalic.woff2") format("woff2"); }
+@font-face { font-family: "Inter (set)"; font-weight: 600; src: url("inter-ui/Inter (web)/Inter-SemiBold.woff2") format("woff2"); }
+@font-face { font-family: "Inter (set)"; font-weight: 600; font-style: italic; src: url("inter-ui/Inter (web)/Inter-SemiBoldItalic.woff2") format("woff2"); }
+
+#gallery { display: grid; gap: var(--s-7); margin-top: var(--s-6); }
+#gallery .gl-pieces { display: grid; gap: var(--s-3); }
+#gallery .gl-level { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-3); }
+#gallery .gl-level > span { min-width: 6rem; color: var(--muted); font-size: var(--t-s); }
+#gallery .gl-pieces ul { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+#gallery .gl-pieces a { display: inline-block; padding: 0.35rem 0.8rem; border: 1px solid var(--line); border-radius: 999px; color: var(--text); font-size: var(--t-s); text-decoration: none; }
+#gallery .gl-pieces a:hover { border-color: var(--act); color: var(--act); }
+
+.gl-piece { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); scroll-margin-top: 5rem; }
+/* Side by side where there is room: the component on the left, its set on the right, in the same rows and columns. */
+@media (min-width: 72rem) {
+  .gl-piece { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .gl-piece > :is(.gl-about, .gl-contract) { grid-column: 1 / -1; }
+}
+.gl-piece .gl-about { display: grid; gap: var(--s-2); }
+.gl-piece h2 { margin: 0; font-size: var(--t-xl); }
+.gl-piece .gl-about p { margin: 0; max-width: var(--measure); }
+.gl-piece .gl-facts { color: var(--dim); font-size: var(--t-s); }
+.gl-piece .gl-facts b { margin-right: 0.4rem; font-family: var(--mono); font-weight: 500; color: var(--agrees); }
+.gl-piece .gl-files { display: flex; flex-wrap: wrap; gap: var(--s-4); font-family: var(--mono); font-size: var(--t-xs); }
+
+.gl-side { display: grid; gap: var(--s-2); margin: 0; }
+.gl-side figcaption { color: var(--dim); font-size: var(--t-s); }
+.gl-side.gl-code figcaption::before, .gl-side.gl-figma figcaption::before { content: ""; display: inline-block; width: 0.6rem; height: 0.6rem; margin-right: 0.5rem; border-radius: 2px; background: var(--act); }
+.gl-side.gl-figma figcaption::before { background: var(--set); }
+.gl-side .gl-frame, .gl-side .gl-ground { border: 1px solid var(--line); border-radius: var(--r-panel); overflow: hidden; }
+.gl-side .gl-frame { height: 14rem; background: #f7f7f9; }
+.gl-side .gl-frame iframe { display: block; width: 100%; height: 100%; border: 0; }
+.gl-side .gl-problem { color: var(--changed); font-size: var(--t-s); }
+
+/* The set, held still on a light ground, as Figma's canvas shows it. */
+.gl-side .gl-ground { overflow-x: auto; padding: 2.5rem 1.75rem 1.75rem; background: var(--ground); color: #17181b; }
+.gl-drawn { position: relative; width: max-content; }
+.gl-drawn .gl-setname { position: absolute; bottom: 100%; left: 0; margin-bottom: 0.35rem; color: var(--set-line); font: 500 0.75rem/1 var(--sans); }
+.gl-drawn .gl-set { display: grid; align-items: center; justify-items: start; gap: 28px 24px; padding: 20px; border: 1px dashed var(--set-line); border-radius: 5px; }
+.gl-drawn .gl-above, .gl-drawn .gl-across { color: #6c6e76; font: 0.6875rem/1.2 var(--sans); white-space: nowrap; }
+.gl-drawn .gl-above { align-self: end; }
+
+.gl-piece .gl-contract summary { cursor: pointer; color: var(--act); font-size: var(--t-s); }
+.gl-piece .gl-contract pre { max-height: 32rem; margin: var(--s-2) 0 0; padding: var(--s-4); overflow: auto; border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--panel); font-size: var(--t-xs); line-height: 1.5; }

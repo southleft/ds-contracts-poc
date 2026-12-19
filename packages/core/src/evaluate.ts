@@ -11,9 +11,9 @@ import { addr, applyFacts, contractFacts, defaultFor, parts, sidesFor } from "./
 import type { Facts, Side } from "./facts";
 import { planFigma, readFigma, switchOf, withStates } from "./figma";
 import type { FigmaNames, FigmaReading, FigmaSet, Op } from "./figma";
-import { PAINT, figmaLook, planLook, proposeFromFigma, tokenOf, tokenText, unaliased } from "./figma-look";
+import { PAINT, figmaLook, planLook, proposeFromFigma, tokenOf, unaliased } from "./figma-look";
 import type { FigmaLook } from "./figma-look";
-import { COMBINATION_LIMIT, HAIR, LAID, LAID_STEP, RESTING, SHOWN_WIDTH, SIZE_WORDS, Z_ORDER, WIDTHS, awayCounts, canon, cellKey, cells, OWN, STATE, isToken, lookAddr, lookParts, partsOf, px, pxOf, restCell, shows, tokenId, variantKey, awayOf, shadowsOf, color, tokensIn } from "./look";
+import { COMBINATION_LIMIT, HAIR, LAID, LAID_STEP, RESTING, SHOWN_WIDTH, SIZE_WORDS, Z_ORDER, WIDTHS, awayCounts, cellKey, cells, OWN, STATE, isToken, lookAddr, lookParts, partsOf, px, pxOf, restCell, shows, tokenId, variantKey, awayOf, shadowsOf, color, tokensIn } from "./look";
 import type { Gauge, Cell, FigmaFile, RawLook, RawMount, RawToken, RenderCase, Rules, Space, Stood } from "./look";
 import { mergeLook } from "./look-merge";
 import { lentTexts, swapLabel, wordsFor } from "./nested";

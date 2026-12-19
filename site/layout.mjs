@@ -83,7 +83,7 @@ export function walk({ url, html, headings, have, others, next }) {
   return `<div class="layout with-side walk">
 ${fold("side", "The steps", `<ul class="steps" data-spy>${steps.join("")}</ul>${rest}`)}
 <article class="prose">
-${have ? `<p class="have">${mark(...have)} You have ${have.map((side) => ({ code: "code", figma: "a Figma library" })[side]).join(" and ")}</p>\n` : ""}${html}
+${have ? `<p class="have">${mark(...have)} You have ${have.map((side) => ({ code: "code", figma: "a Figma library" })[side]).join(" and ") || "neither yet"}</p>\n` : ""}${html}
 <section class="next">
 <h2 id="what-next">What next</h2>
 <dl>${next.map(([to, name, why]) => `<div><dt><a href="${relative(url, to)}">${escape(name)}</a></dt><dd>${escape(why)}</dd></div>`).join("")}</dl>

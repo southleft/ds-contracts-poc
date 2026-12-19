@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Read the docs
+    url: https://dscontracts.pages.dev
+    about: How to start, the format, and a first hour with the tool.
+  - name: A security problem
+    url: https://github.com/southleft/ds-contracts/security/advisories/new
+    about: Report it privately, not in an issue.

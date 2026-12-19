@@ -56,7 +56,8 @@ const ALONE = `(wide, high, stood) => {
     // Only words that are seen (0362): a label kept at opacity 0 under a loader is no room to leave out.
     const seen = (el) => getComputedStyle(el).visibility === "visible" && !(function up(at) { return at && at !== host && (getComputedStyle(at).opacity === "0" || up(at.parentElement)); })(el);
     // Three letters or more drawn no wider than one letter are an icon font's glyph, not words (0389): another font there is another icon.
-    const glyph = (node, rect) => node.data.trim().length >= 3 && rect.width <= 1.1 * parseFloat(getComputedStyle(node.parentElement).fontSize);
+    // So is one character of a private-use area (0397), however wide.
+    const glyph = (node, rect) => (node.data.trim().length >= 3 && rect.width <= 1.1 * parseFloat(getComputedStyle(node.parentElement).fontSize)) || /^[\\u{e000}-\\u{f8ff}\\u{f0000}-\\u{10ffff}]$/u.test(node.data.trim());
     for (const walk = document.createTreeWalker(host, NodeFilter.SHOW_TEXT), range = document.createRange(); walk.nextNode(); ) seen(walk.currentNode.parentElement) && (range.selectNodeContents(walk.currentNode), (glyph(walk.currentNode, range.getBoundingClientRect()) ? glyphs : words).push(...range.getClientRects()));
     for (let at = el?.parentElement; at && at !== document.body; at = at.parentElement) at.style.setProperty("background", "none", "important");
     const box = el?.getBoundingClientRect();

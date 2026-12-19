@@ -1,0 +1,215 @@
+{
+  "contract": 1,
+  "id": "starter.nav-bar",
+  "name": "NavBar",
+  "bindings": { "code": { "file": "src/NavBar/NavBar.tsx", "export": "NavBar" } },
+  "props": [
+    {
+      "name": "brand",
+      "type": "text",
+      "default": "Brand",
+      "bindings": { "figma": { "kind": "TEXT", "property": "Brand" }, "code": { "prop": "brand" } }
+    },
+    {
+      "name": "initials",
+      "type": "text",
+      "default": "Initials",
+      "only": "code",
+      "bindings": {
+        "figma": { "kind": "TEXT", "property": "Initials" },
+        "code": { "prop": "initials" }
+      }
+    },
+    {
+      "name": "current",
+      "type": { "enum": ["home", "team", "billing"] },
+      "default": "home",
+      "bindings": {
+        "figma": { "kind": "VARIANT", "property": "Current" },
+        "code": { "prop": "current" }
+      }
+    }
+  ],
+  "states": [],
+  "anatomy": {
+    "root": {
+      "styles": {
+        "flex-direction": "row",
+        "justify-content": "flex-start",
+        "align-items": "center",
+        "gap": "{space-6}",
+        "padding-top": "{space-3}",
+        "padding-right": "{space-5}",
+        "padding-bottom": "{space-3}",
+        "padding-left": "{space-5}",
+        "width": "fill",
+        "height": "hug",
+        "shown-width": "720px",
+        "background-color": "{color-surface}",
+        "border-bottom-width": "1px",
+        "border-color": "{color-neutral-border}"
+      },
+      "parts": {
+        "brand": {
+          "text": { "prop": "brand" },
+          "styles": {
+            "color": "{color-text}",
+            "font-family": "{font-family-body}",
+            "font-size": "{font-size-sm}",
+            "font-weight": "{font-weight-semibold}",
+            "line-height": "{line-height-normal}",
+            "text-align": "left",
+            "width": "hug",
+            "height": "hug"
+          },
+          "bindings": { "code": { "selector": "span.NavBar_brand" } }
+        },
+        "nav": {
+          "styles": {
+            "flex-direction": "row",
+            "justify-content": "flex-start",
+            "align-items": "flex-start",
+            "gap": "{space-1}",
+            "width": "fill",
+            "height": "hug"
+          },
+          "bindings": { "code": { "selector": "nav" } },
+          "parts": {
+            "a": {
+              "styles": {
+                "flex-direction": "row",
+                "justify-content": "flex-start",
+                "align-items": "flex-start",
+                "padding-top": "{space-1}",
+                "padding-right": "{space-2}",
+                "padding-bottom": "{space-1}",
+                "padding-left": "{space-2}",
+                "width": "hug",
+                "height": "fill",
+                "background-color": "{color-neutral-bg}",
+                "border-top-left-radius": "6px",
+                "border-top-right-radius": "6px",
+                "border-bottom-right-radius": "6px",
+                "border-bottom-left-radius": "6px"
+              },
+              "bindings": { "code": { "selector": "a:nth-of-type(1)" } },
+              "parts": {
+                "a-text": {
+                  "text": "Home",
+                  "styles": {
+                    "color": "{color-text}",
+                    "font-family": "{font-family-body}",
+                    "font-size": "{font-size-sm}",
+                    "font-weight": "{font-weight-medium}",
+                    "line-height": "{line-height-normal}",
+                    "text-align": "left",
+                    "width": "fill",
+                    "height": "hug"
+                  }
+                }
+              }
+            },
+            "a-2": {
+              "styles": {
+                "flex-direction": "row",
+                "justify-content": "flex-start",
+                "align-items": "flex-start",
+                "padding-top": "{space-1}",
+                "padding-right": "{space-2}",
+                "padding-bottom": "{space-1}",
+                "padding-left": "{space-2}",
+                "width": "hug",
+                "height": "fill",
+                "border-top-left-radius": "6px",
+                "border-top-right-radius": "6px",
+                "border-bottom-right-radius": "6px",
+                "border-bottom-left-radius": "6px"
+              },
+              "bindings": { "code": { "selector": "a:nth-of-type(2)" } },
+              "parts": {
+                "a-2-text": {
+                  "text": "Team",
+                  "styles": {
+                    "color": "{color-text-muted}",
+                    "font-family": "{font-family-body}",
+                    "font-size": "{font-size-sm}",
+                    "font-weight": "{font-weight-medium}",
+                    "line-height": "{line-height-normal}",
+                    "text-align": "left",
+                    "width": "fill",
+                    "height": "hug"
+                  }
+                }
+              }
+            },
+            "a-3": {
+              "styles": {
+                "flex-direction": "row",
+                "justify-content": "flex-start",
+                "align-items": "flex-start",
+                "padding-top": "{space-1}",
+                "padding-right": "{space-2}",
+                "padding-bottom": "{space-1}",
+                "padding-left": "{space-2}",
+                "width": "hug",
+                "height": "fill",
+                "border-top-left-radius": "6px",
+                "border-top-right-radius": "6px",
+                "border-bottom-right-radius": "6px",
+                "border-bottom-left-radius": "6px"
+              },
+              "bindings": { "code": { "selector": "a:nth-of-type(3)" } },
+              "parts": {
+                "a-3-text": {
+                  "text": "Billing",
+                  "styles": {
+                    "color": "{color-text-muted}",
+                    "font-family": "{font-family-body}",
+                    "font-size": "{font-size-sm}",
+                    "font-weight": "{font-weight-medium}",
+                    "line-height": "{line-height-normal}",
+                    "text-align": "left",
+                    "width": "fill",
+                    "height": "hug"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "avatar": {
+          "component": "starter.avatar",
+          "texts": { "initials": { "prop": "initials" } },
+          "styles": {
+            "prop:tone": "neutral",
+            "prop:size": "sm",
+            "prop:online": "false",
+            "width": "own",
+            "height": "own"
+          },
+          "bindings": { "code": { "selector": "span.Avatar_avatar" } }
+        }
+      }
+    }
+  },
+  "when": [
+    {
+      "if": { "current": "team" },
+      "set": {
+        "a": { "background-color": "transparent" },
+        "a-text": { "color": "{color-text-muted}" },
+        "a-2": { "background-color": "{color-neutral-bg}" },
+        "a-2-text": { "color": "{color-text}" }
+      }
+    },
+    {
+      "if": { "current": "billing" },
+      "set": {
+        "a": { "background-color": "transparent" },
+        "a-text": { "color": "{color-text-muted}" },
+        "a-3": { "background-color": "{color-neutral-bg}" },
+        "a-3-text": { "color": "{color-text}" }
+      }
+    }
+  ]
+}

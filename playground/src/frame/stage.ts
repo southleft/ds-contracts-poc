@@ -31,6 +31,7 @@ const grid = document.getElementById("grid")!;
 const FORCED: Record<string, string[]> = { hover: ["hover"], active: ["hover", "active"], "focus-visible": ["focus", "focus-visible"] };
 const PAD = 28;
 let told: Told | undefined;
+let said = 0;
 const say = (what: object) => parent.postMessage({ stage: true, ...what }, "*");
 
 /** As large as there is room for. One that is tall gets a scrollbar before its words get too small to read. */
@@ -39,6 +40,9 @@ function place() {
   const alone = told.items.length === 1;
   grid.style.zoom = "1";
   const [across, down] = [(innerWidth - 2 * PAD) / grid.offsetWidth, (innerHeight - 2 * PAD) / grid.offsetHeight];
+  // The height every variant needs at the zoom its width allows, for a page that gives the frame as much as that (the gallery).
+  const high = Math.ceil(grid.offsetHeight * Math.min(1, across) + 2 * PAD);
+  if (high !== said) say({ high: (said = high) });
   grid.style.zoom = String(Math.min(alone ? told.most : 1, across, Math.max(down, alone ? 0.62 : 0.4)));
 }
 function mount({ items, columns, width, acts, focused }: Told) {

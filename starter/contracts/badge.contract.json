@@ -1,0 +1,140 @@
+{
+  "contract": 1,
+  "id": "starter.badge",
+  "name": "Badge",
+  "bindings": { "code": { "file": "src/Badge/Badge.tsx", "export": "Badge" } },
+  "props": [
+    {
+      "name": "tone",
+      "type": { "enum": ["neutral", "info", "success", "warning", "danger"] },
+      "default": "neutral",
+      "bindings": { "figma": { "kind": "VARIANT", "property": "Tone" }, "code": { "prop": "tone" } }
+    },
+    {
+      "name": "size",
+      "type": { "enum": ["sm", "md"] },
+      "default": "md",
+      "bindings": { "figma": { "kind": "VARIANT", "property": "Size" }, "code": { "prop": "size" } }
+    },
+    {
+      "name": "children",
+      "type": "text",
+      "default": "Children",
+      "bindings": {
+        "figma": { "kind": "TEXT", "property": "Children" },
+        "code": { "prop": "children" }
+      }
+    }
+  ],
+  "states": [],
+  "anatomy": {
+    "root": {
+      "styles": {
+        "flex-direction": "row",
+        "justify-content": "flex-start",
+        "align-items": "center",
+        "gap": "{space-1}",
+        "padding-top": "{space-1}",
+        "padding-right": "{space-3}",
+        "padding-bottom": "{space-1}",
+        "padding-left": "{space-3}",
+        "width": "hug",
+        "height": "hug",
+        "background-color": "{color-neutral-bg}",
+        "border-top-width": "1px",
+        "border-right-width": "1px",
+        "border-bottom-width": "1px",
+        "border-left-width": "1px",
+        "border-color": "{color-neutral-border}",
+        "border-top-left-radius": "{radius-full}",
+        "border-top-right-radius": "{radius-full}",
+        "border-bottom-right-radius": "{radius-full}",
+        "border-bottom-left-radius": "{radius-full}"
+      },
+      "parts": {
+        "before": {
+          "styles": {
+            "flex-direction": "row",
+            "justify-content": "flex-start",
+            "align-items": "flex-start",
+            "width": "6px",
+            "height": "6px",
+            "background-color": "{color-neutral-fg}",
+            "border-top-left-radius": "3px",
+            "border-top-right-radius": "3px",
+            "border-bottom-right-radius": "3px",
+            "border-bottom-left-radius": "3px"
+          },
+          "bindings": { "code": { "selector": "::before" } }
+        },
+        "children": {
+          "text": { "prop": "children" },
+          "styles": {
+            "color": "{color-neutral-fg}",
+            "font-family": "{font-family-body}",
+            "font-size": "{font-size-sm}",
+            "font-weight": "{font-weight-medium}",
+            "line-height": "{line-height-normal}",
+            "letter-spacing": "{letter-spacing-wide}",
+            "text-transform": "uppercase",
+            "text-align": "left",
+            "width": "hug",
+            "height": "hug"
+          }
+        }
+      }
+    }
+  },
+  "when": [
+    {
+      "if": { "size": "sm" },
+      "set": {
+        "root": {
+          "padding-top": "0px",
+          "padding-right": "{space-2}",
+          "padding-bottom": "0px",
+          "padding-left": "{space-2}"
+        },
+        "children": { "font-size": "{font-size-xs}", "line-height": "{line-height-tight}" }
+      }
+    },
+    {
+      "if": { "tone": "info" },
+      "set": {
+        "root": { "background-color": "{color-info-bg}", "border-color": "{color-info-border}" },
+        "before": { "background-color": "{color-info-fg}" },
+        "children": { "color": "{color-info-fg}" }
+      }
+    },
+    {
+      "if": { "tone": "success" },
+      "set": {
+        "root": {
+          "background-color": "{color-success-bg}",
+          "border-color": "{color-success-border}"
+        },
+        "before": { "background-color": "{color-success-fg}" },
+        "children": { "color": "{color-success-fg}" }
+      }
+    },
+    {
+      "if": { "tone": "warning" },
+      "set": {
+        "root": {
+          "background-color": "{color-warning-bg}",
+          "border-color": "{color-warning-border}"
+        },
+        "before": { "background-color": "{color-warning-fg}" },
+        "children": { "color": "{color-warning-fg}" }
+      }
+    },
+    {
+      "if": { "tone": "danger" },
+      "set": {
+        "root": { "background-color": "{color-danger-bg}", "border-color": "{color-danger-border}" },
+        "before": { "background-color": "{color-danger-fg}" },
+        "children": { "color": "{color-danger-fg}" }
+      }
+    }
+  ]
+}

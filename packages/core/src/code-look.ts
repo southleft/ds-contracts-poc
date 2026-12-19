@@ -6,7 +6,7 @@ import { stemOf, textOf, whether } from "./naming";
 import { givenIn, inkedIn, namedBy, ownValue, partFor, unnamed } from "./nested";
 import type { Others } from "./nested";
 import type { Contract } from "./contract";
-import { alwaysShown, BEYOND, COLUMNS, CSS_PROPS, EDGE, columnsText, sameShapes, shapesOf, shows, GENERIC_FAMILY, INSETS, LINED, LINES, MARKER, OVER, PICTURE_LIMIT, PIECES, SPUN, wrapped, REST, RESTING, SHOWN_WIDTH, SIDE_COLORS, SIZES, STEP, Z_ORDER, markStep, WIDTHS, WORDS, awayCounts, bandsOf, cellKey, cells, color, cssColor, OWN, STATE, backgroundText, isPseudo, lookAddr, mostOf, num, partsOf, pieceOf, px, pxOf, drawnShadows, shadowText, variantKey, shadowsOf, GAUGES, tokensIn, type RawToken } from "./look";
+import { alwaysShown, BEYOND, COLUMNS, CSS_PROPS, EDGE, columnsText, sameShapes, shapesOf, shows, GENERIC_FAMILY, INSETS, LINED, LINES, MARKER, OVER, PICTURE_LIMIT, PIECES, SPUN, wrapped, REST, RESTING, SHOWN_WIDTH, SIDE_COLORS, SIZES, STEP, Z_ORDER, markStep, WIDTHS, WORDS, awayCounts, bandsOf, cellKey, cells, color, cssColor, OWN, STATE, backgroundText, isPseudo, lookAddr, mostOf, num, partsOf, pieceOf, px, pxOf, drawnShadows, shadowText, variantKey, GAUGES, tokensIn, type RawToken } from "./look";
 import type { Anatomy, Background, Cell, FlatPart, Gradient, Part, Picture, RawLook, RawMount, RawNode, RenderCase, Rgba, Shadow, Space } from "./look";
 
 export const MOUNT_LIMIT = 6000;
@@ -367,7 +367,6 @@ const stacks = (node: RawNode): boolean => {
   const block = (child?: RawNode) => !child || BLOCKS.test(child.styles["display"] ?? "");
   // A box in the line between blocks has a line to itself, where the element has no words of its own: it stands as a block does.
   // So do words in the line, where the line is as high as their own line height (0298): at least the box's line height and font size.
-  const px = (one: RawNode, field: string) => parseFloat(one.styles[field] ?? "") || 0;
   const tall = (child: RawNode) => tallIn(node, child);
   const alone = (child: RawNode, i: number, all: RawNode[]) => node.text === "" && (/^inline-/.test(child.styles["display"] ?? "") || tall(child)) && block(all[i - 1]) && block(all[i + 1]);
   return !isFlex(node) && (node.text === "" || worded(node)) && /^(block|inline-block|list-item|flow-root|inline)$/.test(laysOut(node)) && flow(node).some((child) => block(child)) &&
@@ -741,10 +740,11 @@ const amid = (node: RawNode, [start, end, size]: readonly [string, string, strin
 function inset(node: RawNode, field: string, up?: RawNode): Got {
   const s = node.styles;
   if (!up || !lifted(node)) return got("auto");
-  // A box holds what is placed in it by a position of its own, or by a transform, a filter or the like. The second is not carried, and said as what it is.
+  // A box holds what is placed in it by a position of its own, or by a transform, a filter or the like: either way it is the box the element is placed
+  // against, as Figma places a layer out of the layout against its frame (0395). Blade's loader stands over its button so.
   const holds = ["transform", "filter", "backdrop-filter", "perspective", "rotate", "scale", "translate"].some((prop) => (up.styles[prop] ?? "none") !== "none") ||
     /layout|paint|strict|content/.test(up.styles["contain"] ?? "") || /transform|perspective|filter|rotate|scale|translate/.test(up.styles["will-change"] ?? "");
-  if ((up.styles["position"] ?? "static") === "static" || s["position"] === "fixed") return no(holds ? "the box it is in holds it by a transform, a filter or the like, with no position of its own, which is not carried" : s["position"] === "fixed" ? "it is placed against the window" : "it is placed against an element further up, not the one it is in");
+  if (!holds && ((up.styles["position"] ?? "static") === "static" || s["position"] === "fixed")) return no(s["position"] === "fixed" ? "it is placed against the window" : "it is placed against an element further up, not the one it is in");
   const pair = PAIRS.find((one) => (one as readonly string[]).includes(field))!;
   const [start, end, size] = pair;
   const axis = size === "width" ? 0 : 1;
@@ -1222,7 +1222,7 @@ function gapsOf(raw: RawLook, list: FlatPart[], flags: CodeProp[], names: Map<st
   const focused = stateChanges(raw)["focus-visible"];
   for (const { root, state } of raw.mounts) {
     const used = new Set(root ? [...placeIn(root).values()].map((where) => ("value" in where ? where.value : undefined)) : []);
-    for (const { name, parent, part, part: { text, svg, bindings } } of root ? list : []) {
+    for (const { name, parent, part, part: { text } } of root ? list : []) {
       const where = placeIn(root!).get(name)!;
       // Nothing is watched on a part that is not displayed in this mount: what it has shows in the mounts where it does.
       if ("cant" in where || offIn(root!).has(name)) continue;

@@ -397,7 +397,8 @@ browser("gives a component that takes too long the error alone, and takes two in
   const two = await renderLooks({ ...options, jobMs: 2000 }, [stuck, { ...stuck, key: "ui.stuck-too" }, button]);
   expect([...two]).toEqual([stuck.key, "ui.stuck-too", button.key].map((key, i) => [key, i ? late : { ...late, own: true }]));
   expect(profiles()).toEqual([]);
-}, 60_000);
+  // Four browsers start in this test, and under a full run each can take seconds: 60 seconds was passed on a loaded machine.
+}, 120_000);
 
 // Seen on the first real system (Stage 4): its tokens are set on the class of a component that goes around the page, and bare, nothing had them.
 browser("mounts each component inside the wrapper the setup file names, and reads the component, not the wrapper", async () => {

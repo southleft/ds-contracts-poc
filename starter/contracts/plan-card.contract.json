@@ -1,0 +1,177 @@
+{
+  "contract": 1,
+  "id": "starter.plan-card",
+  "name": "PlanCard",
+  "bindings": { "code": { "file": "src/PlanCard/PlanCard.tsx", "export": "PlanCard" } },
+  "props": [
+    {
+      "name": "name",
+      "type": "text",
+      "default": "Name",
+      "bindings": { "figma": { "kind": "TEXT", "property": "Name" }, "code": { "prop": "name" } }
+    },
+    {
+      "name": "price",
+      "type": "text",
+      "default": "Price",
+      "bindings": { "figma": { "kind": "TEXT", "property": "Price" }, "code": { "prop": "price" } }
+    },
+    {
+      "name": "description",
+      "type": "text",
+      "default": "Description",
+      "bindings": {
+        "figma": { "kind": "TEXT", "property": "Description" },
+        "code": { "prop": "description" }
+      }
+    },
+    {
+      "name": "note",
+      "type": "text",
+      "default": "Note",
+      "only": "code",
+      "bindings": { "figma": { "kind": "TEXT", "property": "Note" }, "code": { "prop": "note" } }
+    },
+    {
+      "name": "action",
+      "type": "text",
+      "default": "Action",
+      "only": "code",
+      "bindings": {
+        "figma": { "kind": "TEXT", "property": "Action" },
+        "code": { "prop": "action" }
+      }
+    },
+    {
+      "name": "emphasis",
+      "type": { "enum": ["plain", "featured"] },
+      "default": "plain",
+      "bindings": {
+        "figma": { "kind": "VARIANT", "property": "Emphasis" },
+        "code": { "prop": "emphasis" }
+      }
+    }
+  ],
+  "states": [],
+  "anatomy": {
+    "root": {
+      "styles": {
+        "flex-direction": "column",
+        "justify-content": "flex-start",
+        "align-items": "flex-start",
+        "gap": "{space-3}",
+        "padding-top": "{space-6}",
+        "padding-right": "{space-6}",
+        "padding-bottom": "{space-6}",
+        "padding-left": "{space-6}",
+        "width": "fill",
+        "height": "hug",
+        "shown-width": "320px",
+        "background-color": "{color-surface}",
+        "border-top-width": "1px",
+        "border-right-width": "1px",
+        "border-bottom-width": "1px",
+        "border-left-width": "1px",
+        "border-color": "{color-neutral-border}",
+        "border-top-left-radius": "12px",
+        "border-top-right-radius": "12px",
+        "border-bottom-right-radius": "12px",
+        "border-bottom-left-radius": "12px"
+      },
+      "parts": {
+        "div": {
+          "styles": {
+            "flex-direction": "row",
+            "justify-content": "space-between",
+            "align-items": "center",
+            "gap": "{space-2}",
+            "width": "fill",
+            "height": "hug"
+          },
+          "bindings": { "code": { "selector": "div" } },
+          "parts": {
+            "name": {
+              "text": { "prop": "name" },
+              "styles": {
+                "color": "{color-text}",
+                "font-family": "{font-family-body}",
+                "font-size": "{font-size-md}",
+                "font-weight": "{font-weight-semibold}",
+                "line-height": "{line-height-relaxed}",
+                "text-align": "left",
+                "width": "hug",
+                "height": "hug"
+              },
+              "bindings": { "code": { "selector": "span.PlanCard_name" } }
+            },
+            "badge": {
+              "component": "starter.badge",
+              "texts": { "children": { "prop": "note" } },
+              "styles": {
+                "prop:tone": "neutral",
+                "prop:size": "sm",
+                "width": "own",
+                "height": "own"
+              },
+              "bindings": { "code": { "selector": "span.Badge_badge" } }
+            }
+          }
+        },
+        "price": {
+          "text": { "prop": "price" },
+          "styles": {
+            "color": "{color-text}",
+            "font-family": "{font-family-body}",
+            "font-size": "32px",
+            "font-weight": "{font-weight-semibold}",
+            "line-height": "40px",
+            "letter-spacing": "-0.5px",
+            "text-align": "left",
+            "width": "fill",
+            "height": "hug"
+          },
+          "bindings": { "code": { "selector": "span.PlanCard_price" } }
+        },
+        "description": {
+          "text": { "prop": "description" },
+          "styles": {
+            "color": "{color-text-muted}",
+            "font-family": "{font-family-body}",
+            "font-size": "{font-size-sm}",
+            "font-weight": "400",
+            "line-height": "{line-height-normal}",
+            "text-align": "left",
+            "width": "fill",
+            "height": "hug"
+          },
+          "bindings": { "code": { "selector": "span.PlanCard_description" } }
+        },
+        "button": {
+          "component": "starter.button",
+          "texts": { "children": { "prop": "action" } },
+          "styles": {
+            "prop:variant": "secondary",
+            "prop:size": "md",
+            "prop:fullWidth": "true",
+            "width": "fill",
+            "height": "own"
+          },
+          "bindings": { "code": { "selector": "button" } }
+        }
+      }
+    }
+  },
+  "when": [
+    {
+      "if": { "emphasis": "featured" },
+      "set": {
+        "root": {
+          "border-color": "{color-action-primary-bg}",
+          "box-shadow": "0px 4px 12px 0px #0f172a/16%, 0px 0px 0px 1px #0f172a/4%"
+        },
+        "badge": { "prop:tone": "info" },
+        "button": { "prop:variant": "primary" }
+      }
+    }
+  ]
+}

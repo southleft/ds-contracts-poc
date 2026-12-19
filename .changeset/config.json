@@ -1,0 +1,14 @@
+{
+  "$schema": "https://unpkg.com/@changesets/config@4.1.0/schema.json",
+  "baseBranch": "main",
+  "access": "restricted",
+  "format": false,
+  "changelog": "@changesets/cli/changelog",
+  "commit": false,
+  "fixed": [["@dsc/core", "@dsc/cli", "@dsc/plugin"]],
+  "linked": [],
+  "ignore": ["@dsc/fixture-ui", "@dsc/fixture-ui-tailwind", "@dsc/site", "@dsc/playground"],
+  "privatePackages": { "version": true, "tag": false },
+  "updateInternalDependencies": "patch",
+  "stagedPublishing": false
+}

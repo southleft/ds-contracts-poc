@@ -1,0 +1,148 @@
+{
+  "base": 1,
+  "facts": {
+    "props/children/code/prop": "children",
+    "props/children/type": "text",
+    "props/selected/code/prop": "selected",
+    "props/selected/default": false,
+    "props/selected/type": "boolean",
+    "states/focus-visible": true,
+    "states/hover": true
+  },
+  "figma": {
+    "props": {},
+    "variants": {}
+  },
+  "id": "starter.tag",
+  "look": {
+    "code": {
+      "styles": {
+        "children": {
+          "bottom": "auto",
+          "color": "{color-neutral-fg}",
+          "display": "shown",
+          "font-family": "{font-family-body}",
+          "font-size": "{font-size-sm}",
+          "font-style": "normal",
+          "font-weight": "{font-weight-medium}",
+          "height": "hug",
+          "left": "auto",
+          "letter-spacing": "0px",
+          "line-clamp": "none",
+          "line-height": "{line-height-normal}",
+          "opacity": "1",
+          "right": "auto",
+          "text-align": "center",
+          "text-box": "normal",
+          "text-decoration-line": "none",
+          "text-transform": "none",
+          "top": "auto",
+          "width": "hug"
+        },
+        "root": {
+          "align-items": "center",
+          "background-color": "{color-surface}",
+          "background-image": "none",
+          "border-bottom-color": "auto",
+          "border-bottom-left-radius": "{radius-full}",
+          "border-bottom-right-radius": "{radius-full}",
+          "border-bottom-width": "1px",
+          "border-color": "{color-neutral-border}",
+          "border-left-color": "auto",
+          "border-left-width": "1px",
+          "border-right-color": "auto",
+          "border-right-width": "1px",
+          "border-style": "solid",
+          "border-top-color": "auto",
+          "border-top-left-radius": "{radius-full}",
+          "border-top-right-radius": "{radius-full}",
+          "border-top-width": "1px",
+          "bottom": "auto",
+          "box-shadow": "none",
+          "display": "shown",
+          "flex-direction": "row",
+          "flex-wrap": "nowrap",
+          "gap": "0px",
+          "grid-template-columns": "none",
+          "height": "hug",
+          "justify-content": "flex-start",
+          "left": "auto",
+          "max-height": "none",
+          "max-width": "none",
+          "min-height": "0px",
+          "min-width": "0px",
+          "opacity": "1",
+          "outline-color": "transparent",
+          "outline-offset": "0px",
+          "outline-width": "0px",
+          "overflow": "visible",
+          "padding-bottom": "{space-1}",
+          "padding-left": "{space-3}",
+          "padding-right": "{space-3}",
+          "padding-top": "{space-1}",
+          "right": "auto",
+          "rotate": "0deg",
+          "row-gap": "0px",
+          "shown-width": "none",
+          "top": "auto",
+          "width": "hug",
+          "z-order": "auto"
+        }
+      },
+      "when": [
+        {
+          "if": {
+            "selected": "true"
+          },
+          "set": {
+            "children": {
+              "color": "{color-info-fg}"
+            },
+            "root": {
+              "background-color": "{color-info-bg}",
+              "border-color": "{color-info-fg}"
+            }
+          }
+        },
+        {
+          "if": {
+            "selected": "false",
+            "state": "hover"
+          },
+          "set": {
+            "root": {
+              "background-color": "{color-neutral-bg}"
+            }
+          }
+        },
+        {
+          "if": {
+            "selected": "true",
+            "state": "hover"
+          },
+          "set": {
+            "root": {
+              "background-color": "{color-info-border}"
+            }
+          }
+        },
+        {
+          "if": {
+            "state": "focus-visible"
+          },
+          "set": {
+            "root": {
+              "outline-color": "{color-focus-ring}",
+              "outline-offset": "2px",
+              "outline-width": "2px"
+            }
+          }
+        }
+      ]
+    },
+    "figma": {
+      "styles": {},
+      "when": []
+    }
+  }
+}

@@ -1,0 +1,252 @@
+{
+  "contract": 1,
+  "id": "starter.alert",
+  "name": "Alert",
+  "bindings": { "code": { "file": "src/Alert/Alert.tsx", "export": "Alert" } },
+  "props": [
+    {
+      "name": "tone",
+      "type": { "enum": ["info", "success", "warning", "danger"] },
+      "default": "info",
+      "bindings": { "figma": { "kind": "VARIANT", "property": "Tone" }, "code": { "prop": "tone" } }
+    },
+    {
+      "name": "title",
+      "type": "text",
+      "default": "Title",
+      "bindings": { "figma": { "kind": "TEXT", "property": "Title" }, "code": { "prop": "title" } }
+    },
+    {
+      "name": "children",
+      "type": "text",
+      "default": "Children",
+      "bindings": {
+        "figma": { "kind": "TEXT", "property": "Children" },
+        "code": { "prop": "children" }
+      }
+    },
+    {
+      "name": "dismissible",
+      "type": "boolean",
+      "default": false,
+      "bindings": {
+        "figma": { "kind": "BOOLEAN", "property": "Dismissible" },
+        "code": { "prop": "dismissible" }
+      }
+    },
+    {
+      "name": "showChildren",
+      "type": "boolean",
+      "default": true,
+      "bindings": {
+        "figma": { "kind": "BOOLEAN", "property": "Show children" },
+        "code": { "prop": "children?" }
+      }
+    }
+  ],
+  "states": [],
+  "anatomy": {
+    "root": {
+      "styles": {
+        "flex-direction": "row",
+        "justify-content": "flex-start",
+        "align-items": "flex-start",
+        "gap": "{space-3}",
+        "padding-top": "{space-4}",
+        "padding-right": "{space-4}",
+        "padding-bottom": "{space-4}",
+        "padding-left": "{space-4}",
+        "width": "fill",
+        "height": "hug",
+        "shown-width": "320px",
+        "background-color": "{color-info-bg}",
+        "background-image": "linear-gradient(to bottom right, #ffffff/60% 0%, transparent 100%), url(src/Alert/pattern.png#afd37676bdf9163b8c6d5bc1e885489603941e37) repeat",
+        "border-top-width": "1px",
+        "border-right-width": "1px",
+        "border-bottom-width": "1px",
+        "border-left-width": "{space-1}",
+        "border-color": "{color-info-border}",
+        "border-left-color": "{color-info-fg}",
+        "border-top-right-radius": "{radius-md}",
+        "border-bottom-right-radius": "{radius-md}",
+        "overflow": "hidden"
+      },
+      "parts": {
+        "svg": {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 16 16\" width=\"16\" height=\"16\"><circle cx=\"8\" cy=\"8\" r=\"6.25\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5px\" stroke-linecap=\"round\"/><path d=\"M8 7.25v3.5M8 5.25v.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5px\" stroke-linecap=\"round\"/></svg>",
+          "styles": {
+            "color": "{color-info-fg}",
+            "width": "{space-4}",
+            "height": "{space-4}"
+          },
+          "bindings": { "code": { "selector": "svg" } }
+        },
+        "div": {
+          "styles": {
+            "flex-direction": "column",
+            "justify-content": "flex-start",
+            "align-items": "flex-start",
+            "gap": "{space-1}",
+            "width": "fill",
+            "height": "hug"
+          },
+          "bindings": { "code": { "selector": "div" } },
+          "parts": {
+            "title": {
+              "styles": {
+                "flex-direction": "row",
+                "justify-content": "flex-start",
+                "align-items": "baseline",
+                "gap": "3.48px",
+                "width": "fill",
+                "height": "hug"
+              },
+              "bindings": { "code": { "selector": "p.Alert_title" } },
+              "parts": {
+                "title-text": {
+                  "text": { "prop": "title" },
+                  "styles": {
+                    "color": "{color-info-fg}",
+                    "font-family": "{font-family-body}",
+                    "font-size": "{font-size-sm}",
+                    "font-weight": "{font-weight-semibold}",
+                    "line-height": "{line-height-normal}",
+                    "text-align": "left",
+                    "width": "hug",
+                    "height": "hug"
+                  }
+                },
+                "span": {
+                  "text": "now",
+                  "styles": {
+                    "color": "{color-info-fg}",
+                    "font-family": "{font-family-body}",
+                    "font-size": "{font-size-sm}",
+                    "font-weight": "{font-weight-regular}",
+                    "line-height": "{line-height-normal}",
+                    "text-align": "left",
+                    "width": "hug",
+                    "height": "hug",
+                    "opacity": "0.7"
+                  },
+                  "bindings": { "code": { "selector": "span" } }
+                }
+              }
+            },
+            "children": {
+              "text": { "prop": "children" },
+              "visible": { "prop": "showChildren" },
+              "styles": {
+                "color": "{color-info-fg}",
+                "font-family": "{font-family-body}",
+                "font-size": "{font-size-sm}",
+                "font-weight": "{font-weight-regular}",
+                "line-height": "{line-height-normal}",
+                "text-align": "left",
+                "text-box": "cap alphabetic",
+                "width": "fill",
+                "height": "hug"
+              },
+              "bindings": { "code": { "selector": "div" } }
+            },
+            "p": {
+              "text": "Press Esc to dismiss.",
+              "visible": { "prop": "dismissible" },
+              "styles": {
+                "color": "{color-info-fg}",
+                "font-family": "{font-family-body}",
+                "font-size": "{font-size-xs}",
+                "font-weight": "400",
+                "line-height": "{line-height-tight}",
+                "text-align": "left",
+                "width": "fill",
+                "height": "hug"
+              },
+              "bindings": { "code": { "selector": "p.Alert_hint" } }
+            }
+          }
+        },
+        "button": {
+          "visible": { "prop": "dismissible" },
+          "styles": {
+            "flex-direction": "row",
+            "justify-content": "flex-start",
+            "align-items": "center",
+            "width": "{space-6}",
+            "height": "{space-6}",
+            "border-top-left-radius": "{radius-sm}",
+            "border-top-right-radius": "{radius-sm}",
+            "border-bottom-right-radius": "{radius-sm}",
+            "border-bottom-left-radius": "{radius-sm}"
+          },
+          "bindings": { "code": { "selector": "button" } },
+          "parts": {
+            "button-text": {
+              "text": "×",
+              "styles": {
+                "color": "{color-info-fg}",
+                "font-family": "{font-family-body}",
+                "font-size": "{font-size-md}",
+                "font-weight": "400",
+                "line-height": "{line-height-normal}",
+                "text-align": "center",
+                "width": "fill",
+                "height": "hug"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "when": [
+    {
+      "if": { "tone": "success" },
+      "set": {
+        "root": {
+          "background-color": "{color-success-bg}",
+          "border-color": "{color-success-border}",
+          "border-left-color": "{color-success-fg}"
+        },
+        "svg": { "color": "{color-success-fg}" },
+        "title-text": { "color": "{color-success-fg}" },
+        "span": { "color": "{color-success-fg}" },
+        "children": { "color": "{color-success-fg}" },
+        "p": { "color": "{color-success-fg}" },
+        "button-text": { "color": "{color-success-fg}" }
+      }
+    },
+    {
+      "if": { "tone": "warning" },
+      "set": {
+        "root": {
+          "background-color": "{color-warning-bg}",
+          "border-color": "{color-warning-border}",
+          "border-left-color": "{color-warning-fg}"
+        },
+        "svg": { "color": "{color-warning-fg}" },
+        "title-text": { "color": "{color-warning-fg}" },
+        "span": { "color": "{color-warning-fg}" },
+        "children": { "color": "{color-warning-fg}" },
+        "p": { "color": "{color-warning-fg}" },
+        "button-text": { "color": "{color-warning-fg}" }
+      }
+    },
+    {
+      "if": { "tone": "danger" },
+      "set": {
+        "root": {
+          "background-color": "{color-danger-bg}",
+          "border-color": "{color-danger-border}",
+          "border-left-color": "{color-danger-fg}"
+        },
+        "svg": { "color": "{color-danger-fg}" },
+        "title-text": { "color": "{color-danger-fg}" },
+        "span": { "color": "{color-danger-fg}" },
+        "children": { "color": "{color-danger-fg}" },
+        "p": { "color": "{color-danger-fg}" },
+        "button-text": { "color": "{color-danger-fg}" }
+      }
+    }
+  ]
+}

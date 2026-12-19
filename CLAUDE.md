@@ -65,6 +65,7 @@ pnpm loop --prepare   # only a fresh copy in fixtures/ui/.loop, for doing the de
                       # both first remove the sets the last run of the loop drew itself
 pnpm pack:beta   # builds, then makes beta/ (ignored by git): the CLI as a package to install,
                  # the plugin as a folder to import, and docs/beta-guide.md as its README (0067)
+pnpm changeset   # a change a user will notice: one small file in .changeset/ (docs/releasing.md)
 ```
 
 Run the CLI from a folder that has a `dsc.config.json`, for example
@@ -85,6 +86,10 @@ Run the CLI from a folder that has a `dsc.config.json`, for example
 - `fixtures/ui-tailwind`: the same four components styled with Tailwind's classes and
   the same tokens. A test reads both fixtures and holds that they give the same facts.
   A change to the look of `fixtures/ui` has to be made here too.
+- `starter`: the playground's twenty components and their contracts, for someone to clone and use (0400). Button,
+  Badge, Alert and Toast are the fixture's, byte for byte (a test holds it); the playground builds the other sixteen from here. Its contracts
+  are committed; its setup names no Figma file. The playground's build syncs them with the stand-in
+  and makes the docs site's Components page from them; a test holds that all twenty agree.
 - `site`, `playground`: the documentation as pages, and the three surfaces side by side in
   a browser (0160). Neither is part of the tool: nothing in `packages` imports from them,
   they run the engine from `packages/core` and hold none of their own, and engine code
@@ -101,6 +106,10 @@ Run the CLI from a folder that has a `dsc.config.json`, for example
   repository is public. The start pages quote steps and messages as the guide does:
   change them with it. The license is MIT, by the
   owner's word of 2026-12-13 ("just MIT-licensed, open source").
+- `GOVERNANCE.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `docs/proposing-changes.md`, `docs/releasing.md`, `.github/`
+  (CI, the release workflow, issue and pull request forms), `.changeset/`: the project as a community one (2026-12-18).
+  The three packages share one version and move together; a new `PROTOCOL` needs a changeset of minor or more, and
+  CI holds that. Nothing publishes by itself: a release is a draft the lead publishes, and nothing goes to npm.
 - `contracts/.base/` (next to a system's contracts): the last agreed copy the merge
   compares against. It is committed with the contracts.
 
@@ -1038,8 +1047,8 @@ Run the CLI from a folder that has a `dsc.config.json`, for example
 - A picture file that a stylesheet or a component shows is bundled into the reader's page
   as its bytes, and its bytes go to Figma over the bridge with the look. A picture over
   4 MB (`PICTURE_LIMIT` in core) is named and not sent. `fixtures/ui/src/Alert/pattern.png`
-  is the one binary file in the repo, 84 bytes, a fixture; `fixtures/ui-tailwind` has a
-  copy of it.
+  is the one binary file in the repo, 84 bytes, a fixture; `fixtures/ui-tailwind` and
+  `starter` have a copy of it.
 - Code's styles are edited first by one value for another in a file that is
   the component's own, where a render proves it (0037 for a token, 0088 for a plain
   value; `dsc sync` only). `placesOf` in `swap.ts` finds the places, `written` in
@@ -1322,6 +1331,15 @@ Run the CLI from a folder that has a `dsc.config.json`, for example
 - The box the reader makes around an item takes the item's `order` (0392; `inBox`). A drawing's view of another shape than its box is written
   as a view of the box's shape around it (0393; after 0327 in `svgOf`): Figma stretches a drawing to its frame. An empty `::before`/`::after`
   0 high or 0 wide with no paint and no margin is not displayed (0394; beside 0122 in `read`), clearfix blocks too.
+- A box with a transform, a filter, `contain: paint` or the like places what is out of the layout in it, as one with a position of its own (0395;
+  `holds` in `inset` in `code-look.ts`): Blade's loader stood over its button so, and was drawn in the flow below the words.
+- A variable the plugin gives a new value settles every set the tool wrote to that has a layer bound to it (0396; the end of `writeTokens` in the
+  plugin's `look.ts`): a layer that fills a frame that hugs kept its old size, and CDS's banner was 16px short with "0 differ".
+- One character of a private-use area is an icon font's glyph to the picture check, as a ligature's name is (0397; `glyph` in the page of
+  `pictures.ts`): Jøkul's message showed one icon in every variant, and passed as "words in another font".
+- Words at size 0 are at 1px, the least size Figma takes, and not displayed where their box has no room (0398; beside 0122's line in
+  `read` in `render.ts`): Figma refused a size of 0 and left WPDS's alert as placeholders. A grid of areas whose first column is
+  one area in every row, or that also has one area down its last column, is 0280's row too (0399; `besides`): Hopper's callout.
 - A drawing a stylesheet shows once, fitted (`contain`, `cover`) in the middle, is a `::picture` drawing as any other shown once
   (0332; one condition beside 0135's in `render.ts`): Figma takes no SVG as a fill. Any other picture fitted there stays a fill.
 - A value can stand in a plain stylesheet, a script or a utility class (0173;

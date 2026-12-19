@@ -147,6 +147,9 @@ if (source.problems.length) fail(source.problems.join("\n"));
 const playground = process.env.PLAYGROUND_DIST ?? path.join(ROOT, "playground", "dist");
 const playable = existsSync(playground);
 if (playable) pages.set("playground/", { url: "playground/", title: "The playground" });
+// The starter's gallery (0400): the playground's build draws it, as it runs the tool already, and this page holds it.
+const gallery = playable && existsSync(path.join(playground, "gallery.html"));
+if (gallery) pages.set("components/", { url: "components/", title: "Components", section: "components", tokens: [] });
 
 const files = {
   ...Object.fromEntries(["tokens.css", "header.css", "header.js", "site.js"].map((name) => [name, read(`site/assets/${name}`)])),
@@ -155,7 +158,7 @@ const files = {
 const version = Object.fromEntries(Object.entries(files).map(([name, text]) => [name, createHash("sha256").update(text).digest("hex").slice(0, 8)]));
 const address = process.env.SITE_URL ? `${process.env.SITE_URL.replace(/\/$/, "")}/` : "";
 if (address && !/^https?:\/\/[^/]+\/$/.test(address)) fail(`SITE_URL is "${process.env.SITE_URL}". It is the address of the site's first page, such as https://example.com.`);
-const nav = [...NAV.filter((item) => item.key !== "playground" || playable), ...(withRecords ? [{ key: "decisions", label: "Decisions", url: "decisions/" }] : [])];
+const nav = [...NAV.filter((item) => (item.key !== "playground" || playable) && (item.key !== "components" || gallery)), ...(withRecords ? [{ key: "decisions", label: "Decisions", url: "decisions/" }] : [])];
 const frame = { nav, version, address, early: EARLY, trailer: film };
 
 const description = (tokens) => {
@@ -217,7 +220,8 @@ ${trailer(film)}
 </section>
 <section class="ways">
 <div><h2>Three ways to start</h2>
-${legend}</div>
+${legend}
+<p class="neither">Have neither yet? <a class="go" href="start/starter/">Start from the starter${icon("arrow-right")}</a></p></div>
 <ul>${three.map((one) => way("", one)).join("\n")}</ul>
 </section>
 <section class="covers">
@@ -241,6 +245,7 @@ put(
 <h1>What do you have?</h1>
 ${legend}
 <ul class="ways">${three.map((one) => way("start/", one, true)).join("\n")}</ul>
+<p>Have neither yet? <a href="starter/">Start from the starter</a>: the playground's twenty components with their contracts, to draw into a Figma file of your own.</p>
 <p>Read <a href="../limits/">what it covers</a> before you point it at a library you care about.</p>
 </div>`,
   { description: "Start from code, from a Figma library, or from both. Each has a page that goes step by step." },
@@ -257,7 +262,7 @@ const note = `<p class="note">Four figures such as 0057 name one of the project'
 const headingsOf = (tokens) => tokens.flatMap((t, i) => (t.type === "heading_open" ? [{ level: Number(t.tag[1]), id: t.attrGet("id"), text: plain(tokens[i + 1]) }] : []));
 
 for (const p of pages.values()) {
-  if (["", "start/", "playground/"].includes(p.url)) continue;
+  if (["", "start/", "playground/", "components/"].includes(p.url)) continue;
   const headings = headingsOf(p.tokens);
   const title = p.section === "how" && !p.titled ? `<h1>${escape(p.title)}</h1>\n` : "";
   let words = title + html(p.tokens, p.url, { walk: p.walk });
@@ -296,6 +301,22 @@ ${rows.join("\n")}
 </ol>
 </div></div>`,
     { description: "Numbered records of each decision." },
+  );
+}
+
+if (gallery) {
+  // By what is in them, as the site's own assets are: a browser that has an older gallery asks again. The script takes its data by the same mark.
+  const mark = (name) => `../playground/${name}?v=${createHash("sha256").update(readFileSync(path.join(playground, name))).update(readFileSync(path.join(playground, "gallery.json"))).digest("hex").slice(0, 8)}`;
+  put(
+    pages.get("components/"),
+    `<div class="layout gallery-page"><div>
+<h1>Components</h1>
+<p class="lead">The starter: the twenty React components of the playground, with their contracts, to clone and use. Each is shown live in every variant of its set, beside the set the contract draws in Figma and the contract itself. <a href="../start/starter/">Start from the starter</a> to draw them into a Figma file of your own.</p>
+<link rel="stylesheet" href="${mark("gallery.css")}">
+<div id="gallery">${readFileSync(path.join(playground, "gallery.html"), "utf8")}</div>
+<script type="module" src="${mark("gallery.js")}"></script>
+</div></div>`,
+    { description: "The starter's twenty components, live in every variant, beside their Figma sets and their contracts." },
   );
 }
 

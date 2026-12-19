@@ -1,0 +1,147 @@
+{
+  "contract": 1,
+  "id": "starter.checkbox",
+  "name": "Checkbox",
+  "bindings": { "code": { "file": "src/Checkbox/Checkbox.tsx", "export": "Checkbox" } },
+  "props": [
+    {
+      "name": "label",
+      "type": "text",
+      "default": "Label",
+      "bindings": { "figma": { "kind": "TEXT", "property": "Label" }, "code": { "prop": "label" } }
+    },
+    {
+      "name": "checked",
+      "type": "boolean",
+      "default": false,
+      "bindings": {
+        "figma": { "kind": "VARIANT", "property": "Checked" },
+        "code": { "prop": "checked" }
+      }
+    }
+  ],
+  "states": ["focus-visible", "disabled"],
+  "anatomy": {
+    "root": {
+      "styles": {
+        "flex-direction": "row",
+        "justify-content": "flex-start",
+        "align-items": "center",
+        "gap": "{space-2}",
+        "z-order": "span label input",
+        "width": "hug",
+        "height": "hug"
+      },
+      "parts": {
+        "input": {
+          "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1 1\" width=\"1\" height=\"1\" data-cut=\"native\"><rect x=\"0.5\" y=\"0.5\" width=\"0\" height=\"0\" rx=\"1.5\" fill=\"#ffffff\" stroke=\"#767676\"/></svg>",
+          "styles": {
+            "color": "transparent",
+            "top": "9.5px",
+            "left": "0px",
+            "display": "none"
+          },
+          "bindings": { "code": { "selector": "input" } }
+        },
+        "span": {
+          "styles": {
+            "flex-direction": "row",
+            "justify-content": "center",
+            "align-items": "center",
+            "width": "20px",
+            "height": "20px",
+            "background-color": "{color-surface}",
+            "border-top-width": "1px",
+            "border-right-width": "1px",
+            "border-bottom-width": "1px",
+            "border-left-width": "1px",
+            "border-color": "{color-action-disabled-fg}",
+            "border-top-left-radius": "{radius-sm}",
+            "border-top-right-radius": "{radius-sm}",
+            "border-bottom-right-radius": "{radius-sm}",
+            "border-bottom-left-radius": "{radius-sm}"
+          },
+          "bindings": { "code": { "selector": "span.Checkbox_box" } },
+          "parts": {
+            "svg": {
+              "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 12 12\" width=\"12\" height=\"12\"><path d=\"M2.5 6.5 5 9l4.5-5.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75px\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>",
+              "styles": {
+                "color": "{color-action-primary-fg}",
+                "width": "12px",
+                "height": "12px",
+                "opacity": "0"
+              },
+              "bindings": { "code": { "selector": "svg" } }
+            }
+          }
+        },
+        "label": {
+          "text": { "prop": "label" },
+          "styles": {
+            "color": "{color-text}",
+            "font-family": "{font-family-body}",
+            "font-size": "{font-size-sm}",
+            "font-weight": "400",
+            "line-height": "{line-height-normal}",
+            "text-align": "left",
+            "width": "hug",
+            "height": "hug"
+          },
+          "bindings": { "code": { "selector": "span:nth-of-type(2)" } }
+        }
+      }
+    }
+  },
+  "when": [
+    {
+      "if": { "checked": "true" },
+      "set": {
+        "input": {
+          "drawing": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1 1\" data-cut=\"native\"><rect width=\"1\" height=\"1\" rx=\"2\" fill=\"#0075ff\"/><path d=\"M0.2 0.5l0.2 0.2L0.8 0.2\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"0.16\"/></svg>"
+        },
+        "span": {
+          "background-color": "{color-action-primary-bg}",
+          "border-color": "{color-action-primary-bg}"
+        },
+        "svg": { "opacity": "1" }
+      }
+    },
+    {
+      "if": { "checked": "false", "state": "disabled" },
+      "set": {
+        "input": {
+          "drawing": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1 1\" data-cut=\"native\"><rect x=\"0.5\" y=\"0.5\" width=\"0\" height=\"0\" rx=\"1.5\" fill=\"#f8f8f8\" stroke=\"#d1d1d1\"/></svg>"
+        }
+      }
+    },
+    {
+      "if": { "checked": "true", "state": "disabled" },
+      "set": {
+        "input": {
+          "drawing": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1 1\" data-cut=\"native\"><rect width=\"1\" height=\"1\" rx=\"2\" fill=\"#d1d1d1\"/><path d=\"M0.2 0.5l0.2 0.2L0.8 0.2\" fill=\"none\" stroke=\"#ededed\" stroke-width=\"0.16\"/></svg>"
+        }
+      }
+    },
+    {
+      "if": { "state": "disabled" },
+      "set": {
+        "span": {
+          "background-color": "{color-action-disabled-bg}",
+          "border-color": "{color-action-disabled-bg}"
+        },
+        "svg": { "color": "{color-action-disabled-fg}" },
+        "label": { "color": "{color-action-disabled-fg}" }
+      }
+    },
+    {
+      "if": { "state": "focus-visible" },
+      "set": {
+        "span": {
+          "outline-width": "2px",
+          "outline-color": "{color-focus-ring}",
+          "outline-offset": "2px"
+        }
+      }
+    }
+  ]
+}

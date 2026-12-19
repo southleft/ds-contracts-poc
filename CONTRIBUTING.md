@@ -5,7 +5,9 @@ project's license, [MIT](LICENSE).
 
 DS Contracts is kept small on purpose. Read this page before you open a pull request.
 The design is in [docs/design.md](docs/design.md) and the contract format in
-[docs/spec.md](docs/spec.md).
+[docs/spec.md](docs/spec.md). Who decides what is in [GOVERNANCE.md](GOVERNANCE.md), and
+everybody who takes part keeps the [code of conduct](CODE_OF_CONDUCT.md). A security
+problem goes to [SECURITY.md](SECURITY.md), not to an issue.
 
 ## Run it
 
@@ -73,6 +75,21 @@ file.
 - A new reading changes contracts that already exist. Say in the pull request what an
   existing contract will report after your change, and how a user settles it.
 - A change to the format changes [docs/spec.md](docs/spec.md) in the same pull request.
+  How to propose one is in [docs/proposing-changes.md](docs/proposing-changes.md).
+
+## A change a user will notice
+
+Add a changeset to the pull request:
+
+```bash
+pnpm changeset
+```
+
+Pick how much the change moves the packages: patch for a fix, minor for something new or,
+while the version is `0.x`, for something that breaks. A change to `PROTOCOL` in
+`packages/core/src/protocol.ts` is always minor or more, and CI holds that. Then write a
+sentence or two for the change log, in plain words. How releases are made is in
+[docs/releasing.md](docs/releasing.md).
 
 ## Report a set that does not look like its component
 

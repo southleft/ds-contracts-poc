@@ -1,0 +1,37 @@
+name: A change to the format
+description: Propose a change to the contract format (docs/spec.md). Read docs/proposing-changes.md first.
+labels: ["format"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The format is a draft candidate specification. How a change to it is decided is in [docs/proposing-changes.md](https://github.com/southleft/ds-contracts/blob/main/docs/proposing-changes.md) and [GOVERNANCE.md](https://github.com/southleft/ds-contracts/blob/main/GOVERNANCE.md).
+  - type: textarea
+    id: missing
+    attributes:
+      label: What the format cannot say
+      description: What is missing or wrong today. If it is a point under "Open in this draft" in the spec, name it.
+    validations:
+      required: true
+  - type: textarea
+    id: component
+    attributes:
+      label: A real component that shows it
+      description: Which design system, which component, and what it does that a contract cannot hold. Links and pictures help.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What a contract would say
+      description: The contract, or the part of one, as you propose it.
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: sides
+    attributes:
+      label: Both sides
+      description: How code and Figma each express it. What a reader that does not know the change does with a contract that has it.
+    validations:
+      required: true

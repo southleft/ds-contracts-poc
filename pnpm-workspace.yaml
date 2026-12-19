@@ -1,6 +1,7 @@
 packages:
   - packages/*
   - fixtures/*
+  - starter
   - site
   - playground
 onlyBuiltDependencies:

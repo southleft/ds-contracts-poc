@@ -1,0 +1,132 @@
+{
+  "contract": 1,
+  "id": "starter.person",
+  "name": "Person",
+  "bindings": { "code": { "file": "src/Person/Person.tsx", "export": "Person" } },
+  "props": [
+    {
+      "name": "name",
+      "type": "text",
+      "default": "Name",
+      "bindings": { "figma": { "kind": "TEXT", "property": "Name" }, "code": { "prop": "name" } }
+    },
+    {
+      "name": "detail",
+      "type": "text",
+      "default": "Detail",
+      "bindings": {
+        "figma": { "kind": "TEXT", "property": "Detail" },
+        "code": { "prop": "detail" }
+      }
+    },
+    {
+      "name": "initials",
+      "type": "text",
+      "default": "Initials",
+      "only": "code",
+      "bindings": {
+        "figma": { "kind": "TEXT", "property": "Initials" },
+        "code": { "prop": "initials" }
+      }
+    },
+    {
+      "name": "tone",
+      "type": { "enum": ["neutral", "info", "success", "warning", "danger"] },
+      "default": "info",
+      "bindings": { "figma": { "kind": "VARIANT", "property": "Tone" }, "code": { "prop": "tone" } }
+    }
+  ],
+  "states": [],
+  "anatomy": {
+    "root": {
+      "styles": {
+        "flex-direction": "row",
+        "justify-content": "flex-start",
+        "align-items": "center",
+        "gap": "{space-3}",
+        "width": "hug",
+        "height": "hug"
+      },
+      "parts": {
+        "avatar": {
+          "component": "starter.avatar",
+          "texts": { "initials": { "prop": "initials" } },
+          "styles": {
+            "prop:tone": "info",
+            "prop:size": "md",
+            "prop:online": "false",
+            "width": "own",
+            "height": "own"
+          },
+          "bindings": { "code": { "selector": "span" } }
+        },
+        "div": {
+          "styles": {
+            "flex-direction": "column",
+            "justify-content": "flex-start",
+            "align-items": "flex-start",
+            "width": "hug",
+            "height": "hug"
+          },
+          "bindings": { "code": { "selector": "div" } },
+          "parts": {
+            "name": {
+              "text": { "prop": "name" },
+              "styles": {
+                "color": "{color-text}",
+                "font-family": "{font-family-body}",
+                "font-size": "{font-size-sm}",
+                "font-weight": "{font-weight-semibold}",
+                "line-height": "{line-height-normal}",
+                "text-align": "left",
+                "width": "fill",
+                "height": "hug"
+              },
+              "bindings": { "code": { "selector": "span.Person_name" } }
+            },
+            "detail": {
+              "text": { "prop": "detail" },
+              "styles": {
+                "color": "{color-text-muted}",
+                "font-family": "{font-family-body}",
+                "font-size": "{font-size-sm}",
+                "font-weight": "400",
+                "line-height": "{line-height-normal}",
+                "text-align": "left",
+                "width": "fill",
+                "height": "hug"
+              },
+              "bindings": { "code": { "selector": "span.Person_detail" } }
+            }
+          }
+        }
+      }
+    }
+  },
+  "when": [
+    {
+      "if": { "tone": "neutral" },
+      "set": {
+        "avatar": { "prop:tone": "neutral" }
+      }
+    },
+    {
+      "if": { "tone": "success" },
+      "set": {
+        "avatar": { "prop:tone": "success" }
+      }
+    },
+    {
+      "if": { "tone": "warning" },
+      "set": {
+        "avatar": { "prop:tone": "warning" }
+      }
+    },
+    {
+      "if": { "tone": "danger" },
+      "set": {
+        "avatar": { "prop:tone": "danger" }
+      }
+    }
+  ]
+}

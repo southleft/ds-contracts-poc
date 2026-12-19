@@ -289,3 +289,8 @@ td code { overflow-wrap: break-word; }
   .top, .toc, .side, .bottom, .copy, .pager { display: none; }
   .covers { box-shadow: none; }
 }
+
+/* The Components page: the starter's gallery, which the playground's build draws (playground/src/gallery). */
+.gallery-page > div { min-width: 0; }
+.gallery-page .lead { max-width: 50rem; }
+.home .neither { margin: var(--s-4) 0 0; color: var(--dim); font-size: var(--t-s); }

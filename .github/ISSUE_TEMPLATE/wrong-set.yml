@@ -1,0 +1,63 @@
+name: A set that does not look like its component
+description: A set drawn in Figma, or a component written from one, looks different from the other side. The most useful report there is.
+labels: ["looks wrong"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        "0 differ" says the two sides agree on what the tool reads. It does not say the set looks like the component. Thank you for looking.
+        A report is public: take anything private out first.
+  - type: textarea
+    id: what
+    attributes:
+      label: What differs
+      description: Which part, in which variant, and how. One or two sentences.
+      placeholder: The icon of the Button stands 4px lower than in the browser, in every variant with size=sm.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: The report
+      description: The whole report of the run that drew the set, or of `dsc status` for that component. The first lines, "Not carried" and "Can't compare" matter most.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: component
+    attributes:
+      label: The component
+      description: Its source and its styles, or the smallest component you can make that shows the same thing.
+      render: tsx
+    validations:
+      required: true
+  - type: textarea
+    id: contract
+    attributes:
+      label: The contract
+      render: json
+  - type: textarea
+    id: pictures
+    attributes:
+      label: Pictures
+      description: The set beside the component in a browser, both on the same background. Drop the images here.
+  - type: input
+    id: styled
+    attributes:
+      label: How the system is styled
+      placeholder: CSS Modules, Tailwind, styled-components, vanilla-extract, a library's stylesheet...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The release, or the commit of this repository you built from.
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Your dsc.config.json
+      description: Without the Figma link.
+      render: json

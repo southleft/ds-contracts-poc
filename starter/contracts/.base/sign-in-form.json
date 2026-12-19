@@ -1,0 +1,244 @@
+{
+  "base": 1,
+  "facts": {
+    "props/action/code/prop": "action",
+    "props/action/type": "text",
+    "props/description/code/prop": "description",
+    "props/description/type": "text",
+    "props/remember/code/prop": "remember",
+    "props/remember/default": false,
+    "props/remember/type": "boolean",
+    "props/title/code/prop": "title",
+    "props/title/type": "text",
+    "states/focus-visible": true,
+    "states/hover": true
+  },
+  "figma": {
+    "props": {},
+    "variants": {}
+  },
+  "id": "starter.sign-in-form",
+  "look": {
+    "code": {
+      "styles": {
+        "button": {
+          "bottom": "auto",
+          "display": "shown",
+          "height": "own",
+          "left": "auto",
+          "prop:fullWidth": "true",
+          "prop:size": "md",
+          "prop:variant": "primary",
+          "right": "auto",
+          "state": "default",
+          "top": "auto",
+          "width": "fill"
+        },
+        "checkbox": {
+          "bottom": "auto",
+          "color": "own",
+          "display": "shown",
+          "height": "own",
+          "left": "auto",
+          "prop:checked": "false",
+          "right": "auto",
+          "state": "default",
+          "top": "auto",
+          "width": "fill"
+        },
+        "description": {
+          "bottom": "auto",
+          "color": "{color-text-muted}",
+          "display": "shown",
+          "font-family": "{font-family-body}",
+          "font-size": "{font-size-sm}",
+          "font-style": "normal",
+          "font-weight": "400",
+          "height": "hug",
+          "left": "auto",
+          "letter-spacing": "0px",
+          "line-clamp": "none",
+          "line-height": "{line-height-normal}",
+          "opacity": "1",
+          "right": "auto",
+          "text-align": "left",
+          "text-box": "normal",
+          "text-decoration-line": "none",
+          "text-transform": "none",
+          "top": "auto",
+          "width": "fill"
+        },
+        "div": {
+          "align-items": "flex-start",
+          "background-color": "transparent",
+          "background-image": "none",
+          "border-bottom-color": "auto",
+          "border-bottom-left-radius": "0px",
+          "border-bottom-right-radius": "0px",
+          "border-bottom-width": "0px",
+          "border-color": "transparent",
+          "border-left-color": "auto",
+          "border-left-width": "0px",
+          "border-right-color": "auto",
+          "border-right-width": "0px",
+          "border-style": "solid",
+          "border-top-color": "auto",
+          "border-top-left-radius": "0px",
+          "border-top-right-radius": "0px",
+          "border-top-width": "0px",
+          "bottom": "auto",
+          "box-shadow": "none",
+          "display": "shown",
+          "flex-direction": "column",
+          "flex-wrap": "nowrap",
+          "gap": "{space-1}",
+          "grid-template-columns": "none",
+          "height": "hug",
+          "justify-content": "flex-start",
+          "left": "auto",
+          "max-height": "none",
+          "max-width": "none",
+          "min-height": "0px",
+          "min-width": "0px",
+          "opacity": "1",
+          "outline-color": "transparent",
+          "outline-offset": "0px",
+          "outline-width": "0px",
+          "overflow": "visible",
+          "padding-bottom": "0px",
+          "padding-left": "0px",
+          "padding-right": "0px",
+          "padding-top": "0px",
+          "right": "auto",
+          "rotate": "0deg",
+          "row-gap": "0px",
+          "shown-width": "none",
+          "top": "auto",
+          "width": "fill",
+          "z-order": "auto"
+        },
+        "root": {
+          "align-items": "flex-start",
+          "background-color": "{color-surface}",
+          "background-image": "none",
+          "border-bottom-color": "auto",
+          "border-bottom-left-radius": "12px",
+          "border-bottom-right-radius": "12px",
+          "border-bottom-width": "0px",
+          "border-color": "transparent",
+          "border-left-color": "auto",
+          "border-left-width": "0px",
+          "border-right-color": "auto",
+          "border-right-width": "0px",
+          "border-style": "solid",
+          "border-top-color": "auto",
+          "border-top-left-radius": "12px",
+          "border-top-right-radius": "12px",
+          "border-top-width": "0px",
+          "bottom": "auto",
+          "box-shadow": "0px 4px 12px 0px #0f172a/16%, 0px 0px 0px 1px #0f172a/4%",
+          "display": "shown",
+          "flex-direction": "column",
+          "flex-wrap": "nowrap",
+          "gap": "{space-5}",
+          "grid-template-columns": "none",
+          "height": "hug",
+          "justify-content": "flex-start",
+          "left": "auto",
+          "max-height": "none",
+          "max-width": "none",
+          "min-height": "0px",
+          "min-width": "0px",
+          "opacity": "1",
+          "outline-color": "transparent",
+          "outline-offset": "0px",
+          "outline-width": "0px",
+          "overflow": "visible",
+          "padding-bottom": "{space-6}",
+          "padding-left": "{space-6}",
+          "padding-right": "{space-6}",
+          "padding-top": "{space-6}",
+          "right": "auto",
+          "rotate": "0deg",
+          "row-gap": "0px",
+          "shown-width": "320px",
+          "top": "auto",
+          "width": "fill",
+          "z-order": "auto"
+        },
+        "text-field": {
+          "bottom": "auto",
+          "display": "shown",
+          "height": "own",
+          "left": "auto",
+          "prop:showHint": "false",
+          "prop:tone": "neutral",
+          "right": "auto",
+          "state": "default",
+          "top": "auto",
+          "width": "fill"
+        },
+        "text-field-2": {
+          "bottom": "auto",
+          "display": "shown",
+          "height": "own",
+          "left": "auto",
+          "prop:showHint": "false",
+          "prop:tone": "neutral",
+          "right": "auto",
+          "state": "default",
+          "top": "auto",
+          "width": "fill"
+        },
+        "title": {
+          "bottom": "auto",
+          "color": "{color-text}",
+          "display": "shown",
+          "font-family": "{font-family-body}",
+          "font-size": "20px",
+          "font-style": "normal",
+          "font-weight": "{font-weight-semibold}",
+          "height": "hug",
+          "left": "auto",
+          "letter-spacing": "0px",
+          "line-clamp": "none",
+          "line-height": "28px",
+          "opacity": "1",
+          "right": "auto",
+          "text-align": "left",
+          "text-box": "normal",
+          "text-decoration-line": "none",
+          "text-transform": "none",
+          "top": "auto",
+          "width": "fill"
+        }
+      },
+      "when": [
+        {
+          "if": {
+            "state": "focus-visible"
+          },
+          "set": {
+            "text-field": {
+              "state": "focus-visible"
+            }
+          }
+        },
+        {
+          "if": {
+            "remember": "true"
+          },
+          "set": {
+            "checkbox": {
+              "prop:checked": "true"
+            }
+          }
+        }
+      ]
+    },
+    "figma": {
+      "styles": {},
+      "when": []
+    }
+  }
+}

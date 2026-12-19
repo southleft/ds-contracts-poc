@@ -2,6 +2,7 @@
 import { AXIS, INSETS, UNWRITTEN, backgroundText, backgroundsOf, bandsOf, capital, cornerAngle, dashesOf, layerNamed, mostOf, pieceOf, regrid, shadowText, shadowsOf, switchOf } from "@dsc/core";
 import type { Background, FigmaFile, FigmaVariable, InstanceOf, LayerWrite, LookOp, RawLayer, RawValue, Rgba, Shadow, VariableWorth, VariableWrite } from "@dsc/core";
 import type { SetNode } from "./read";
+import { NAMES } from "./read";
 import { GAP, MARK, keyOf } from "./write";
 
 /** A variant the tool made and has not drawn yet carries this plugin data. */
@@ -1004,6 +1005,14 @@ export async function writeTokens(writes: VariableWrite[]): Promise<{ at: number
     } catch (error) {
       refused.push({ at, why: (error as Error).message });
     }
+  }
+  // A layer that fills a frame that hugs keeps the size it had when a length it stands in changes (0396): each set the tool wrote to that has
+  // a layer bound to a changed variable is left as a fresh draw would leave it. CDS's banner kept its old height when its padding's token grew.
+  const changed = new Set(writes.filter((_, at) => !refused.some((one) => one.at === at)).map(({ id }) => id));
+  const bound = (layer: SceneNode) => Object.values(("boundVariables" in layer && layer.boundVariables) || {}).flat().some((one) => changed.has((one as VariableAlias).id));
+  for (const page of changed.size ? figma.root.children : []) {
+    await page.loadAsync();
+    for (const set of page.findAllWithCriteria({ types: ["COMPONENT_SET"] })) if ((set.getPluginData(MARK) || set.getPluginData(NAMES)) && set.findAll(bound).length) settle(set);
   }
   return refused;
 }

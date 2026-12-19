@@ -877,6 +877,24 @@ describe("the one place a layer is given a size", () => {
     settle(one(frame("Tone=A", { layoutMode: "HORIZONTAL" }, [column], {}, "COMPONENT")) as never);
     expect(order).toEqual(["short wide", "middle wide", "long wide", "inner wide", "short high", "middle high", "long high", "inner high"]);
   });
+  it("settles a set the tool wrote to where a layer in it stands in a variable whose value changed, and no other set (0396)", async () => {
+    const was = (globalThis as Bag).figma as Bag;
+    const hugged: string[] = [];
+    const drawn = (name: string, bound: Bag, mark = "1") => {
+      const words = frame("words", { width: 100, height: 28, boundVariables: bound });
+      let wide = "FILL";
+      Object.defineProperty(words, "layoutSizingVertical", { enumerable: true, get: () => wide, set: (next) => void ((wide = next), next === "HUG" && hugged.push(name)) });
+      const set = one(frame("Tone=A", { layoutMode: "HORIZONTAL" }, [words], {}, "COMPONENT"));
+      (set.setPluginData as (key: string, value: string) => void)("dsc", mark);
+      return set;
+    };
+    const sets = [drawn("bound", { paddingTop: { type: "VARIABLE_ALIAS", id: "space" } }), drawn("other", { paddingTop: { type: "VARIABLE_ALIAS", id: "gap" } }), drawn("theirs", { paddingTop: { type: "VARIABLE_ALIAS", id: "space" } }, "")];
+    const space = { id: "space", variableCollectionId: "C:1", valuesByMode: { m1: 8 }, setValueForMode(mode: string, value: number) { (this.valuesByMode as Bag)[mode] = value; } };
+    const page = { type: "PAGE", children: sets, loadAsync: async () => {}, findAllWithCriteria: () => sets };
+    (globalThis as Bag).figma = { ...was, root: { children: [page] }, variables: { getVariableByIdAsync: async (id: string) => (id === "space" ? space : null), getVariableCollectionByIdAsync: async () => ({ id: "C:1", defaultModeId: "m1", modes: [{ modeId: "m1", name: "Light" }] }) } };
+    const refused = await writeTokens([{ id: "space", value: 16 }]).finally(() => ((globalThis as Bag).figma = was));
+    expect([refused, space.valuesByMode, hugged]).toEqual([[], { m1: 16 }, ["bound"]]);
+  });
   // Seen in Figma on 2026-12-13: the frame is higher for as long as its layers hug, and a hidden layer out of the layout does not follow it back.
   it("puts a layer out of the layout back where it stood before its frame's layers hugged, and writes nothing to one that did not move (0185)", () => {
     const area = frame("area", { layoutPositioning: "ABSOLUTE", constraints: { horizontal: "CENTER", vertical: "CENTER" }, visible: false, x: 0, y: 2, width: 100, height: 44 });

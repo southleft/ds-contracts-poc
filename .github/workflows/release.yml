@@ -1,0 +1,63 @@
+# Makes a draft GitHub release from the commit it is run on: the checks, then the CLI as a package and the plugin as a zip.
+# It runs only when a maintainer starts it (Actions, Release, Run workflow). It publishes nothing: the release is a draft,
+# and its tag is made only when a maintainer publishes the draft. Nothing goes to npm. See docs/releasing.md.
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  draft:
+    name: Draft a release
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: pnpm install --frozen-lockfile
+      - name: The version, once
+        id: version
+        run: |
+          version=$(node -p "require('./packages/cli/package.json').version")
+          for pkg in core plugin; do
+            other=$(node -p "require('./packages/$pkg/package.json').version")
+            [ "$other" = "$version" ] || { echo "::error::@dsc/$pkg is at $other and @dsc/cli at $version. Run pnpm changeset version."; exit 1; }
+          done
+          if ls .changeset/*.md | grep -v README.md | grep -q .; then
+            echo "::error::Changesets are waiting in .changeset. Run pnpm changeset version and merge that first."; exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null; then
+            echo "::error::v$version is released already. Run pnpm changeset version first."; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - run: pnpm build
+      - run: pnpm typecheck
+      - run: pnpm size
+      - run: pnpm test --retry 1
+      - name: Pack the CLI and the plugin
+        run: |
+          pnpm pack:beta
+          cd beta && zip -qr "dsc-plugin-${{ steps.version.outputs.version }}.zip" plugin
+      - name: The notes, from the three change logs
+        run: |
+          for pkg in cli plugin core; do
+            section=$(awk '/^## /{n++} n==1 && !/^## /' "packages/$pkg/CHANGELOG.md")
+            echo "$section" | grep -q "No changes in this release" || printf '## @dsc/%s\n%s\n\n' "$pkg" "$section"
+          done > beta/notes.md
+      - uses: softprops/action-gh-release@v3
+        with:
+          draft: true
+          tag_name: v${{ steps.version.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: v${{ steps.version.outputs.version }}
+          body_path: beta/notes.md
+          fail_on_unmatched_files: true
+          files: |
+            beta/dsc-cli-${{ steps.version.outputs.version }}.tgz
+            beta/dsc-plugin-${{ steps.version.outputs.version }}.zip

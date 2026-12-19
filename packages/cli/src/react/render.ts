@@ -487,12 +487,14 @@ const LOOK = `(() => {
    * area and a box of the rest, in a row. Its name, the rows of the rest, and the tracks: the first one and those of the rest.
    */
   const besides = (grid, s = getComputedStyle(grid), rows = [...s.gridTemplateAreas.matchAll(/"([^"]*)"/g)].map((row) => row[1].trim().split(/\\s+/))) => {
-    const [first, rest, tracks] = [rows[0]?.[0], rows.map((row) => row.slice(1)), String(grid.computedStyleMap().get("grid-template-columns")).split(/\\s+(?![^(]*\\))/)];
+    // A last column whose one area is in every row stands after the rest (0399).
+    const end = rows[0]?.at(-1), last = rows[0]?.length > 2 && ![".", rows[0][0]].includes(end) && rows.every((row) => row.at(-1) === end && row.indexOf(end) === row.length - 1) ? end : undefined;
+    const [first, rest, tracks] = [rows[0]?.[0], rows.map((row) => row.slice(1, last ? -1 : undefined)), String(grid.computedStyleMap().get("grid-template-columns")).split(/\\s+(?![^(]*\\))/)];
     const names = rest.flatMap((row) => [...new Set(row)]), items = [...grid.children].map((item) => getComputedStyle(item)).filter((item) => item.display !== "none");
-    const fits = window.dscBoxed && /grid$/.test(s.display) && rows.length > 1 && first !== "." && tracks.length === rows[0].length && rows.slice(1).every((row) => row[0] === ".") && rest.every((row) => row.length && !row.includes(".") && !row.includes(first) && [1, row.length].includes(new Set(row).size)) &&
-      new Set(names).size === names.length && items.every((item) => /^(static|relative)$/.test(item.position) && ${JSON.stringify(LINES)}.every((line) => item.getPropertyValue(line) === item.gridRowStart) && (item.gridRowStart === first || names.includes(item.gridRowStart))) &&
+    const fits = window.dscBoxed && /grid$/.test(s.display) && rows.length > 1 && first !== "." && tracks.length === rows[0].length && (rows.slice(1).every((row) => row[0] === ".") || rows.every((row) => row[0] === first)) && rest.every((row) => row.length && !row.includes(".") && !row.includes(first) && [1, row.length].includes(new Set(row).size)) &&
+      new Set(names).size === names.length && items.every((item) => /^(static|relative)$/.test(item.position) && ${JSON.stringify(LINES)}.every((line) => item.getPropertyValue(line) === item.gridRowStart) && (item.gridRowStart === first || item.gridRowStart === last || names.includes(item.gridRowStart))) &&
       [...grid.childNodes].every((node) => node.nodeType !== 3 || !node.data.trim()) && ["::before", "::after"].every((end) => getComputedStyle(grid, end).content === "none");
-    return fits ? { first, rest, tracks } : undefined;
+    return fits ? { first, last, rest, tracks } : undefined;
   };
   /**
    * A grid whose every item is placed by line numbers, in one row and in cells of its own, is read as the named areas it makes, where those are what 0148
@@ -620,7 +622,7 @@ const LOOK = `(() => {
     if (!which && areaRows(el)) ((said, laid) => (styles["grid-template-rows"] = said.filter((track, i) => !(/^(normal|0px)$/.test(style.rowGap) && (areaRows(el)[i] ?? ["."]).every((name) => name === "." || ![...el.children].some((item) => getComputedStyle(item).gridRowStart === name)) && parseFloat(laid[i]) === 0)).join(" ") || "none"))(String(el.computedStyleMap().get("grid-template-rows")).split(/\\s+(?![^(]*\\))/), style.gridTemplateRows.split(/\\s+(?![^(]*\\))/));
     if (!which && areaRows(el.parentElement)?.some((row) => row[0] === style.gridRowStart && new Set(row).size === 1)) for (const line of ${JSON.stringify(LINES)}) styles[line] = "auto";
     // The grid of 0280 is one row of its first area and the rest, and an item whose area is a whole row of the rest stands there with no name.
-    if (!which && besides(el)) Object.assign(styles, { "grid-template-areas": '"' + besides(el).first + ' dsc-rest"', "grid-template-columns": besides(el).tracks[0] + " 1fr" });
+    if (!which && besides(el)) ((b) => Object.assign(styles, { "grid-template-areas": '"' + b.first + " dsc-rest" + (b.last ? " " + b.last : "") + '"', "grid-template-columns": b.tracks[0] + " 1fr" + (b.last ? " " + b.tracks.at(-1) : "") }))(besides(el));
     if (!which && besides(el.parentElement)?.rest.some((row) => row.includes(style.gridRowStart) && [...el.parentElement.children].filter((one) => row.includes(getComputedStyle(one).gridRowStart)).length === 1)) for (const line of ${JSON.stringify(LINES)}) styles[line] = "auto";
     if (!which) Object.assign(styles, { ${JSON.stringify(PIECES)}: String(el.getClientRects().length), ${JSON.stringify(OVER)}: String(pasts.get(el) ?? 0) });
     if (!which && spun.has(el)) Object.assign(styles, { ${JSON.stringify(SPUN)}: "1", ...Object.fromEntries(SIDES.map((side) => ["margin-" + side, "0px"])) });
@@ -650,6 +652,8 @@ const LOOK = `(() => {
     // An empty ::before or ::after no higher or no wider than nothing, with no margin and no paint, is not displayed (0394): Wix's single-line
     // text ends in a block 0 high as wide as its line, which a frame in Figma would grow to.
     if (which && style.content === '""' && (parseFloat(style.height) === 0 || parseFloat(style.width) === 0) && ["Top", "Right", "Bottom", "Left"].every((side) => !parseFloat(style["margin" + side]) && !parseFloat(style["border" + side + "Width"])) && /^(rgba\\(0, 0, 0, 0\\)|transparent)$/.test(style.backgroundColor) && style.backgroundImage === "none" && style.boxShadow === "none" && style.outlineStyle === "none") styles.display = "none";
+    // Words at size 0 show nothing, and Figma takes no size under 1 (0398): they are at 1px, not displayed where their box has no room.
+    if (!which && parseFloat(style.fontSize) === 0 && wordsOf(el).texts.length) Object.assign(styles, { "font-size": "1px" }, parseFloat(style.lineHeight) === 0 ? { "line-height": "1px" } : {}, el.getBoundingClientRect().width * el.getBoundingClientRect().height === 0 ? { display: "none" } : {});
     // What visibility hides keeps its room and is not seen (0122): no opacity. Not where something in it shows again.
     if (style.visibility !== "visible" && (which || [...el.querySelectorAll("*")].every((inner) => getComputedStyle(inner).visibility !== "visible"))) Object.assign(styles, { opacity: "0", visibility: "visible" });
     // What a stylesheet draws alone in a box with a height of its own, in a block's flow, with a margin or a shift (the knob of a switch), is out of the
@@ -1231,8 +1235,8 @@ const LOOK = `(() => {
     const rowBox = (row, items, tracks = String(el.computedStyleMap().get("grid-template-columns"))) => boxOf(items.map(nodeOf), items, { "grid-template-areas": '"' + row.join(" ") + '"', "grid-template-columns": tracks });
     // The rest of 0280 is such a column, where a row with more than one item in it is a row of its own.
     const beside = !drawn && besides(el), after = beside && beside.rest.map((row) => [row, [...new Set(row)].flatMap(named)]);
-    const lined = beside ? [...named(beside.first).map(nodeOf), boxOf(after.flatMap(([row, items]) => (items.length > 1 ? [rowBox(row, items, beside.tracks.slice(1).join(" "))] : items.map(nodeOf))), after.flatMap(([, items]) => items),
-      { "grid-template-areas": "none", "grid-template-columns": "none", "row-gap": getComputedStyle(el).rowGap, ...Object.fromEntries(${JSON.stringify(LINES)}.map((line) => [line, "dsc-rest"])) })]
+    const lined = beside ? [...named(beside.first).map(nodeOf), boxOf(after.flatMap(([row, items]) => (items.length > 1 ? [rowBox(row, items, beside.tracks.slice(1, beside.last ? -1 : undefined).join(" "))] : items.map(nodeOf))), after.flatMap(([, items]) => items),
+      { "grid-template-areas": "none", "grid-template-columns": "none", "row-gap": getComputedStyle(el).rowGap, ...Object.fromEntries(${JSON.stringify(LINES)}.map((line) => [line, "dsc-rest"])) }), ...(beside.last ? named(beside.last).map(nodeOf) : [])]
       : (!drawn && areaRows(el)) ? areaRows(el).map((row) => [row, [...new Set(row)].flatMap(named)]).flatMap(([row, items]) => (items.length && new Set(row).size > 1 ? [rowBox(row, items)] : items.map(nodeOf))) : children;
     const node = { tag: el.tagName.toLowerCase(), classes: [...el.classList], attrs: Object.fromEntries([...el.attributes].filter((one) => /^(data-(?!dsc)|aria-|(role|type|open|checked)$)/.test(one.name)).map((one) => [one.name, one.value])), text: drawn ? "" : text, styles: ease(el, read(el)), marked: {}, children: lined, ...(drawn ? svgOf(el) : {}),
       ...(el.dataset.scope && el.dataset.part ? { mark: [el.dataset.scope, el.dataset.part] } : {}),
