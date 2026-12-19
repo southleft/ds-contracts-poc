@@ -111,7 +111,7 @@ const [overview, ...rest] = pieces;
 const boxes = opening.filter((t) => t.type === "fence" && t.info === "mermaid");
 const [purpose, ...more] = cut(overview.tokens, (t, i) => i > 0 && t.type === "heading_open" && t.tag === "h2");
 add({ ...overview, tokens: [...boxes, ...purpose, ...section("What it looks like"), ...section("What it does"), ...more.flat()] });
-add({ url: "limits/", title: "What it covers", section: "how", tokens: [...leveled(section("What it covers")), ...section("Related work")], titled: true });
+add({ url: "limits/", title: "What it covers", section: "how", tokens: leveled(section("What it covers")), titled: true });
 for (const p of rest) if (withRecords || !LOCAL.includes(p.group)) add(p.url === "how-it-works/stages/" ? { ...p, tokens: [...p.tokens.slice(0, 3), ...status, ...p.tokens.slice(3)] } : p);
 pages.get("contributing/").tokens.push(...section("Where things are"));
 const ways = section("Three ways to start");
@@ -201,6 +201,14 @@ const covered = (start) => html(after.find((tokens) => tokens[1] && plain(tokens
 /** The opening's first two sentences are the problem. The rest, what a contract is, comes after the picture. */
 const twice = plain(paragraph("A design system component lives twice")[1]);
 const lead = /^[^.]*\.[^.]*\./.exec(twice)[0];
+/** What it changes for a team: the README's four cases, each with the side its change starts from, and the paragraphs around them. */
+const team = section("What it changes for your team");
+const [said, cases = [], after2 = []] = cut(team.slice(3), (t) => t.type === "bullet_list_open" || t.type === "bullet_list_close");
+const items = cut(cases, (t) => t.type === "list_item_open").slice(1).map((tokens) => /^\*\*(.+?)\*\*\s*([\s\S]*)$/.exec(tokens.find((t) => t.type === "inline").content));
+const FROM = [["Figma to code", "figma"], ["Code to Figma", "code"], ["In CI", "code", "contract"], ["An audit", "code", "figma"]];
+if (items.length !== FROM.length || items.some((m) => !m)) fail(`README.md's "What it changes for your team" has ${items.length} cases, each starting with words in bold. The home page shows ${FROM.length}.`);
+const closing = cut(after2.slice(1), (t) => t.type === "paragraph_open" && t.level === 0).filter((tokens) => tokens.length);
+const compared = section("How it compares");
 const onward = [["guide/", "Install it and take five components around the loop."], ["format/", "Every field, rule and value of a contract, apart from the tool."], ["how-it-works/", "How the tool reads, compares, merges and writes."], ["contributing/", "Run the tests, change something, or report a set that looks wrong."]];
 
 put(
@@ -211,6 +219,12 @@ put(
 <p class="lead">${escape(lead)}</p>
 <p class="actions">${playable ? `<a class="btn primary big" href="playground/#badge/padding">Try it in the playground</a> ` : ""}<a class="btn big${playable ? "" : " primary"}" href="start/">Start with what you have</a></p>
 ${picture({ css: read("fixtures/ui/src/Badge/Badge.module.css"), tokens: read("fixtures/ui/src/tokens.css"), contract: JSON.parse(example.content) })}
+</section>
+<section class="team">
+<h2>${escape(plain(team[1]))}</h2>
+${html(said, "")}
+<ul>${items.map(([, title, rest], i) => `<li><p class="from">${mark(...FROM[i].slice(1))} ${FROM[i][0]}</p><h3>${inline(title)}</h3><p>${inline(rest.replace(/\s+/g, " "))}</p></li>`).join("\n")}</ul>
+<div class="then">${closing.map((tokens) => html(tokens, "")).join("")}</div>
 </section>
 <section class="watch">
 <div><h2>A contract sits between the two</h2>
@@ -231,6 +245,10 @@ ${html(covers[0], "")}
 <dl class="kept">${kept.map(([name, what]) => `<div><dt>${escape(plain(name))}</dt><dd>${inline(what.content)}</dd></div>`).join("")}</dl>
 <div class="then">${covered("Stays in code:")}${covered("Your code stays yours.")}</div>
 <p><a class="go" href="limits/">More on what it covers, and how to get a good result${icon("arrow-right")}</a></p>
+</section>
+<section class="compare">
+<h2>${escape(plain(compared[1]))}</h2>
+${html(compared.slice(3), "")}
 </section>
 <section class="onward">
 <h2>Where to go next</h2>

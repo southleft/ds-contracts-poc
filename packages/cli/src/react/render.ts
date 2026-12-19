@@ -509,21 +509,35 @@ const LOOK = `(() => {
     // Of items that take the same cells, the first with a size of its own stays and the others stand out of the layout where they are laid out (0325).
     const cells = new Map(), sized = (item) => ["width", "height"].every((size) => item.computedStyleMap().get(size)?.unit === "px");
     for (const item of all.filter((one) => !named || (/^(static|relative)$/.test(getComputedStyle(one).position) && !lines(one).includes("auto")))) cells.set(lines(item), [...(cells.get(lines(item)) ?? []), item]);
-    const over = [...cells.values()].flatMap((group) => ((keep) => group.filter((item) => item !== keep))(group.find(sized) ?? group[0])), items = all.filter((item) => !over.includes(item));
+    // Where they share it by a line's name, the one that covers the others stays, so that the cell keeps its size (0405).
+    // Boxes as laid out, before a transform moves or scales them.
+    const plain = (one, was = one.getAttribute("style")) => (one.style.cssText += ";transform:none!important;scale:none!important;translate:none!important;rotate:none!important", ((r) => (was === null ? one.removeAttribute("style") : one.setAttribute("style", was), r))(one.getBoundingClientRect()));
+    const covers = (item, group, box = plain(item)) => group.map((one) => plain(one)).every((r) => r.left >= box.left - 0.5 && r.top >= box.top - 0.5 && r.right <= box.right + 0.5 && r.bottom <= box.bottom + 0.5);
+    const byName = (item) => lines(item).split(",").some((line) => /^[a-z_]/i.test(line) && !/^(auto|span\\b)/.test(line));
+    const keeps = (group) => ((own) => (own && covers(own, group) ? own : (group.every(byName) && group.find((item) => covers(item, group))) || own || group[0]))(group.find(sized));
+    const over = [...cells.values()].flatMap((group) => ((keep) => group.filter((item) => item !== keep))(keeps(group))), items = all.filter((item) => !over.includes(item));
     // What is out of the layout already must not move with the position the grid is given (0353).
     const fixed = [...grid.querySelectorAll("*")].filter((one) => !over.includes(one) && /^(absolute|fixed)$/.test(getComputedStyle(one).position)).map((one) => [one, one.getBoundingClientRect()]);
     if (named && !over.length) return;
     const span = (start, end, count, from = ((n) => (n < 0 ? count + 2 + n : n))(parseInt(start)), wide = /^span (\\d+)$/.exec(end)) =>
       ((to) => (String(parseInt(start)) === start && from > 0 && to > from ? [from, to] : undefined))(end === "auto" ? from + 1 : wide ? from + +wide[1] : ((n) => (n < 0 ? count + 2 + n : n))(parseInt(end)));
     const spots = items.map((item) => getComputedStyle(item)).map((c) => [span(c.gridRowStart, c.gridRowEnd, NaN), span(c.gridColumnStart, c.gridColumnEnd, cols)]);
-    if (!named && (items.length < 2 || !spots.every(([row, col]) => row && col && row[1] === row[0] + 1 && col[1] <= cols + 1))) return;
-    const map = named ? [] : Array.from({ length: Math.max(...spots.map(([row]) => row[0])) }, () => Array(cols).fill("."));
-    if (!named) for (const [i, [[row], [from, to]]] of spots.entries()) for (let k = from; k < to; k++) if (map[row - 1][k - 1] !== ".") return; else map[row - 1][k - 1] = "dsc-" + (i + 1);
+    // Items that share the one cell by a line's name leave one item, which a grid of one cell places as it would with no name (0405).
+    const placed = (item, c = getComputedStyle(item)) => c.gridRowStart !== "auto" && c.gridColumnStart !== "auto", lone = !named && items.length === 1 && over.length > 0 && [...items, ...over].every((item) => placed(item));
+    if (!named && !lone && (items.length < 2 || !spots.every(([row, col]) => row && col && row[1] === row[0] + 1 && col[1] <= cols + 1))) return;
+    const map = named || lone ? [] : Array.from({ length: Math.max(...spots.map(([row]) => row[0])) }, () => Array(cols).fill("."));
+    if (!named && !lone) for (const [i, [[row], [from, to]]] of spots.entries()) for (let k = from; k < to; k++) if (map[row - 1][k - 1] !== ".") return; else map[row - 1][k - 1] = "dsc-" + (i + 1);
     const was = [grid, ...all].map((one) => [one, one.style.cssText]), box = grid.getBoundingClientRect(), at = over.map((item) => item.getBoundingClientRect());
     if (over.length && s.position === "static") grid.style.position = "relative";
     over.forEach((item, i) => Object.assign(item.style, { position: "absolute", margin: "0px", left: at[i].left - box.left - grid.clientLeft + "px", top: at[i].top - box.top - grid.clientTop + "px", width: at[i].width + "px", height: at[i].height + "px" }));
     if (fixed.some(([one, then]) => ((now) => Math.abs(now.left - then.left) + Math.abs(now.top - then.top) > 0.5)(one.getBoundingClientRect()))) return was.forEach(([one, text]) => (one.style.cssText = text));
     if (named) return;
+    if (lone) {
+      const [item, then] = [items[0], items[0].getBoundingClientRect()], count = (prop) => String(grid.computedStyleMap().get(prop)).replace(/\\[[^\\]]*\\]/g, " ").trim().split(/\\s+(?![^(]*\\))/).length;
+      if (count("grid-template-columns") === 1 && count("grid-template-rows") === 1) item.style.gridArea = "auto";
+      if (((now) => Math.abs(now.left - then.left) + Math.abs(now.top - then.top) > 0.5)(item.getBoundingClientRect())) item.style.gridArea = "";
+      return;
+    }
     // One row is a row by its lines already (0278).
     if (map.length === 1) return;
     grid.style.gridTemplateAreas = map.map((row) => '"' + row.join(" ") + '"').join(" ");
@@ -664,7 +678,16 @@ const LOOK = `(() => {
       s.display === "block" && (s.position === "static" || (s.position === "relative" && [s.top, s.right, s.bottom, s.left].every((side) => /^(auto|0px)$/.test(side)))) && track(box, up, s) >= 0 && s.float === "none" && String(box.computedStyleMap().get("height")) !== "auto" && (up.display !== "block" || parseFloat(up.borderTopWidth) + parseFloat(up.paddingTop) > 0) &&
       (s.transform !== "none" || s.translate !== "none" || track(box, up, s) > 0 || ["Top", "Right", "Bottom", "Left"].some((side) => parseFloat(s["margin" + side]) !== 0));
     if (which && alone(el, which)) Object.assign(styles, { position: "absolute", right: "auto", bottom: "auto", ...Object.fromEntries(["width", "height"].map((size) => [size, /%|auto/.test(styles[size]) ? style[size] : styles[size]])), left: parseFloat(getComputedStyle(el).paddingLeft) + track(el, getComputedStyle(el), style) + parseFloat(style.marginLeft) + "px", top: parseFloat(getComputedStyle(el).paddingTop) + parseFloat(style.marginTop) + "px", "margin-top": "0px", "margin-right": "0px", "margin-bottom": "0px", "margin-left": "0px" });
-    if (!which && style.position === "static" && (alone(el, "::before") || alone(el, "::after"))) styles.position = "relative";
+    // So is one alone in the flow of a row that centers it, turned (a tick): turned about its middle, it keeps its place (0406).
+    const centered = (box, end, s = getComputedStyle(box, end), up = getComputedStyle(box), other = getComputedStyle(box, end === "::before" ? "::after" : "::before")) => !box.childNodes.length && s.content !== "none" &&
+      (other.content === "none" || /^(absolute|fixed)$/.test(other.position)) && s.position === "static" && /flex$/.test(up.display) && up.flexDirection === "row" && up.justifyContent === "center" &&
+      (s.alignSelf === "auto" ? up.alignItems : s.alignSelf) === "center" && (s.rotate !== "none" || /^matrix\\(([^,]+), ([^,]+), ([^,]+), ([^,]+), 0, 0\\)$/.test(s.transform) && !/^matrix\\(1, 0, 0, 1,/.test(s.transform));
+    if (which && !alone(el, which) && centered(el, which)) {
+      const up = getComputedStyle(el), px = (one) => parseFloat(one) || 0, sides = (a, b) => (style.boxSizing === "border-box" ? 0 : px(style["padding" + a]) + px(style["padding" + b]) + px(style["border" + a + "Width"]) + px(style["border" + b + "Width"]));
+      const [w, h] = [px(style.width) + sides("Left", "Right"), px(style.height) + sides("Top", "Bottom")], [inW, inH] = [el.clientWidth - px(up.paddingLeft) - px(up.paddingRight), el.clientHeight - px(up.paddingTop) - px(up.paddingBottom)];
+      Object.assign(styles, { position: "absolute", right: "auto", bottom: "auto", width: style.width, height: style.height, left: px(up.paddingLeft) + (inW - w - px(style.marginLeft) - px(style.marginRight)) / 2 + px(style.marginLeft) + "px", top: px(up.paddingTop) + (inH - h - px(style.marginTop) - px(style.marginBottom)) / 2 + px(style.marginTop) + "px", "margin-top": "0px", "margin-right": "0px", "margin-bottom": "0px", "margin-left": "0px" });
+    }
+    if (!which && style.position === "static" && (alone(el, "::before") || alone(el, "::after") || centered(el, "::before") || centered(el, "::after"))) styles.position = "relative";
     if (!which && el.tagName === "BUTTON" && styles.display === "inline") styles.display = "inline-block";
     // A clip along the whole box, with its corners, is one (0217).
     if (styles["clip-path"] === "border-box") Object.assign(styles, { "clip-path": "none", overflow: "hidden" });
@@ -711,6 +734,9 @@ const LOOK = `(() => {
     // Only in a box with a position of its own: against the page, the distance changes with where a mount stands.
     if (style.position === "absolute" && getComputedStyle(held).position !== "static")
       for (const [near, far] of [["top", "bottom"], ["left", "right"]]) if (styles[near] === "auto" && styles[far] === "auto") styles[near] = style.getPropertyValue(near);
+    // Its margin in percent is pixels, of the width of that box inside its border (0407), also where a calc adds pixels to it.
+    if (style.position === "absolute" && getComputedStyle(held).position !== "static")
+      for (const side of ["top", "right", "bottom", "left"]) ((said, m = /^(?:calc\\()?(-?[\\d.]+)%(?:\\s*([+-])\\s*(-?[\\d.]+)px\\))?$/.exec(styles["margin-" + side])) => m && (styles["margin-" + side] = Math.round(((Number(m[1]) * held.clientWidth) / 100 + (m[2] ? (m[2] === "-" ? -1 : 1) * Number(m[3]) : 0)) * 100) / 100 + "px"))();
     // A percent of a box whose size is set in pixels is pixels too (0107): set there itself, or in percent of a box that is, up to the component's own element.
     // So is a percent of a box that fills, up to the width the mount is shown at (0125), and a size worked out from a percent (0155). It fills: no width stated, and as wide as its box has room.
     const room = (box, s, up) => Math.abs(box.offsetWidth + parseFloat(s.marginLeft) + parseFloat(s.marginRight) - up.clientWidth + parseFloat(getComputedStyle(up).paddingLeft) + parseFloat(getComputedStyle(up).paddingRight)) < 1;
@@ -1268,6 +1294,28 @@ const LOOK = `(() => {
     // A drawing is one also where it is fitted in the middle, which a fill would say of any other picture (0332).
     else if (!drawn && own[0] && s.backgroundRepeat === "no-repeat" && s.backgroundOrigin === "padding-box" && !(fit && s.backgroundPosition === "50% 50%" && !img.markup) && at.every((from, i) => from >= 0 && from + size[i] <= inner[i] + 0.01)) {
       node.children.push(pictureOf(img, s, at, size, node.styles));
+    }
+    // Gradients each drawn once at a size and a place of their own are each a box of its own under what is in the element (0409): a tick of two strokes, a knob.
+    const grads = drawn ? [] : s.backgroundImage.split(/, (?=(?:linear|radial)-gradient\\()/).filter((one) => one !== "none"), [sizes, places] = [s.backgroundSize, s.backgroundPosition].map((list) => list.split(/, (?![^(]*\\))/));
+    const box = s.backgroundOrigin.split(", ")[0] === "content-box" ? [parseFloat(s.paddingLeft), parseFloat(s.paddingTop), el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight), el.clientHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom)] : [0, 0, el.clientWidth, el.clientHeight];
+    const layers = grads.map((one, i) => {
+      const size = ((said) => [said[0], said[1] ?? "auto"].map((v, k) => (v === "auto" ? box[k + 2] : v.endsWith("%") ? (parseFloat(v) * box[k + 2]) / 100 : /px$/.test(v) ? parseFloat(v) : NaN)))(sizes[i % sizes.length].split(" "));
+      const at = places[i % places.length].split(" ").map((v, k) => (v.endsWith("%") ? (parseFloat(v) * (box[k + 2] - size[k])) / 100 : /px$/.test(v) ? parseFloat(v) : NaN));
+      const round = /^radial-gradient\\((circle |ellipse )?closest-side, (.*)\\)$/.exec(one), stops = round?.[2].split(/, (?![^(]*\\))/).map((stop, k, all) => ((m) => (m ? [m[1], parseFloat(m[2])] : [stop, k === 0 ? 0 : k === all.length - 1 ? 100 : NaN]))(/^(.*) ([\\d.]+)%$/.exec(stop)));
+      // A circle in a box that is not square stands in the middle of it, as large as its shorter side.
+      if (round?.[1] === "circle ") ((m) => size.forEach((length, k) => ((at[k] += (length - m) / 2), (size[k] = m))))(Math.min(...size));
+      // A place in a stop worked out from a percent and pixels is the percent of the gradient's line it comes to.
+      const line = ((deg) => Math.abs(size[0] * Math.sin(deg)) + Math.abs(size[1] * Math.cos(deg)))((parseFloat(/^linear-gradient\\((-?[\\d.]+)deg/.exec(one)?.[1] ?? "180") * Math.PI) / 180);
+      const plain = one.replace(/calc\\((-?[\\d.]+)% ([+-]) ([\\d.]+)px\\)/g, (_, p, sign, px) => Math.round((Number(p) + ((sign === "-" ? -1 : 1) * Number(px) * 100) / line) * 100) / 100 + "%");
+      const image = round ? (stops.every(([, n]) => n >= 0) ? "radial-gradient(" + stops.map(([color, n]) => color + " " + Math.round((n / Math.SQRT2) * 100) / 100 + "%").join(", ") + ")" : undefined) : /^radial/.test(one) ? undefined : plain;
+      return image && [...size, ...at].every((n) => n >= 0) && at.every((from, k) => from + size[k] <= box[k + 2] + 0.01) ? [image, at[0] + box[0], at[1] + box[1], ...size] : undefined;
+    });
+    if (grads.length && grads.every((one) => /^(linear|radial)-gradient\\(/.test(one)) && !(sizes.length === 1 && /^(auto|cover|contain|100% 100%)$/.test(sizes[0])) && s.backgroundRepeat.split(", ").every((one) => one === "no-repeat") && layers.every(Boolean)) {
+      for (const [i, [image, ...place]] of [...layers.entries()].reverse()) {
+        const [left, top, width, height] = place.map((length) => Math.round(length * 100) / 100 + "px");
+        node.children.push({ tag: "::picture", classes: layers.length > 1 ? ["dsc-layer-" + (i + 1)] : [], text: "", marked: {}, children: [], styles: { ...rest, position: "absolute", "z-index": "-1", content: '""', left, top, width, height, "background-image": image, "background-size": "100% 100%", "background-position": "0% 0%", "background-repeat": "no-repeat" } });
+      }
+      Object.assign(node.styles, { "background-image": "none", "background-origin": "padding-box", ...(node.styles.position === "static" ? { position: "relative" } : {}) });
     }
     // A background of one color clipped to the content box is a box of its own under everything in its element too (0324).
     const inset = ["Top", "Right", "Bottom", "Left"].map((side) => [parseFloat(s["padding" + side]), parseFloat(s["border" + side + "Width"])]);

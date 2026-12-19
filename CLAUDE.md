@@ -1340,6 +1340,21 @@ Run the CLI from a folder that has a `dsc.config.json`, for example
 - Words at size 0 are at 1px, the least size Figma takes, and not displayed where their box has no room (0398; beside 0122's line in
   `read` in `render.ts`): Figma refused a size of 0 and left WPDS's alert as placeholders. A grid of areas whose first column is
   one area in every row, or that also has one area down its last column, is 0280's row too (0399; `besides`): Hopper's callout.
+- A stylesheet in `node_modules` that git passes over is a package's, never a build of the project's (0401; `built` in `loadConfig`).
+  Several families drawn as one stand-in in `figma.fonts` each read back as code's own (0402; `asCode` in `sync.ts`, `shared` in
+  `holdTokens`): turned round, the table kept the last family alone.
+- A dashed or dotted outline is carried (0403): `outline-style` beside the outline's other fields, the ring's dashes in the plugin
+  (`dashesOf` on the ring, read from its `strokeWeight`). A contract that exists takes it as a conflict, settled with `--prefer code`.
+- Columns after a grid's last item that hug and take no room are left out (0404; `tail` beside `spare` in `lane`). Items that share a
+  grid's one cell by a line's name keep the one that covers the others in the flow, measured with no transform, and the item left is
+  told `grid-area: auto` (0405; `keeps` and `lone` in `lineAreas`); a line's name says nothing of a track (`tracks`), and an item as large
+  as its one track stands anywhere in it (`pinned` in `lane`).
+- A `rotate` beside a transform that moves nothing is read (0406; `shift`), and a `::before` or `::after` alone in the flow of a row that
+  centers it, turned, stands out of the layout where it is centered (`centered` beside `alone` in `read`). A margin in percent of a part
+  out of the layout is the pixels it comes to (0407; after 0103's line in `read`).
+- In areas of one row, a line that names an area is that area's column (0408; `areaOf` in `placing`). Gradients each drawn once at a
+  size and a place of their own are boxes `::picture` of their own (0409; after the picture branch in `walk`): `::picture.dsc-layer-n`
+  where there are several, a radial gradient to the closest side said as a plain one, a stop at `calc(p% - x)` as the percent it comes to.
 - A drawing a stylesheet shows once, fitted (`contain`, `cover`) in the middle, is a `::picture` drawing as any other shown once
   (0332; one condition beside 0135's in `render.ts`): Figma takes no SVG as a fill. Any other picture fitted there stays a fill.
 - A value can stand in a plain stylesheet, a script or a utility class (0173;

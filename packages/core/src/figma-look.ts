@@ -55,7 +55,7 @@ const RAW: Record<string, [key: string, kind: Kind]> = {
   "padding-top": ["paddingTop", "length"], "padding-right": ["paddingRight", "length"], "padding-bottom": ["paddingBottom", "length"], "padding-left": ["paddingLeft", "length"],
   top: ["top", "size"], right: ["right", "size"], bottom: ["bottom", "size"], left: ["left", "size"],
   width: ["width", "size"], [SHOWN_WIDTH]: ["width", "size"], height: ["height", "size"], "min-width": ["minWidth", "size"], "min-height": ["minHeight", "size"], "max-width": ["maxWidth", "size"], "max-height": ["maxHeight", "size"],
-  "outline-width": ["outlineWidth", "length"], "outline-color": ["outlineColor", "color"], "outline-offset": ["outlineOffset", "length"],
+  "outline-width": ["outlineWidth", "length"], "outline-color": ["outlineColor", "color"], "outline-offset": ["outlineOffset", "length"], "outline-style": ["outlineStyle", "word"],
   "border-top-color": ["strokeTop", "side"], "border-right-color": ["strokeRight", "side"], "border-bottom-color": ["strokeBottom", "side"], "border-left-color": ["strokeLeft", "side"], "border-style": ["strokeStyle", "word"],
   overflow: ["clip", "word"], "background-color": ["fill", "color"], "background-image": ["gradient", "gradient"], "border-color": ["stroke", "color"], "box-shadow": ["shadow", "shadow"], color: ["color", "color"],
   "font-family": ["fontFamily", "word"], "font-size": ["fontSize", "length"], "font-weight": ["fontWeight", "weight"], "font-style": ["fontSlant", "word"], "line-height": ["lineHeight", "line"], "letter-spacing": ["letterSpacing", "length"],
@@ -183,7 +183,7 @@ function outlined(layer: RawLayer): RawLayer {
   const cast = typeof layer.values.shadow === "string" ? shadowsOf(layer.values.shadow) : undefined;
   const shadow = cast && shadowText(cast.map((one) => (one.inset ? { ...one, spread: one.spread + width } : one)));
   return {
-    ...layer, values: { ...layer.values, ...(shadow !== undefined && { shadow }), ...none, stroke: null, outlineWidth: width, outlineOffset: -width, outlineColor: layer.values.stroke! },
+    ...layer, values: { ...layer.values, ...(shadow !== undefined && { shadow }), ...none, stroke: null, outlineWidth: width, outlineOffset: -width, outlineColor: layer.values.stroke!, outlineStyle: layer.values.strokeStyle ?? "solid" },
     bound: { ...bound, ...(wide && { outlineWidth: wide }), ...(stroke && { outlineColor: stroke }) }, ...(layer.clipsBy && { clipsBy: "mask" as const }),
   };
 }
@@ -473,7 +473,8 @@ export function planLook(input: {
         if ([...WIDTHS, ...EDGE].some(wanted)) border(to, WIDTHS.map((width) => value(width, true)), EDGE.map((field) => value(field, true)));
       } else if (field === OUTLINE[0]) {
         // An outline is one layer in Figma, so its width, color and distance are written together.
-        if (OUTLINE.some(wanted)) for (const one of OUTLINE) if (value(one, true) !== undefined) give(to, one, value(one, true)!);
+        // Its dashes are written where they are asked for or are no solid line (0403).
+        if (OUTLINE.some(wanted)) for (const one of OUTLINE) if (value(one, true) !== undefined && (one !== "outline-style" || wanted(one) || value(one, true) !== "solid")) give(to, one, value(one, true)!);
       } else if (field === "overflow") {
         // How a frame clips goes with its outline: one that clips and has an outline is clipped by the mask, so that the outline is not cut off.
         // So is one with a drop shadow and no fill, whose shadow Figma draws on a rectangle in it alone (0221).

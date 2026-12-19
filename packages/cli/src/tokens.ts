@@ -123,7 +123,9 @@ export async function holdTokens(h: Holding): Promise<TokenReport & { changed: b
   const base = load(h.config);
   const prefer = h.prefer === "contract" ? undefined : h.prefer;
   const stale = (d: TokenDecision) => Object.entries(h.config.figma.fonts).some(([from, to]) => d.figma === drawnAs(from, to));
-  const decide = (code: CodeTokens, file: FigmaFile, agreed = base) => ((got) => ({ ...got, decisions: got.decisions.map((d) => (stale(d) ? { ...d, result: "figma" as const, raw: d.code } : d)) }))(
+  // A family read back is one of those the setup draws as its stand-in: where code's is another of them, it is code's (0402).
+  const shared = (d: TokenDecision, to = h.config.figma.fonts) => d.figma !== undefined && d.figma !== d.code && to[d.figma] !== undefined && to[d.figma] === to[d.code];
+  const decide = (code: CodeTokens, file: FigmaFile, agreed = base) => ((got) => ({ ...got, decisions: got.decisions.map((d) => (stale(d) ? { ...d, result: "figma" as const, raw: d.code } : shared(d) ? { ...d, figma: d.code, result: "match" as const } : d)) }))(
     tokenDecisions({ used: h.used, code, file, base: agreed, sets: h.sets, made: h.made, ...(h.config.figma.collection === undefined ? {} : { collection: h.config.figma.collection }), ...(prefer ? { prefer } : {}) }));
   const first = decide(h.code, h.file);
   let [{ decisions }, code, file, changed] = [first, h.code, h.file, false];

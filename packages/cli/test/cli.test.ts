@@ -414,9 +414,10 @@ describe("dsc", () => {
   });
 
   it("takes a stylesheet git passes over for one a build made, where git does not pass over the folder itself (0073)", () => {
-    const dir = scratch({ "built/assets/index-Ab12.css": ".a { color: red; }\n", ".gitignore": "built\n" });
+    const dir = scratch({ "built/assets/index-Ab12.css": ".a { color: red; }\n", "node_modules/kit/tokens.css": ":root { --a: 1px; }\n", ".gitignore": "built\nnode_modules\n" });
     const setup = JSON.parse(file(dir, "dsc.config.json"));
-    writeFileSync(path.join(dir, "dsc.config.json"), JSON.stringify({ ...setup, code: { ...setup.code, styles: ["src/tokens.css", "built/assets/*.css"] } }));
+    // A package's stylesheet is no build of the project's (0401).
+    writeFileSync(path.join(dir, "dsc.config.json"), JSON.stringify({ ...setup, code: { ...setup.code, styles: ["src/tokens.css", "node_modules/kit/tokens.css", "built/assets/*.css"] } }));
     // The scratch folder is in a folder the repo's git passes over whole: nothing in it is taken for built.
     expect(loadConfig(dir).code.built).toEqual([]);
     execFileSync("git", ["init", "-q", dir]);

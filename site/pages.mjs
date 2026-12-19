@@ -18,6 +18,7 @@ export const PAGES = [
 
 /** Where each section of the README stands, since it is no page of its own. */
 export const README = {
+  "What it changes for your team": "",
   "What it looks like": "how-it-works/",
   "What it does": "how-it-works/",
   Install: "start/",
@@ -25,7 +26,7 @@ export const README = {
   "What it covers": "limits/",
   "Where things are": "contributing/",
   Contributing: "contributing/",
-  "Related work": "limits/",
+  "How it compares": "",
   License: "",
 };
 

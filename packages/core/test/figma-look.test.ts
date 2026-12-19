@@ -17,7 +17,7 @@ const flow = { top: "auto", right: "auto", bottom: "auto", left: "auto" };
 /** What an auto layout has from the start: its items at the start, along and across. */
 const laid = { justify: "flex-start", align: "flex-start", wrap: "nowrap", lineGap: 0, columns: "none", width: "hug", height: "hug", ...flow, ...pads };
 /** The smallest and largest size a new frame may have: none. */
-const limits = { minWidth: 0, minHeight: 0, maxWidth: "none", maxHeight: "none", outlineWidth: 0, outlineColor: null, outlineOffset: 0, clip: "visible", gradient: "none" };
+const limits = { minWidth: 0, minHeight: 0, maxWidth: "none", maxHeight: "none", outlineWidth: 0, outlineColor: null, outlineOffset: 0, outlineStyle: "solid", clip: "visible", gradient: "none" };
 /** A border of one color, with no dashes. */
 const plainEdge = { strokeTop: "auto", strokeRight: "auto", strokeBottom: "auto", strokeLeft: "auto", strokeStyle: "solid" };
 /** A frame's four border weights, and its four corner radii, each at one number. And the same as the contract's fields. */
@@ -87,7 +87,7 @@ describe("figmaLook: the values of a layer", () => {
       "root/flex-direction: row", "root/justify-content: flex-start", "root/align-items: center", "root/gap: 8px", "root/flex-wrap: nowrap", "root/row-gap: 0px", "root/grid-template-columns: none", "root/z-order: auto", "root/padding-top: 0px", "root/padding-right: 12px", "root/padding-bottom: 0px", "root/padding-left: 0px",
       "root/width: hug", "root/height: 40px", "root/min-width: 64px", "root/min-height: 0px", "root/max-width: 320px", "root/max-height: none", "root/shown-width: none", ...sides("root"),
       "root/background-color: #2563eb", "root/background-image: none", ...WIDTHS.map((field) => `root/${field}: 1px`), "root/border-color: #0f172a/16%", ...SIDE_COLORS.map((field) => `root/${field}: auto`), "root/border-style: solid", ...RADII.map((field) => `root/${field}: 6px`),
-      "root/outline-width: 0px", "root/outline-color: transparent", "root/outline-offset: 0px", "root/overflow: visible", "root/box-shadow: 0px 4px 12px 0px #0f172a/16%", "root/opacity: 1", "root/rotate: 0deg", "root/display: shown",
+      "root/outline-width: 0px", "root/outline-color: transparent", "root/outline-offset: 0px", "root/outline-style: solid", "root/overflow: visible", "root/box-shadow: 0px 4px 12px 0px #0f172a/16%", "root/opacity: 1", "root/rotate: 0deg", "root/display: shown",
       "label/color: #ffffff", "label/font-family: Inter", "label/font-size: 14px", "label/font-weight: 500", "label/font-style: normal", "label/line-height: 20px", "label/letter-spacing: -0.28px",
       "label/text-transform: uppercase", "label/text-decoration-line: underline", "label/text-align: center", "label/line-clamp: 2", "label/text-box: cap alphabetic", "label/width: fill", "label/height: hug", ...sides("label"), "label/opacity: 0.4", "label/display: shown",
     ]);
@@ -365,7 +365,7 @@ describe("planLook", () => {
   };
   const BOX = { ...Object.fromEntries(BOX_FIELDS.map((field) => [field, "0px"])), "flex-direction": "row", "flex-wrap": "nowrap", "grid-template-columns": "none", "justify-content": "flex-start", "align-items": "flex-start", "background-color": "transparent", "border-color": "transparent", "box-shadow": "none", rotate: "0deg", opacity: "1", display: "shown",
     width: "hug", height: "hug", "max-width": "none", "max-height": "none", "shown-width": "none", "outline-color": "transparent", ...flow, "z-order": "auto", overflow: "visible", "background-image": "none",
-    ...Object.fromEntries(SIDE_COLORS.map((field) => [field, "auto"])), "border-style": "solid",
+    ...Object.fromEntries(SIDE_COLORS.map((field) => [field, "auto"])), "border-style": "solid", "outline-style": "solid",
   };
   const TEXT = { color: "#000000", "font-family": "Inter", "font-size": "12px", "font-weight": "400", "font-style": "normal", "line-height": "normal", "letter-spacing": "0px", "text-transform": "none", "text-decoration-line": "none", "text-align": "left", "line-clamp": "none", "text-box": "normal", width: "hug", height: "hug", ...flow, opacity: "1", display: "shown" };
   type Look = Record<"root" | "label" | "icon" | "glyph", Record<string, string | undefined>>;

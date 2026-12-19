@@ -733,7 +733,8 @@ const backOf = (config: Config) => Object.fromEntries(Object.entries(config.figm
 /** Read from Figma, the stand-in is the family it stands for, and that family has the stand-in's styles. */
 function asCode<T extends { file: FigmaFile }>(config: Config, reply: T): T {
   const back = backOf(config);
-  const fonts = Object.fromEntries(Object.entries(reply.file.fonts).map(([family, styles]) => [back[family] ?? family, styles]));
+  // Every family drawn as another has that one's styles: turned round, the table keeps one family for each stand-in (0402).
+  const fonts = Object.fromEntries(Object.entries(config.figma.fonts).flatMap(([from, to]) => (reply.file.fonts[to] ? [[from, reply.file.fonts[to]]] : [])));
   // A family Figma is to draw as another, read from a variable, is no value code has (0268).
   const read = (value: string) => back[value] ?? (config.figma.fonts[value] && config.figma.fonts[value] !== value ? drawnAs(value, config.figma.fonts[value]) : value);
   const variables = reply.file.variables.map((one) => (one.modes && Object.keys(back).length ? { ...one, modes: one.modes.map((mode) => ({ ...mode, value: typeof mode.value === "string" ? read(mode.value) : mode.value })) } : one));

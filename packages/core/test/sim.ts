@@ -26,7 +26,7 @@ const EDGES = Object.fromEntries(["strokeTopWeight", "strokeRightWeight", "strok
 const LAID = ["direction", "justify", "align", "gap", "wrap", "lineGap", "columns", "paddingTop", "paddingRight", "paddingBottom", "paddingLeft", "width", "height"];
 /** What an auto layout starts with, where it is not nothing. */
 const START: Record<string, string> = { justify: "flex-start", align: "flex-start", wrap: "nowrap", columns: "none", width: "hug", height: "hug" };
-const LIMITS = { minWidth: 0, minHeight: 0, maxWidth: "none", maxHeight: "none", outlineWidth: 0, outlineColor: null, outlineOffset: 0, clip: "visible", gradient: "none", strokeTop: "auto", strokeRight: "auto", strokeBottom: "auto", strokeLeft: "auto", strokeStyle: "solid" };
+const LIMITS = { minWidth: 0, minHeight: 0, maxWidth: "none", maxHeight: "none", outlineWidth: 0, outlineColor: null, outlineOffset: 0, outlineStyle: "solid", clip: "visible", gradient: "none", strokeTop: "auto", strokeRight: "auto", strokeBottom: "auto", strokeLeft: "auto", strokeStyle: "solid" };
 const unlaid = () => Object.fromEntries(LAID.map((key) => [key, "it has no auto layout"]));
 /**
  * A variant as the plugin first makes it, value for value as the plugin read one back on 2026-12-06: no auto layout, and everything at rest
@@ -142,7 +142,7 @@ function draw(root: RawLayer, write: LayerWrite, op: LookOp, file: FigmaFile): v
     delete at.bound[size];
   }
   // An outline with no width is taken away, and with it its color and its distance.
-  if (at.values.outlineWidth === 0) Object.assign(at.values, { outlineColor: null, outlineOffset: 0 });
+  if (at.values.outlineWidth === 0) Object.assign(at.values, { outlineColor: null, outlineOffset: 0, outlineStyle: "solid" });
   if (at.type === "frame") {
     // Auto layout comes with the direction: from then on gap and paddings read as numbers, and before that not at all.
     const laid = at.values.direction !== undefined;

@@ -421,11 +421,12 @@ describe("codeLook", () => {
     const empty = "can't: its grid has a track with no item in it";
     const direction = (css: Record<string, string>, children: RawNode[]) => grid(css, children)["root/flex-direction"];
     expect(([{ "grid-template-columns": "auto 1fr 24px auto" }, { "column-gap": "8px" }, { "grid-template-columns": "auto auto auto auto" }] as Record<string, string>[]).map((css) => direction(css, [p!("icon"), i!("body")]))).toEqual([empty, empty, empty]);
-    // So do items in another order than their areas, a name that spans, areas in two rows and fewer columns than areas. An item with no area
-    // stands in the next column no item names, as the browser places it (0355).
+    // So do a name that spans and areas in two rows. Items in another order than their areas stand in the order of the areas, and areas beyond
+    // the columns stated are columns as large as what is in them (0408). An item with no area stands in the next column no item names, as the
+    // browser places it (0355).
     const placed = "can't: its grid has named areas, or an item that is placed by a line or a name, spans tracks or has an order of its own";
     expect([direction({}, [p!("body"), i!("icon")]), direction({ "grid-template-areas": '"icon body body last"' }, [p!("icon"), i!("body")]), direction({ "grid-template-areas": '"icon body" "more last"' }, [p!("icon"), i!("body")]),
-      direction({ "grid-template-columns": "auto 1fr" }, [p!("icon"), i!("body")]), direction({}, [p!("icon"), el("i", "", "")])]).toEqual([placed, placed, placed, placed, "row"]);
+      direction({ "grid-template-columns": "auto 1fr" }, [p!("icon"), i!("body")]), direction({}, [p!("icon"), el("i", "", "")])]).toEqual(["row", placed, placed, "row", "row"]);
   });
   it("reads a grid of one row or one column as that row or column, with each item as large as its track", () => {
     const [p, i, b] = ["p", "i", "b"].map((tag) => (css: Record<string, string> = {}) => el(tag, "", "", css));
@@ -476,8 +477,10 @@ describe("codeLook", () => {
     expect(named({ "grid-template-columns": "min-content auto" }, [el("p", "", "x", {}), i!()])[0]).toEqual(track);
     expect(grid({ "grid-template-columns": "min-content auto" }, [p!(), i!()])).toMatchObject({ "root/flex-direction": "row", "p/width": "hug", "i/width": "fill" });
     // Columns of other shares, and one with nothing in it, are a grid in Figma too (0182), unless something in it stands elsewhere than at the start.
-    expect(["1fr 2fr", "auto 1fr auto"].map((columns) => grid({ "grid-template-columns": columns }, [p!(), i!()])["root/grid-template-columns"])).toEqual(["1fr 2fr", "auto 1fr auto"]);
-    expect(named({ "grid-template-columns": "auto 1fr auto", "align-items": "center" }, [p!(), i!()])[0]).toBe("can't: its grid has a track with no item in it");
+    // An empty column at the end that takes no room is left out, and the grid is a row (0404).
+    expect(["1fr 2fr", "auto 1fr auto"].map((columns) => grid({ "grid-template-columns": columns }, [p!(), i!()])["root/grid-template-columns"])).toEqual(["1fr 2fr", "none"]);
+    expect(named({ "grid-template-columns": "auto 1fr auto", "align-items": "center" }, [p!(), i!()])[0]).toBe("row");
+    expect(named({ "grid-template-columns": "auto 1fr 8px", "align-items": "center" }, [p!(), i!()])[0]).toBe("can't: its grid has a track with no item in it");
     expect([named({ "grid-template-columns": "auto 1fr" }, [p!(), i!({ width: "10px" })])[0], named({ "grid-template-columns": "24px 1fr" }, [el("img", "", ""), i!()])[0], named({ "grid-template-columns": "1fr auto" }, [p!({ "justify-self": "center" }), i!()])[0]])
       .toEqual(["row", "row", unfilled]);
     expect([named({ "grid-template-columns": "200px" }, [p!(), i!()])[0], named({ "justify-content": "center" }, [p!(), i!()])[0]]).toEqual(["can't: its one column does not span the box", "can't: its one column does not span the box"]);
@@ -624,7 +627,9 @@ describe("codeLook", () => {
     // An outline has a width, a color and a distance. With no line, or as the browser's own, it has none of them.
     [{ "outline-style": "solid", "outline-width": "{space-1}", "outline-color": "{color-primary}", "outline-offset": "-2px" }, { "outline-width": "{space-1}", "outline-color": "{color-primary}", "outline-offset": "-2px" }],
     [{ "outline-style": "auto", "outline-width": "1px", "outline-color": "rgb(16, 16, 16)", "outline-offset": "3px" }, { "outline-width": "0px", "outline-color": "transparent", "outline-offset": "0px" }],
-    [{ "outline-style": "dashed", "outline-width": "1px" }, { "outline-width": "can't: its outline is not solid", "outline-color": "can't: its outline is not solid", "outline-offset": "can't: its outline is not solid" }],
+    // A dashed or dotted one is read with its dashes (0403); any other style is not.
+    [{ "outline-style": "dashed", "outline-width": "2px", "outline-color": "rgb(0, 112, 121)", "outline-offset": "2px" }, { "outline-style": "dashed", "outline-width": "2px", "outline-color": "#007079", "outline-offset": "2px" }],
+    [{ "outline-style": "double", "outline-width": "3px" }, { "outline-style": "can't: its outline is double", "outline-width": "can't: its outline is not solid, dashed or dotted" }],
     // Whether what sticks out of the box is cut off. Scrolling cuts it off too.
     [{}, { overflow: "visible" }],
     [{ overflow: "clip" }, { overflow: "hidden" }],

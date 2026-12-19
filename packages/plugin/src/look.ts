@@ -290,6 +290,8 @@ function outline(frame: Frame, set: Record<string, RawValue>, bind: Record<strin
   for (const corner of CORNERS) ring[corner] = frame[corner] > 0 ? Math.max(0, frame[corner] + out) : 0;
   if (bind.outlineWidth !== undefined) ring.setBoundVariable("strokeWeight", variable(bind.outlineWidth));
   if (bind.outlineColor !== undefined) border(ring, tint(ring, ring.strokes, variable(bind.outlineColor)));
+  // Its dashes are a border's (0403).
+  if (typeof set.outlineStyle === "string") ring.dashPattern = dashesOf(set.outlineStyle, width);
   // Figma cannot bind a position. The variable is noted, so the distance still reads as its token.
   if (set.outlineOffset !== undefined || bind.outlineOffset !== undefined) ring.setPluginData(RING, bind.outlineOffset === undefined ? "ring" : variable(bind.outlineOffset).id);
 }
@@ -911,6 +913,7 @@ export function readLayer(seen: SceneNode): RawLayer {
     const ring = made?.visible ? made : undefined;
     [values.outlineWidth, values.outlineOffset] = ring ? [ring.strokeWeight as number, -ring.x - (ring.strokeWeight as number)] : [0, 0];
     paint("outlineColor", ring ? ring.strokes : [], "outline");
+    values.outlineStyle = (ring && ["dashed", "dotted"].find((word) => dashesOf(word, ring.strokeWeight as number).join() === ring.dashPattern.join())) ?? "solid";
     tie("outlineWidth", ring?.boundVariables?.strokeTopWeight?.id);
     if (own) {
       [values.outlineWidth, values.outlineOffset] = [node.strokeWeight as number, 0];
@@ -1498,7 +1501,7 @@ export async function applyLook(node: SetNode, op: LookOp): Promise<void> {
         const told = (key: string) => write.set?.[key] !== undefined || bind[key] !== undefined;
         // Its own border, as its outline, is as far from the edge as it always is: 0 outside it, and inside it as far as it is wide.
         const far = own ? -(typeof write.set?.outlineWidth === "number" ? write.set.outlineWidth : (layer.strokeWeight as number)) : 0;
-        const apart = told("outlineOffset") && (write.set?.outlineOffset !== far || bind.outlineOffset !== undefined);
+        const apart = (told("outlineOffset") && (write.set?.outlineOffset !== far || bind.outlineOffset !== undefined)) || (typeof write.set?.outlineStyle === "string" && write.set.outlineStyle !== "solid");
         if ((worn(layer) || own) && (["stroke", "strokeStyle", ...SIDES, ...STROKES].some(told) || apart)) loosen(layer);
         drawFrame(layer, { ...write.set, ...(own && roomless(layer) && write.set?.clip === "mask" && { clip: "content" }) }, layer.id !== variant.id, rim, (key) => (bind[key] === undefined ? undefined : variable(bind[key])));
       } else if (layer.type === "TEXT") await drawText(layer, write);

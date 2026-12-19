@@ -195,7 +195,8 @@ export function loadConfig(root: string): Config {
       tsconfig: text(code.tsconfig, "code.tsconfig"),
       disabledProp: text(code.disabledProp, "code.disabledProp"),
       styles,
-      built: passed.includes(".") ? [] : styles.filter((name) => passed.includes(name)),
+      // A package's stylesheet is no build of the project's, though git passes over it (0401).
+      built: passed.includes(".") ? [] : styles.filter((name) => passed.includes(name) && !name.split(/[\\/]/).includes("node_modules")),
       attributes: [...new Set([...list(code.attributes, "code.attributes", false), ...Object.keys(samples)])],
       props: list(code.props, "code.props", false),
       slots,

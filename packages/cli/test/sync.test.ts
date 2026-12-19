@@ -429,8 +429,8 @@ describe("a new component from a template, against a stand-in for Figma", () => 
     expect(applied.text).toContain("wrote src/Toast/Toast.module.css: 273 values of the look written from the contract, each read back from a render; 0 left By hand");
     // Half a background would be a near miss: the gradient over the picture stays one line with it.
     expect([applied.text.includes("module.css changed"), applied.text.match(/^ +By hand: /gm)?.length, applied.text.includes("By hand: src/Alert/Alert.tsx: change background-image of root from none to linear-gradient(")]).toEqual([false, 1, true]);
-    expect(applied.text).toContain("Alert: 4 differ, 1178 match, 0 can't compare");
-    expect(applied.text).toContain("Toast: 0 differ, 1178 match, 0 can't compare");
+    expect(applied.text).toContain("Alert: 4 differ, 1194 match, 0 can't compare");
+    expect(applied.text).toContain("Toast: 0 differ, 1196 match, 0 can't compare");
     // Along the row above a part fills where it grows, across the column above where it stretches. A part that hugs says nothing.
     const alert = file(dir, "src/Alert/Alert.module.css");
     expect(alert).toMatch(/\n\.root > \.div \{\n(  .*\n)*  flex: 1;\n\}/);
@@ -531,7 +531,7 @@ describe("a new component from a template, against a stand-in for Figma", () => 
     // The person writes the background into the stylesheet. The sides agree, and the path is the one code has.
     writeFileSync(path.join(dir, "src/Alert/Alert.module.css"), `${file(dir, "src/Alert/Alert.module.css")}\n.root {\n  background-image: linear-gradient(to bottom right, rgb(255 255 255 / 60%), transparent), url("../pictures/pattern.png");\n}\n`);
     const done = await go("sync --apply");
-    expect([done.code, done.text.includes("Alert: 0 differ, 1182 match, 0 can't compare"), contract(dir, "alert").anatomy!.root.styles!["background-image"].endsWith(named)]).toEqual([0, true, true]);
+    expect([done.code, done.text.includes("Alert: 0 differ, 1198 match, 0 can't compare"), contract(dir, "alert").anatomy!.root.styles!["background-image"].endsWith(named)]).toEqual([0, true, true]);
   });
 
   it("writes the picture a new component shows beside it, from Figma (0206)", async () => {
@@ -576,7 +576,7 @@ describe("a new component from a template, against a stand-in for Figma", () => 
     expect([contract(dir, "alert").anatomy!.root.parts!.svg!.svg, applied.text.includes("its drawing in code is not the one in the contract")]).toEqual([drawing, false]);
     const status = await go("status");
     expect([status.code, status.text.includes("4 components: all in agreement")]).toEqual([0, true]);
-    for (const line of ["Alert: 0 differ, 1226 match, 0 can't compare", "Badge: 0 differ, 1166 match, 0 can't compare", "Button: 0 differ, 6073 match, 0 can't compare", "Toast: 0 differ, 1178 match, 0 can't compare"]) expect(status.text).toContain(line);
+    for (const line of ["Alert: 0 differ, 1242 match, 0 can't compare", "Badge: 0 differ, 1186 match, 0 can't compare", "Button: 0 differ, 6163 match, 0 can't compare", "Toast: 0 differ, 1196 match, 0 can't compare"]) expect(status.text).toContain(line);
     // A picture is the way to its file from the stylesheet. A gradient is the contract's text with CSS's colors. A rule says the whole size.
     expect(file(dir, "src/Alert/Alert.module.css")).toContain('  background-image: linear-gradient(to bottom right, rgb(255 255 255 / 60%) 0%, transparent 100%), url("./pattern.png");\n');
     const button = file(dir, "src/Button/Button.module.css");
@@ -597,7 +597,7 @@ describe("a new component from a template, against a stand-in for Figma", () => 
     expect(applied.text).toContain("wrote src/Toast/Toast.module.css: 270 values of the look written from the contract, each read back from a render; 0 left By hand");
     expect([/^ +By hand: /m.test(applied.text), applied.text.includes("module.css changed")]).toEqual([false, false]);
     expect([...file(dir, "src/Toast/Toast.module.css").matchAll(/^(\.root > \.\w+) \{\n(?:  .*\n)*?  z-index: (\d);/gm)].map((hit) => `${hit[1]} ${hit[2]}`)).toEqual([".root > .before 1", ".root > .div 2", ".root > .actionLabel 3", ".root > .button 4"]);
-    expect((await go("status")).text).toContain("Toast: 0 differ, 1178 match, 0 can't compare");
+    expect((await go("status")).text).toContain("Toast: 0 differ, 1196 match, 0 can't compare");
   });
 
   it("writes every declaration a render proves, and names apart the values the stylesheet itself changed, which stay By hand and travel nowhere", async () => {
@@ -620,7 +620,7 @@ describe("a new component from a template, against a stand-in for Figma", () => 
     expect([again.text.includes("Nothing to write."), again.text.includes("Written"), again.text.includes("Alert.module.css")]).toEqual([true, false, false]);
     expect([file(dir, "contracts/alert.contract.json"), file(dir, "contracts/.base/alert.json"), file(dir, "src/Alert/Alert.module.css")]).toEqual(kept);
     expect(again.text).toContain('width of div (7 of 8 combinations): the contract has "fill", code has "hug", Figma has "fill". Changed in the contract; in code it is changed by hand.');
-    expect(again.text).toContain("Alert: 15 differ, 2327 match, 0 can't compare");
+    expect(again.text).toContain("Alert: 15 differ, 2359 match, 0 can't compare");
   });
 
   it("uses a stylesheet's path as it is written with ./ in front, so that every trial is rendered", async () => {

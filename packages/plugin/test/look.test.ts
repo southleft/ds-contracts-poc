@@ -586,6 +586,13 @@ describe("the plugin's own layers", () => {
       await write(track, [{ path: [], set: { outlineWidth: 2, outlineOffset, outlineColor: { r: 0, g: 0, b: 1, a: 1 } } }]);
       expect((track.children as Bag[]).map((child) => child.name)).toEqual(names);
     }
+    // A dashed outline is a ring with a border's dashes, and reads back so; a solid one again has none (0403).
+    const dashed = frame("Tone=A", {}, [frame("knob")], {}, "COMPONENT");
+    await write(dashed, [{ path: [], set: { outlineWidth: 2, outlineOffset: 2, outlineColor: { r: 0, g: 0, b: 1, a: 1 }, outlineStyle: "dashed" } }]);
+    const drawn = (dashed.children as Bag[]).find((child) => child.name === "outline")!;
+    expect([drawn.dashPattern, read(dashed).values.outlineStyle]).toEqual([[6, 4], "dashed"]);
+    await write(dashed, [{ path: [], set: { outlineStyle: "solid" } }]);
+    expect([drawn.dashPattern, read(dashed).values.outlineStyle]).toEqual([[], "solid"]);
   });
 
   it("writes words in a see-through token at the token's own opacity, which Figma does not do for a text (0163)", async () => {

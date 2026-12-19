@@ -223,7 +223,7 @@ function checkLook(value: Bag, bad: (path: string, message: string) => void): vo
     const { code, figma } = isBag(p.bindings) ? p.bindings : ({} as Bag);
     const step = isBag(code) ? code.selector : undefined;
     if (step !== undefined && !(typeof step === "string" && STEP.test(step))) {
-      bad(`${at}.bindings.code.selector`, `${JSON.stringify(step)} is not one step (a tag, tag.class, .class, tag:nth-of-type(n), ::before, ::after, ::placeholder or ::picture)`);
+      bad(`${at}.bindings.code.selector`, `${JSON.stringify(step)} is not one step (a tag, tag.class, .class, tag:nth-of-type(n), ::before, ::after, ::placeholder or ::picture, with .dsc-layer-n for one of several)`);
     }
     if (isBag(figma) && figma.layer !== undefined && !isText(figma.layer)) bad(`${at}.bindings.figma.layer`, "must be a non-empty string");
     if (p.parts === undefined) return;

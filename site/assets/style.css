@@ -257,6 +257,14 @@ td code { overflow-wrap: break-word; }
 @media (min-width: 48rem) { .then { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .covers > p:last-child { margin-bottom: 0; }
 
+.team > ul { list-style: none; margin: var(--s-6) 0; padding: 0; display: grid; gap: var(--s-5); }
+@media (min-width: 48rem) { .team > ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.team li { border: 1px solid var(--line); border-radius: var(--r-control); padding: var(--s-5); background: var(--bg); }
+.team .from { display: flex; align-items: center; gap: 0.6rem; margin: 0 0 var(--s-3); font-size: var(--t-xs); color: var(--dim); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 500; }
+.team h3 { margin: 0 0 var(--s-2); font-size: var(--t-m); line-height: 1.35; letter-spacing: -0.01em; }
+.team li > p:last-child { margin: 0; color: var(--dim); font-size: 0.9375rem; line-height: 1.55; }
+.compare > p { max-width: var(--measure); }
+.compare td:first-child { font-weight: 500; white-space: nowrap; }
 .onward dl { display: grid; gap: var(--s-5) var(--s-7); margin: 0; }
 .onward dt { font-size: var(--t-l); }
 .onward dd { margin: var(--s-1) 0 0; color: var(--dim); }

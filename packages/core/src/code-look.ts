@@ -308,14 +308,17 @@ const TRACKED = new WeakMap<RawNode, Map<RawNode, number> | undefined>();
 function placing(node: RawNode): Map<RawNode, number> | undefined {
   if (TRACKED.has(node)) return TRACKED.get(node);
   const [s, items, down] = [node.styles, node.children.filter(inFlow), !(node.styles["grid-auto-flow"] ?? "row").startsWith("column")];
+  // In areas of one row, each name once, a line that names an area is its column, in the first row (0408).
+  const row = /^"([^"]*)"$/.exec(s["grid-template-areas"] ?? "")?.[1]!.trim().split(/\s+/);
+  const areaOf = (name: string, axis: string) => (row && !row.includes(".") && new Set(row).size === row.length && row.includes(name) ? (axis === "column" ? row.indexOf(name) : 0) : undefined);
   const lines = items.map((item) => (down ? ["column", "row"] : ["row", "column"]).map((axis) => {
     const [start = "auto", end = "auto"] = [item.styles[`grid-${axis}-start`], item.styles[`grid-${axis}-end`]];
-    const at = /^\d+$/.test(start) ? Number(start) - 1 : start === "auto" ? undefined : NaN;
-    return end === "auto" || end === "span 1" || (at !== undefined && end === String(at + 2)) ? at : NaN;
+    const at = /^\d+$/.test(start) ? Number(start) - 1 : start === "auto" ? undefined : (areaOf(start, axis) ?? NaN);
+    return end === "auto" || end === "span 1" || (at !== undefined && end === String(at + 2)) || (areaOf(start, axis) !== undefined && end === start) ? at : NaN;
   }));
   const [taken, where] = [new Set<string>(), new Map<RawNode, [number, number]>()];
   const [free, put] = [(along: number, across: number) => !taken.has(`${along},${across}`), (i: number, along: number, across: number) => (taken.add(`${along},${across}`), where.set(items[i]!, [along, across]))];
-  const open = isGrid(node) && items.length > 0 && (s["grid-template-areas"] ?? "none") === "none" && !/dense/.test(s["grid-auto-flow"] ?? "") && !lines.flat().some(Number.isNaN) && items.every((item) => /^(auto|0)$/.test(item.styles["order"] ?? "auto"));
+  const open = isGrid(node) && items.length > 0 && ((s["grid-template-areas"] ?? "none") === "none" || areaOf(row?.[0] ?? "", "column") !== undefined) && !/dense/.test(s["grid-auto-flow"] ?? "") && !lines.flat().some(Number.isNaN) && items.every((item) => /^(auto|0)$/.test(item.styles["order"] ?? "auto"));
   const width = Math.max(tracks(s[down ? "grid-template-columns" : "grid-template-rows"]).length, ...lines.map(([along]) => (along ?? -1) + 1), 1);
   let [ca, cx] = [0, 0];
   if (open) {
@@ -392,7 +395,8 @@ const loose = (word = "normal"): boolean => /^(normal|stretch)$/.test(word);
  * of the room that is left, or its pixels. "?" for any other track.
  */
 function tracks(text = "none", block = false): string[] {
-  const flat = text.replace(/repeat\((\d+), ((?:[^()]|\([^()]*\))*)\)/g, (_, times: string, inner: string) => Array<string>(Number(times)).fill(inner).join(" "));
+  // A line's name says nothing of a track's size (0405).
+  const flat = text.replace(/\[[^\]]*\]/g, " ").replace(/repeat\((\d+), ((?:[^()]|\([^()]*\))*)\)/g, (_, times: string, inner: string) => Array<string>(Number(times)).fill(inner).join(" "));
   // As small as what is in it is as large as what is in it along the rows; along a row it is where what is in it has a size of its own (0325).
   const kind = (one: string) => (/^(auto|max-content)$/.test(one) || (block && one === "min-content") ? "hug" : one === "min-content" ? "min" : /^(1fr|minmax\(0px, 1fr\))$/.test(one) ? "fill" : pxOf(one) !== undefined ? one : "?");
   return text === "none" ? [] : (flat.match(/[\w-]+\([^()]*\)|\S+/g) ?? []).map(kind);
@@ -418,7 +422,9 @@ function lane(node: RawNode): Lane | { cant: string } | undefined {
     return no("its grid has named areas, or an item that is placed by a line or a name, spans tracks or has an order of its own");
   // A column with nothing in it is left out where it takes no room: as large as what is in it, beside a column that takes the room that is left, with no gap.
   const spare = (kind: string) => kind === "hug" && /^(normal|0px)$/.test(s["column-gap"] ?? "normal") && where.some((column) => all[column] === "fill");
-  const [cols, rows, down] = [named && all.every((kind, i) => where.includes(i) || spare(kind)) ? where.map((column) => all[column]!) : all, tracks(s["grid-template-rows"], true), named || !(s["grid-auto-flow"] ?? "").startsWith("column")];
+  // So are the columns after the last item of a grid that places its items in order (0404).
+  const tail = !named && !lined && !(s["grid-auto-flow"] ?? "").startsWith("column") && all.length > count && all.slice(count).every((kind) => kind === "hug") && /^(normal|0px)$/.test(s["column-gap"] ?? "normal") && all.slice(0, count).includes("fill");
+  const [cols, rows, down] = [named && all.every((kind, i) => where.includes(i) || spare(kind)) ? where.map((column) => all[column]!) : tail ? all.slice(0, count) : all, tracks(s["grid-template-rows"], true), named || !(s["grid-auto-flow"] ?? "").startsWith("column")];
   const [autoCols, autoRows] = ["columns", "rows"].map((axis) => tracks(s[`grid-auto-${axis}`] ?? "auto", axis === "rows"));
   if ([cols, rows, autoCols!, autoRows!].flat().includes("?") || autoCols!.length !== 1 || autoRows!.length !== 1)
     return no("its grid has a track that is not in pixels, one share of the room that is left (1fr), or as large as what is in it");
@@ -462,7 +468,9 @@ function lane(node: RawNode): Lane | { cant: string } | undefined {
     const kind = given === "min" ? "hug" : given;
     const starts = item && i === count - 1 && kind === "fill" && (/^(flex-)?start$/.test(places[0] ?? "") || (own !== undefined && loose(places[0])));
     // One with a size of its own in pixels in a track of pixels, at the start of its cell, is that size (0356).
-    const pinned = own !== undefined && pxOf(kind) !== undefined && (loose(places[0]) || /^(flex-)?start$/.test(places[0] ?? ""));
+    // So is the one item as large as the one track it is in, wherever its cell places it (0405).
+    const track = pxOf(kind) ?? (count === 1 ? ((sides) => (pxOf(s[column ? "block-size" : "inline-size"] ?? "") ?? NaN) - (s["box-sizing"] === "border-box" ? sides.reduce((sum, side) => sum + (pxOf(s[`padding-${side}`] ?? "") ?? 0) + (pxOf(sideWidth(node, side)) ?? 0), 0) : 0))(column ? ["top", "bottom"] : ["left", "right"]) : undefined);
+    const pinned = (own !== undefined && pxOf(kind) !== undefined && (loose(places[0]) || /^(flex-)?start$/.test(places[0] ?? ""))) || (!!item && Math.abs((laidOut(item)[column ? 1 : 0] ?? NaN) - (track ?? NaN)) < 0.01);
     if (kind !== "hug" && !pinned && (!(fills || starts) || (!(starts && own) && (item!.styles[length] ?? "auto") !== "auto"))) return no("an item of its grid does not fill its track");
     if (item) sizes.set(item, [starts || pinned ? (own ?? "hug") : kind, stretches && !pack ? "fill" : "hug"]);
     // The room its track leaves after it, or takes back where it is larger, is room before the next item (0356).
@@ -720,7 +728,8 @@ const roomy = (node: RawNode, [x, y, by]: readonly number[]): boolean =>
 const shift = (node: RawNode): [number, number, number] | undefined => {
   const [said, spin, own] = [node.styles["transform"] ?? "none", node.styles["rotate"] ?? "none", laidOut(node)];
   const [a = NaN, b = NaN, c = NaN, d = NaN, e = NaN, f = NaN] = said === "none" ? [1, 0, 0, 1, 0, 0] : (/^matrix\((.*)\)$/.exec(said)?.[1] ?? "").split(", ").map(Number);
-  const spun = spin === "none" ? 0 : said === "none" && /^-?[\d.]+deg$/.test(spin) ? parseFloat(spin) : NaN;
+  // A transform that moves nothing is none beside a turn (0406).
+  const spun = spin === "none" ? 0 : (said === "none" || [a, b, c, d, e, f].join() === "1,0,0,1,0,0") && /^-?[\d.]+deg$/.test(spin) ? parseFloat(spin) : NaN;
   if (!(Math.abs(a * a + b * b - 1) < 1e-4 && Math.abs(d - a) < 1e-4 && Math.abs(b + c) < 1e-4) || Number.isNaN(spun)) return undefined;
   const by = wrapped((Math.atan2(b, a) * 180) / Math.PI + spun);
   const [across = "0px", down = "0px", deep = "0px"] = (node.styles["translate"] ?? "none").split(" ").filter((one) => one !== "none");
@@ -1002,6 +1011,8 @@ function plain(node: RawNode, field: string, whole = true, up?: RawNode): Got {
   }
   if ((field === "justify-content" || field === "align-items") && laysOut(node) === "table-cell" && /^(middle|bottom)$/.test(s["vertical-align"] ?? "")) return no(`it is a table cell, which places what is in it by vertical-align (${s["vertical-align"]})`);
   if ((field === "justify-content" || field === "align-items") && !isFlex(node)) return stacks(node) || runs(node) || !flow(node).length ? got("flex-start") : no("its layout is not a row or a column");
+  // An outline's dashes are read as a border's (0403); one of no width is at rest.
+  if (field === "outline-style") return pxOf(s["outline-width"] ?? "0px") === 0 || /^(none|auto)$/.test(s["outline-style"] ?? "") ? got("solid") : WORDS[field]!.includes(s[field] ?? "") ? got(s[field]!) : no(`its outline is ${s[field]}`);
   if (field in WORDS && field !== "flex-direction" && field !== "border-style") {
     const said = field === "text-align" ? lineSide(s) : (ALIAS[field]?.[s[field] ?? ""] ?? s[field] ?? "");
     // Reversed, a box packs its items at the other end.
@@ -1037,7 +1048,7 @@ function plain(node: RawNode, field: string, whole = true, up?: RawNode): Got {
   const one = written(field, values[0] ?? "");
   const style = side ? s[`border-${side}-style`] : field === "outline-width" ? s["outline-style"] : "solid";
   if (side) return "value" in one && one.value !== "0px" && !WORDS["border-style"]!.includes(style ?? "") ? no("its border is not solid, dashed or dotted") : one;
-  return "value" in one && one.value !== "0px" && style !== "solid" ? no("its outline is not solid") : one;
+  return "value" in one && one.value !== "0px" && !WORDS["outline-style"]!.includes(style ?? "") ? no("its outline is not solid, dashed or dotted") : one;
 }
 /** Reads one field of an element: the token when one gives the value, else the plain value, else why there is none. */
 function reader(raw: RawLook): Read {

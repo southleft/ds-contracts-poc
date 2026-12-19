@@ -127,6 +127,10 @@ lists what the file does not say yet. Open it and fill in:
   "active": "data-pressed", "focus": "data-focused", "focus-visible":
   "data-focus-visible" }`. Without it such a library's contracts have no
   state, its sets are drawn at rest, and no line says a state is missing.
+  A library that shows its focus ring only once a key was pressed marks the page
+  for it (Reshaped's `data-rs-keyboard` on `<html>`): set that mark in your
+  wrapper's file, as `document.documentElement.setAttribute("data-rs-keyboard",
+  "")`. The page the tool reads in is never typed into.
 - `code.serve`: for a library whose scripts fetch files from your app as they
   run (Grafana's icons, from `public/build/img/icons/`), the start of each such
   address and the folder of your project with those files, like `"serve": {

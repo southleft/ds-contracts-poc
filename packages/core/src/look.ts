@@ -11,7 +11,7 @@ export const SIDE_COLORS = ["border-top-color", "border-right-color", "border-bo
 export const EDGE = ["border-color", ...SIDE_COLORS, "border-style"] as const;
 export const RADII = ["border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius", "border-bottom-left-radius"] as const;
 /** A box's outline: a line around it that takes no room. In Figma it is a layer of its own. */
-export const OUTLINE = ["outline-width", "outline-color", "outline-offset"] as const;
+export const OUTLINE = ["outline-width", "outline-color", "outline-offset", "outline-style"] as const;
 /** Fields of a box (a frame in Figma). A border has one color on all sides, as in Figma. */
 /** A box's size, and the smallest and largest it may be. A text has the first two. */
 export const SIZES = ["width", "height", "min-width", "min-height", "max-width", "max-height"] as const;
@@ -59,6 +59,7 @@ export const WORDS: Record<string, readonly string[]> = {
   // Whether a text's box is cut to the height of its capitals (0098), as a browser answers for `text-box: trim-both cap alphabetic`.
   "text-box": ["normal", "cap alphabetic"],
   "border-style": ["solid", "dashed", "dotted"],
+  "outline-style": ["solid", "dashed", "dotted"],
   // Whether what sticks out of a box is cut off.
   overflow: ["visible", "hidden"],
   // Whether the part is displayed at all (0047). "none": it is not, and takes no room: `display: none` in code, a hidden layer in Figma.
@@ -87,7 +88,7 @@ export const RESTING: Record<string, string> = {
   ...resting("0px", "gap", "row-gap", "padding-top", "padding-right", "padding-bottom", "padding-left", ...WIDTHS, ...RADII, "min-width", "min-height", "outline-width", "outline-offset", "letter-spacing"),
   ...resting("none", "max-width", "max-height", SHOWN_WIDTH, COLUMNS, "background-image", "box-shadow", "text-transform", "text-decoration-line", "line-clamp"),
   ...resting("transparent", "background-color", "border-color", "outline-color"),
-  "flex-wrap": "nowrap", overflow: "visible", opacity: "1", rotate: "0deg", "border-style": "solid", "font-style": "normal", "text-box": "normal", display: "shown", [STATE]: REST,
+  "flex-wrap": "nowrap", overflow: "visible", opacity: "1", rotate: "0deg", "border-style": "solid", "outline-style": "solid", "font-style": "normal", "text-box": "normal", display: "shown", [STATE]: REST,
 };
 /** Of a few values, the one most of them are: the first such on a tie. A border's color is this of its sides' colors. */
 export function mostOf<T>(values: T[]): T | undefined {
@@ -263,7 +264,7 @@ export function nameAmong<T extends { name: string }>(layers: readonly T[], laye
  * Where a part's element is, under its parent part's element: one step to a child, written
  * "tag", "tag.class", ".class" or "tag:nth-of-type(n)", or the mark of a component the tool wrote (`markStep`). The first child that fits is taken.
  */
-export const STEP = /^(?:::before|::after|::placeholder|::picture|\[data-scope="[A-Za-z][A-Za-z0-9]*"\]\[data-part="[\w-]+"\]|(?=.)(?:[a-z][a-z0-9-]*)?(?:\.[A-Za-z_][\w-]*)*(?::nth-of-type\([1-9]\d*\))?)$/;
+export const STEP = /^(?:::before|::after|::placeholder|::picture(?:\.dsc-layer-[1-9]\d*)?|\[data-scope="[A-Za-z][A-Za-z0-9]*"\]\[data-part="[\w-]+"\]|(?=.)(?:[a-z][a-z0-9-]*)?(?:\.[A-Za-z_][\w-]*)*(?::nth-of-type\([1-9]\d*\))?)$/;
 /** The step that finds an element by the mark the tool wrote on it: the component's name and the part's. It names no tag. */
 export const markStep = (scope: string, part: string): string => `[data-scope="${scope}"][data-part="${part}"]`;
 /** Whether an element is one a stylesheet adds before or after another's content. */
@@ -481,7 +482,7 @@ export const CSS_PROPS = [
   "border-top-color", "border-right-color", "border-bottom-color", "border-left-color",
   "border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius", "border-bottom-left-radius",
   "color", "font-family", "font-size", "font-weight", "font-style", "line-height", "letter-spacing", "text-transform", "text-decoration-line", "text-align", "text-box", "box-shadow", "opacity",
-  "outline-style", ...OUTLINE, "overflow", "white-space", "text-overflow", "-webkit-line-clamp", "aspect-ratio",
+  ...OUTLINE, "overflow", "white-space", "text-overflow", "-webkit-line-clamp", "aspect-ratio",
   // The last two are the width and the height as laid out, where "width" and "height" are read as the styles state them.
   "text-shadow", "content", "inline-size", "block-size", "transform", "transform-origin", "background-size", "background-repeat", "background-position", "object-fit",
   "flex-wrap", "flex-basis", "flex-shrink", "filter", "backdrop-filter", "mix-blend-mode", "background-blend-mode", "clip-path", "mask-image", "border-image-source",

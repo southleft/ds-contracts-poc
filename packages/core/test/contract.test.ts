@@ -246,7 +246,7 @@ describe("the look in a contract", () => {
       'anatomy.label.styles.right: "center" must be auto, pixels or a token',
       'anatomy.label.styles.left: "50%" must be auto, center, pixels or a token',
       'anatomy.label.styles.line-clamp: "0" must be none or a number of lines (such as 2)',
-      'anatomy.label.bindings.code.selector: "div > span" is not one step (a tag, tag.class, .class, tag:nth-of-type(n), ::before, ::after, ::placeholder or ::picture)',
+      'anatomy.label.bindings.code.selector: "div > span" is not one step (a tag, tag.class, .class, tag:nth-of-type(n), ::before, ::after, ::placeholder or ::picture, with .dsc-layer-n for one of several)',
       "anatomy.label.bindings.figma.layer: must be a non-empty string",
       'anatomy.icon.visible: "children" is not a true/false prop of this contract',
       'anatomy.icon.parts.label: the name "label" is used for two parts',

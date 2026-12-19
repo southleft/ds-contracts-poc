@@ -36,6 +36,36 @@ see [what it covers](#what-it-covers) before you point it at a library you care 
 [How it works](docs/design.md) ·
 [Decisions](docs/decisions/)
 
+## What it changes for your team
+
+A design system team keeps its two libraries alike by hand. A designer redlines a change, an
+engineer copies it from a screenshot, and now and then someone audits both to find what
+slipped. With a contract between them, that work becomes a report and one command.
+
+- **A designer changes a padding or a color in Figma.** `dsc sync --apply` writes it into
+  the contract and into the component's own stylesheet, where a render in the browser shows
+  that nothing else moves. It reaches code as a diff to review, not a redline to copy. Where
+  it cannot be written safely, as for a style that comes from a library, the report says
+  what to change by hand.
+- **An engineer adds a variant or a prop.** The contract gets it, and the Figma set gets
+  the new variants, drawn as the component renders them, bound to the system's variables.
+- **A pull request changes how a component looks.** `dsc check` in CI compares code with
+  the contracts and fails where they no longer agree, naming the value, the part and the
+  variants. Design hears of it before it ships.
+- **You take over a library that has drifted.** `dsc status` lists every value where Figma
+  and code disagree, part by part and variant by variant. Where the values agree, it lays a
+  picture of each Figma variant beside the browser's and names the sets that still look
+  wrong.
+
+Designers keep working in Figma and engineers in code. The contract is a small JSON file in
+the repository, read in review like any other.
+
+Before this beta, the tool was set up from an empty folder, with the beta guide alone, on
+more than fifty open source design systems, styled every common way: plain CSS, CSS
+Modules, Sass, Tailwind, styled-components, Emotion, vanilla-extract and Panda. Each taught
+it something, and every set it drew was checked as a picture beside the browser. Yours may
+still find something new. The report names it.
+
 ## What it looks like
 
 This is part of the contract the tool writes for the Badge in
@@ -275,12 +305,20 @@ pull requests are open to anybody. [GOVERNANCE.md](GOVERNANCE.md) says how decis
 made, [docs/proposing-changes.md](docs/proposing-changes.md) how to propose a change to
 the format, and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) how we treat each other.
 
-## Related work
+## How it compares
 
-[Spectacular](https://spectacular.systems), by Nathan Curtis, records Figma components as
-specifications and generates code from them. If your design system lives in Figma and you
-want specifications, documentation or new code from it, look there. DS Contracts starts
-from a component and a Figma set that both exist, and keeps the two in step.
+DS Contracts works on whole components, in both directions, and keeps working after the
+first draw. It sits beside the tools a team already has.
+
+| If you use | It | DS Contracts adds |
+|---|---|---|
+| Figma Code Connect | Links a Figma component to its code, so Dev Mode shows a real snippet | A comparison of what the two look like, value by value, and a change carried from one to the other |
+| Tokens Studio, Style Dictionary | Keeps token values in one place and turns them into code and Figma variables | The components that use the tokens: their props, variants, states, layout and parts |
+| Chromatic, Percy and other visual tests | Compares a component with its own earlier screenshots | A comparison with its Figma set, and the change carried to the side that did not make it |
+| [Spectacular](https://spectacular.systems) | Records Figma components as specifications and generates code from them | A component and a set that both exist, kept in step from then on |
+
+Spectacular, by Nathan Curtis, is the place to look if your design system lives in Figma and
+you want specifications, documentation or new code from it.
 
 ## License
 
